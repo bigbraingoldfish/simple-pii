@@ -1,0 +1,417 @@
+// Clean data screen: file list, stepper, Add step, Review file bar, first-visit notice.
+import { h, clear, fmt } from './dom.js';
+import {
+  R,
+  TEST_MODE,
+  state,
+  activeEntry,
+  datasetEntry,
+  describeDataset,
+  fileSizeText,
+  kindLabel,
+  shapeText,
+  loadBytes,
+  loadTextSource,
+  loadSample,
+  loadErrorMessage,
+  warningMessages,
+  pendingCount,
+  mustDecideCount,
+  resetAll,
+  SAMPLES,
+} from './store.js';
+import {
+  renderAddStep,
+  renderPasteDialog,
+  renderProgress,
+  openPasteDialog,
+  closePasteDialog,
+  showProgress,
+  updateProgress,
+  hideProgress,
+  showError,
+  clearError,
+  showNote,
+  clearNote,
+  showOpenAsText,
+  hideOpenAsText,
+  pickFile,
+  setupHandlers,
+} from './add.js';
+
+const NOTICE_KEY = 'simple-pii:notice:v1';
+const ENCODING_LABEL = {
+  'utf-8': 'UTF-8',
+  'utf-16le': 'UTF-16 LE',
+  'utf-16be': 'UTF-16 BE',
+  'windows-1252': 'Windows-1252',
+};
+
+let controller = null;
+let busy = false;
+let pendingOpenAsText = null;
+
+function stepButton(id, label, extra = []) {
+  return h('button', { id, 'data-testid': id, type: 'button' }, [label, ...extra]);
+}
+
+export function mountCleanScreen(root) {
+  const fileList = h('ul', { id: 'file-list', 'data-testid': 'file-list' });
+  const addAnother = h(
+    'button',
+    {
+      id: 'add-another',
+      'data-testid': 'add-another',
+      type: 'button',
+      onclick: () => setStep('add'),
+    },
+    ['Add another file']
+  );
+  const sidebar = h('aside', { class: 'file-sidebar' }, [
+    h('h2', { text: 'Your files' }),
+    fileList,
+    addAnother,
+  ]);
+
+  const checkBadge = h('span', {
+    id: 'check-badge',
+    'data-testid': 'check-badge',
+    hidden: true,
+  });
+  const stepAdd = stepButton('step-add', '1 Add data');
+  const stepReview = stepButton('step-review', '2 Review', [checkBadge]);
+  const stepExport = stepButton('step-export', '3 Export');
+  stepReview.disabled = true;
+  stepExport.disabled = true;
+
+  const stepper = h('div', { id: 'stepper', 'data-testid': 'stepper', role: 'group', 'aria-label': 'Steps' }, [
+    stepAdd,
+    stepReview,
+    stepExport,
+  ]);
+
+  stepAdd.addEventListener('click', () => setStep('add'));
+  stepReview.addEventListener('click', () => {
+    if (!stepReview.disabled) setStep('review');
+  });
+
+  const addStep = renderAddStep({
+    pickFile,
+    onFiles,
+    onSample,
+    onPaste,
+    onOpenAsText,
+    onCancel,
+  });
+
+  const reviewStep = h(
+    'section',
+    { id: 'review-step', 'data-testid': 'review-step', hidden: true },
+    [
+      h('div', { id: 'file-bar', 'data-testid': 'file-bar' }, [
+        h('span', { class: 'file-bar-name', id: 'file-bar-name' }),
+        h('span', { class: 'kind-badge', id: 'file-bar-kind' }),
+        h('span', { class: 'file-bar-meta', id: 'file-bar-shape' }),
+        h('span', { class: 'file-bar-meta', id: 'file-bar-encoding' }),
+      ]),
+      h('ul', { id: 'file-warnings', 'data-testid': 'file-warnings', hidden: true }),
+    ]
+  );
+
+  const progress = renderProgress();
+
+  const layout = h('div', { class: 'clean-layout' }, [
+    sidebar,
+    h('div', { class: 'clean-main' }, [stepper, addStep, reviewStep, progress]),
+  ]);
+
+  root.appendChild(layout);
+
+  document.body.appendChild(renderPasteDialog());
+
+  setupHandlers({ pickFile, onFiles, onSample, onPaste, onOpenAsText, onCancel });
+
+  refresh();
+  applyFirstVisitNotice();
+}
+
+export function setStep(step) {
+  state.step = step;
+  refresh();
+}
+
+export function selectFile(id) {
+  if (!datasetEntry(id)) return;
+  state.activeId = id;
+  state.step = 'review';
+  refresh();
+}
+
+export function removeFile(id) {
+  const index = state.datasets.findIndex((entry) => entry.ds.id === id);
+  if (index < 0) return;
+  state.datasets.splice(index, 1);
+  if (state.activeId === id) {
+    state.activeId = state.datasets.length ? state.datasets[state.datasets.length - 1].ds.id : null;
+    state.step = state.datasets.length ? 'review' : 'add';
+  }
+  refresh();
+}
+
+export function refresh() {
+  const list = document.getElementById('file-list');
+  if (!list) return;
+
+  clear(list);
+  for (const entry of state.datasets) {
+    const ds = entry.ds;
+    const remove = h(
+      'button',
+      {
+        class: 'file-remove',
+        'data-testid': 'file-remove',
+        type: 'button',
+        'aria-label': 'Remove ' + ds.name,
+        text: '\u00d7',
+        onclick: (e) => {
+          e.stopPropagation();
+          removeFile(ds.id);
+        },
+      },
+      []
+    );
+    const item = h(
+      'li',
+      {
+        class: 'file-item',
+        'data-testid': 'file-item',
+        'data-id': ds.id,
+        role: 'button',
+        tabindex: '0',
+        'aria-current': ds.id === state.activeId ? 'true' : 'false',
+        onclick: () => selectFile(ds.id),
+        onkeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectFile(ds.id);
+          }
+        },
+      },
+      [
+        h('span', { class: 'file-name', text: ds.name }),
+        h('span', { class: 'kind-badge', text: kindLabel(ds.kind) }),
+        h('span', { class: 'file-size', text: fileSizeText(ds) }),
+        remove,
+      ]
+    );
+    list.appendChild(item);
+  }
+
+  const entry = activeEntry();
+  const stepAdd = document.getElementById('step-add');
+  const stepReview = document.getElementById('step-review');
+  const stepExport = document.getElementById('step-export');
+  const badge = document.getElementById('check-badge');
+
+  if (stepAdd) {
+    if (state.step === 'add') stepAdd.setAttribute('aria-current', 'step');
+    else stepAdd.removeAttribute('aria-current');
+  }
+  if (stepReview) {
+    stepReview.disabled = state.datasets.length === 0;
+    if (state.step === 'review' && entry) stepReview.setAttribute('aria-current', 'step');
+    else stepReview.removeAttribute('aria-current');
+  }
+  if (stepExport) {
+    stepExport.disabled = true;
+    stepExport.removeAttribute('aria-current');
+  }
+  if (badge) {
+    const pending = pendingCount(entry);
+    badge.textContent = String(pending);
+    badge.hidden = pending === 0;
+    badge.setAttribute('data-danger', mustDecideCount(entry) > 0 ? 'true' : 'false');
+  }
+
+  const addEl = document.getElementById('add-step');
+  if (addEl) addEl.hidden = state.step !== 'add';
+
+  const reviewEl = document.getElementById('review-step');
+  const showReview = state.step === 'review' && Boolean(entry);
+  if (reviewEl) reviewEl.hidden = !showReview;
+
+  if (showReview) {
+    const ds = entry.ds;
+    document.getElementById('file-bar-name').textContent = ds.name;
+    document.getElementById('file-bar-kind').textContent = kindLabel(ds.kind);
+    document.getElementById('file-bar-shape').textContent = shapeText(ds, entry);
+    document.getElementById('file-bar-encoding').textContent =
+      ENCODING_LABEL[ds.encoding] || ds.encoding || '';
+
+    const warnings = document.getElementById('file-warnings');
+    clear(warnings);
+    const messages = warningMessages(ds.warnings);
+    for (const message of messages) warnings.appendChild(h('li', { text: message }));
+    warnings.hidden = messages.length === 0;
+  }
+}
+
+async function runLoad(name, size, job) {
+  if (busy) return { busy: true };
+  busy = true;
+  clearError();
+  clearNote();
+  hideOpenAsText();
+  pendingOpenAsText = null;
+  showProgress({ name, bytes: size });
+  const ctrl = new AbortController();
+  controller = ctrl;
+  try {
+    const result = await job(ctrl.signal, updateProgress);
+    if (result && result.cancelled) {
+      hideProgress();
+      showNote('Stopped. Nothing from that file was kept.');
+      setStep('add');
+      return result;
+    }
+    if (result && result.error) {
+      hideProgress();
+      showError(loadErrorMessage(result.error));
+      setStep('add');
+      if (
+        (result.error.code === 'UNCLOSED_QUOTE' || result.error.code === 'BAD_JSON') &&
+        result.text != null
+      ) {
+        pendingOpenAsText = { name, text: result.text };
+        showOpenAsText();
+      }
+      return result;
+    }
+    hideProgress();
+    clearError();
+    hideOpenAsText();
+    pendingOpenAsText = null;
+    setStep('review');
+    return result;
+  } finally {
+    busy = false;
+    controller = null;
+  }
+}
+
+function loadFromBytes(name, bytes, opts = {}) {
+  return runLoad(name, bytes.length, (signal, onProgress) =>
+    loadBytes(name, bytes, { ...opts, signal, onProgress })
+  );
+}
+
+function loadFromText(name, text, opts = {}) {
+  const size = new TextEncoder().encode(text).length;
+  return runLoad(name, size, (signal, onProgress) =>
+    loadTextSource(name, text, { ...opts, signal, onProgress })
+  );
+}
+
+async function onFiles(files) {
+  try {
+    for (const file of files) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await loadFromBytes(file.name, bytes);
+    }
+  } finally {
+    const input = document.getElementById('file-input');
+    if (input) input.value = '';
+  }
+}
+
+async function onSample(key) {
+  const sample = SAMPLES[key];
+  if (!sample) return;
+  const size = new TextEncoder().encode(sample.text).length;
+  await runLoad(sample.name, size, (signal, onProgress) =>
+    loadSample(key, { signal, onProgress })
+  );
+}
+
+function onPaste(name, text) {
+  closePasteDialog();
+  return loadFromText(name, text);
+}
+
+function onOpenAsText() {
+  if (!pendingOpenAsText) return;
+  const pending = pendingOpenAsText;
+  return loadFromText(pending.name, pending.text, { forceKind: 'text' });
+}
+
+function onCancel() {
+  if (controller) controller.abort();
+}
+
+function applyFirstVisitNotice() {
+  if (TEST_MODE) return;
+  let stored = null;
+  try {
+    stored = localStorage.getItem(NOTICE_KEY);
+  } catch {
+    stored = null;
+  }
+  if (stored === '1') return;
+
+  const notice = R.notices.notice;
+  const ack = h(
+    'button',
+    {
+      id: 'notice-ack',
+      'data-testid': 'notice-ack',
+      type: 'button',
+      onclick: () => {
+        try {
+          localStorage.setItem(NOTICE_KEY, '1');
+        } catch {
+          /* storage unavailable: the notice shows again next time */
+        }
+        document.removeEventListener('keydown', onKey, true);
+        modal.remove();
+        const choose = document.getElementById('choose-file');
+        if (choose) choose.focus();
+      },
+    },
+    [notice.button]
+  );
+
+  const modal = h(
+    'div',
+    {
+      id: 'notice-modal',
+      'data-testid': 'notice-modal',
+      class: 'overlay',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'notice-title',
+    },
+    [
+      h('div', { class: 'dialog' }, [
+        h('h2', { id: 'notice-title', text: notice.title }),
+        ...notice.paragraphs.map((p) => h('p', { text: p })),
+        ack,
+      ]),
+    ]
+  );
+
+  const onKey = (e) => {
+    if (!document.getElementById('notice-modal')) return;
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      ack.focus();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+    }
+  };
+
+  document.body.appendChild(modal);
+  document.addEventListener('keydown', onKey, true);
+  ack.focus();
+}
+
+export { resetAll };

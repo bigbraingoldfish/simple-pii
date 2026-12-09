@@ -201,7 +201,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e6-treat.spec.js`, expect exit code 0; the test runs every treatment, render, and restore case from the reference values in Node, cleans all four samples and compares them with the published rows and text, and checks the report fields, the export gate, hashing, and file names.
   - **If this fails, the user sees:** The cleaned file changes the wrong values, the same person gets different placeholders, placeholders cannot be put back, or the report includes personal data.
 
-- [ ] `UI-E1` | HIGH | Clean data, part 1: first-visit notice, file list, stepper, drop zone, file picker, paste dialog, four samples, load errors and warnings, scan progress, and the data control surface (branch: `phase/ui-e1`)
+- [x] `UI-E1` | HIGH | Clean data, part 1: first-visit notice, file list, stepper, drop zone, file picker, paste dialog, four samples, load errors and warnings, scan progress, and the data control surface (branch: `phase/ui-e1`)
 
   > Test: Open http://localhost:4111/ in a fresh browser profile, acknowledge the notice, click the Support tickets sample, and confirm the file shows under Your files and the Review step opens.
 

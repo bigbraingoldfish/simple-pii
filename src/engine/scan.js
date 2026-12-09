@@ -35,9 +35,14 @@ export function decisionKey(d) {
 
 let datasetCounter = 0;
 
-export function loadDataset(name, bytes, R) {
+export function resetDatasetIds() {
+  datasetCounter = 0;
+}
+
+export function loadDataset(name, bytes, R, opts = {}) {
   const data = bytes || new Uint8Array(0);
-  const kindInfo = detectKind(name, data);
+  const forced = Boolean(opts && opts.forceKind === 'text');
+  const kindInfo = forced ? { kind: 'text' } : detectKind(name, data);
   if (kindInfo.error) {
     return { error: { code: kindInfo.error, bytes: data.length } };
   }

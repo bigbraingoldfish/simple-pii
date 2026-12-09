@@ -1,5 +1,18 @@
 import rules from '../fixtures/rules-v1.json';
 import lexicon from '../fixtures/lexicon-en.json';
+import { mountCleanScreen, refresh, setStep, selectFile } from './ui/clean.js';
+import {
+  R,
+  state,
+  activeEntry,
+  datasetEntry,
+  describeDataset,
+  summaryOf,
+  resetAll,
+  loadTextSource,
+  loadSample as loadSampleStore,
+} from './ui/store.js';
+import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -118,7 +131,7 @@ function mount() {
     '</button>' +
     '</header>' +
     '<main>' +
-    '<section id="screen-clean" data-testid="screen-clean" class="screen"><h1>Clean data</h1></section>' +
+    '<section id="screen-clean" data-testid="screen-clean" class="screen"><h1 class="visually-hidden">Clean data</h1><div id="clean-root"></div></section>' +
     '<section id="screen-restore" data-testid="screen-restore" class="screen" hidden><h1>Restore</h1></section>' +
     '<section id="screen-about" data-testid="screen-about" class="screen" hidden><h1>About &amp; safety</h1></section>' +
     '</main>' +
@@ -158,5 +171,84 @@ function mount() {
 }
 
 mount();
+
+function describeControlSurface(entry) {
+  const d = describeDataset(entry);
+  return { id: d.id, kind: d.kind, rows: d.rows, columns: d.columns };
+}
+
+Object.assign(window.__pii, {
+  reset() {
+    resetAll();
+    refresh();
+    setStep('add');
+    clearError();
+    clearNote();
+    hideProgress();
+    hideOpenAsText();
+  },
+  loadText(name, text) {
+    return loadTextSource(name, text).then((r) => {
+      if (r.entry) {
+        refresh();
+        return describeControlSurface(r.entry);
+      }
+      return { error: r.error || { code: 'CANCELLED' } };
+    });
+  },
+  loadSample(key) {
+    return loadSampleStore(key).then((r) => {
+      if (r.entry) {
+        refresh();
+        return describeControlSurface(r.entry);
+      }
+      return { error: r.error || { code: 'CANCELLED' } };
+    });
+  },
+  datasets() {
+    return state.datasets.map((entry) => describeDataset(entry));
+  },
+  active() {
+    return state.activeId;
+  },
+  select(id) {
+    selectFile(id);
+  },
+  summary(id = state.activeId) {
+    return summaryOf(datasetEntry(id));
+  },
+  detections(id = state.activeId) {
+    const entry = datasetEntry(id);
+    if (!entry) return [];
+    return entry.detections.map((d) => ({
+      id: d.id,
+      type: d.type,
+      value: d.value,
+      confidence: d.confidence,
+      method: d.method,
+      status: d.status,
+      row: d.row ?? null,
+      col: d.col ?? null,
+      start: d.start,
+      end: d.end,
+      placeholder: d.placeholder ?? null,
+    }));
+  },
+  columns(id = state.activeId) {
+    const entry = datasetEntry(id);
+    if (!entry) return [];
+    return entry.columns.map((c) => ({
+      index: c.index ?? c.path,
+      name: c.name,
+      mode: c.mode,
+      auto: c.auto,
+    }));
+  },
+  placeholders() {
+    return Array.from(state.session.byToken.entries());
+  },
+});
+
+mountCleanScreen(document.getElementById('clean-root'));
 
 window.__pii.ready = true;
