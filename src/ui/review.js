@@ -3,6 +3,8 @@ import { h, clear, fmt } from './dom.js';
 import { R, state, setTreatment, setColumnMode } from './store.js';
 import { tableShape } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
+import { openDetectionPopover } from './popover.js';
+import { renderDocPane, docTruncated } from './doc.js';
 
 export const PAGE_SIZE = 50;
 
@@ -25,6 +27,17 @@ function typeColor(type) {
 function typeLabel(type) {
   const entry = catalogEntry(type);
   return entry && entry.label ? entry.label : String(type);
+}
+
+const CONFIDENCE_LABELS = {
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+  manual: 'Your term',
+};
+
+function confidenceLabel(confidence) {
+  return CONFIDENCE_LABELS[confidence] || String(confidence || '');
 }
 
 function columnKey(c) {
@@ -216,7 +229,12 @@ export function renderColumnsPanel(entry) {
 
 // ---------- Toolbar and pager ----------
 
-function renderToolbar() {
+function renderToolbar(entry) {
+  const isDoc =
+    entry &&
+    (entry.ds.kind === 'text' || entry.ds.kind === 'json' || entry.ds.kind === 'jsonl');
+  const isTable = entry && (entry.ds.kind === 'csv' || entry.ds.kind === 'tsv');
+
   const original = h(
     'button',
     {
@@ -247,6 +265,21 @@ function renderToolbar() {
     ['Cleaned']
   );
 
+  const split = h(
+    'button',
+    {
+      id: 'view-split',
+      'data-testid': 'view-split',
+      type: 'button',
+      'aria-pressed': state.view === 'split' ? 'true' : 'false',
+      onclick: () => {
+        state.view = 'split';
+        refreshHook();
+      },
+    },
+    ['Side by side']
+  );
+
   const filter = h('input', {
     type: 'checkbox',
     id: 'filter-changed',
@@ -266,9 +299,12 @@ function renderToolbar() {
   );
 
   return h('div', { id: 'review-toolbar', 'data-testid': 'review-toolbar', class: 'review-toolbar' }, [
-    original,
-    clean,
-    h('label', { class: 'filter-label' }, [filter, ' Only rows with changes']),
+    h('div', { class: 'view-group', role: 'group', 'aria-label': 'View' }, [
+      original,
+      clean,
+      isDoc ? split : null,
+    ]),
+    isTable ? h('label', { class: 'filter-label' }, [filter, ' Only rows with changes']) : null,
     h('span', { class: 'toolbar-spacer' }),
     goExport,
   ]);
@@ -360,26 +396,42 @@ function appendSegments(td, value, dets, clean) {
       }
     }
     if (d.start >= d.end) continue;
-    td.appendChild(
-      h(
-        'mark',
-        {
-          class: 'hl',
-          'data-testid': 'hl',
-          'data-type': d.type,
-          'data-status': d.status,
-          'data-detection': d.id,
-          tabindex: '0',
-          role: 'button',
-          title: (d.label || typeLabel(d.type)) + ' \u00b7 ' + d.confidence + ' confidence',
-          style: { '--hl': typeColor(d.type) },
-        },
-        [text.slice(d.start, d.end)]
-      )
-    );
+    td.appendChild(makeMark(d, { text: text.slice(d.start, d.end), onOpen: openHandler }));
     cursor = Math.max(cursor, d.end);
   }
   if (cursor < text.length) td.appendChild(document.createTextNode(text.slice(cursor)));
+}
+
+// Shared highlight element used by table cells and document panes.
+export function makeMark(det, { text = null, onOpen = null } = {}) {
+  const body = text == null ? String(det.value == null ? '' : det.value) : String(text);
+  const mark = h(
+    'mark',
+    {
+      class: 'hl',
+      'data-testid': 'hl',
+      'data-id': det.id,
+      'data-type': det.type,
+      'data-conf': det.confidence,
+      'data-status': det.status,
+      'data-detection': det.id,
+      tabindex: '0',
+      role: 'button',
+      'aria-label': typeLabel(det.type) + ', ' + confidenceLabel(det.confidence) + ' confidence',
+      title: (det.label || typeLabel(det.type)) + ' \u00b7 ' + det.confidence + ' confidence',
+      style: { '--hl': typeColor(det.type) },
+    },
+    [body]
+  );
+  mark.addEventListener('click', () => {
+    if (onOpen) onOpen(det, mark);
+  });
+  mark.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (onOpen) onOpen(det, mark);
+  });
+  return mark;
 }
 
 // ---------- Table preview (CSV / TSV) ----------
@@ -436,88 +488,85 @@ function renderTable(entry) {
   ]);
 }
 
-// ---------- Document preview (text) ----------
+// ---------- Document preview (text, JSON, JSON Lines) ----------
 
-function renderDocument(entry) {
-  const clean = state.view === 'clean';
-  const pre = h('pre', { id: 'grid', 'data-testid': 'grid', class: 'doc' });
-  appendSegments(pre, entry.ds.text, entry.detections, clean);
-  return h('div', { class: 'grid-block' }, [
-    h('div', { class: 'grid-wrap' }, [pre]),
-    renderPager(0, { disabled: true }).element,
-  ]);
-}
-
-// ---------- Record preview (JSON / JSON Lines) ----------
-
-function renderRecords(entry) {
-  const ds = entry.ds;
-  const clean = state.view === 'clean';
-  const paths = entry.columns.map((c) => c.path);
-  const pager = renderPager(ds.records);
-  const first = (pager.page - 1) * PAGE_SIZE + 1;
-  const last = Math.min(pager.page * PAGE_SIZE, ds.records);
-
-  const byLiteral = new Map();
-  for (const d of entry.detections) {
-    if (d.lit == null) continue;
-    if (!byLiteral.has(d.lit)) byLiteral.set(d.lit, []);
-    byLiteral.get(d.lit).push(d);
+function renderDocument(entry, onOpen) {
+  const truncated = docTruncated(entry);
+  const parts = [];
+  if (truncated) {
+    parts.push(
+      h('p', {
+        id: 'doc-truncated',
+        'data-testid': 'doc-truncated',
+        class: 'doc-truncated',
+        text: truncated,
+      })
+    );
   }
-
-  const table = h('table', { id: 'grid', 'data-testid': 'grid', class: 'grid' });
-  table.appendChild(
-    h('thead', {}, [
-      h(
-        'tr',
-        {},
-        paths.map((path) => h('th', { scope: 'col', text: path || '(value)' }))
-      ),
-    ])
-  );
-  const tbody = h('tbody', {});
-
-  for (let record = first; record <= last; record += 1) {
-    const tr = h('tr', { 'data-row': String(record) });
-    for (const path of paths) {
-      const td = h('td', { 'data-row': String(record), 'data-col': path });
-      const lits = (ds.literals || [])
-        .map((lit, index) => ({ lit, index }))
-        .filter((x) => x.lit.record === record && x.lit.path === path);
-      for (const { lit, index } of lits) {
-        appendSegments(td, lit.value, byLiteral.get(index) || [], clean);
-      }
-      tr.appendChild(td);
-    }
-    tbody.appendChild(tr);
+  if (state.view === 'split') {
+    parts.push(
+      h('div', { id: 'doc-split', 'data-testid': 'doc-split', class: 'doc-split' }, [
+        h('div', { class: 'doc-pane' }, [
+          h('div', { class: 'doc-pane-label', text: 'Original' }),
+          h('div', { class: 'grid-wrap' }, [
+            renderDocPane(entry, { testid: 'doc-original', onOpen }),
+          ]),
+        ]),
+        h('div', { class: 'doc-pane' }, [
+          h('div', { class: 'doc-pane-label', text: 'Cleaned' }),
+          h('div', { class: 'grid-wrap' }, [
+            renderDocPane(entry, { clean: true, testid: 'doc-clean', onOpen }),
+          ]),
+        ]),
+      ])
+    );
+  } else {
+    parts.push(
+      h('div', { class: 'grid-wrap' }, [
+        renderDocPane(entry, { clean: state.view === 'clean', testid: 'doc', onOpen }),
+      ])
+    );
   }
-
-  table.appendChild(tbody);
-  return h('div', { class: 'grid-block' }, [
-    h('div', { class: 'grid-wrap' }, [table]),
-    pager.element,
-  ]);
+  return h('div', { class: 'grid-block' }, parts);
 }
 
 // ---------- Composition ----------
 
 let refreshHook = () => {};
+let openHandler = null;
+let pendingFocusId = null;
 
 export function renderReviewStep(entry, refresh) {
   if (typeof refresh === 'function') refreshHook = refresh;
   const body = h('div', { class: 'review-body' });
   const main = h('div', { class: 'review-main' });
 
+  const onOpen = (det, el) =>
+    openDetectionPopover(det, el, {
+      entry,
+      onChange: () => {
+        pendingFocusId = det.id;
+        refreshHook();
+      },
+    });
+  openHandler = onOpen;
+
   body.appendChild(renderFindingsPanel(entry));
   main.appendChild(renderColumnsPanel(entry));
-  main.appendChild(renderToolbar());
+  main.appendChild(renderToolbar(entry));
   if (entry.ds.kind === 'csv' || entry.ds.kind === 'tsv') main.appendChild(renderTable(entry));
-  else if (entry.ds.kind === 'json' || entry.ds.kind === 'jsonl') main.appendChild(renderRecords(entry));
-  else main.appendChild(renderDocument(entry));
+  else main.appendChild(renderDocument(entry, onOpen));
   body.appendChild(main);
 
   const fragment = document.createDocumentFragment();
   fragment.appendChild(body);
+  setTimeout(() => {
+    if (!pendingFocusId) return;
+    const id = pendingFocusId;
+    pendingFocusId = null;
+    const el = document.querySelector('[data-testid="hl"][data-id="' + id + '"]');
+    if (el) el.focus();
+  }, 0);
   return fragment;
 }
 

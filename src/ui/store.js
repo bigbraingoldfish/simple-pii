@@ -7,7 +7,14 @@ import emailText from '../../fixtures/samples/email-thread.txt';
 import chatsText from '../../fixtures/samples/chat-transcripts.jsonl';
 
 import { compileRules } from '../engine/rules.js';
-import { loadDataset, resetDatasetIds, scanAsync, scanDataset, tableShape } from '../engine/scan.js';
+import {
+  loadDataset,
+  resetDatasetIds,
+  scanAsync,
+  scanDataset,
+  tableShape,
+  decisionKey,
+} from '../engine/scan.js';
 import { parseCsv } from '../engine/csv.js';
 import { guessHeader } from '../engine/columns.js';
 import { lineEndingOf } from '../engine/text.js';
@@ -144,6 +151,25 @@ export function rescanEntry(entry) {
   entry.nonEnglish = scanned.nonEnglish;
   assignPlaceholders(state.session, entry.detections, R);
   return entry;
+}
+
+export function decideOn(entry, detId, action) {
+  if (!entry) return null;
+  if (action !== 'apply' && action !== 'ignore') return null;
+  const d = (entry.detections || []).find((x) => x.id === detId);
+  if (!d) return null;
+  state.decisions[decisionKey(d)] = action;
+  rescanEntry(entry);
+  return summaryOf(entry);
+}
+
+export function ignoreEverywhereOn(entry, detId) {
+  if (!entry) return null;
+  const d = (entry.detections || []).find((x) => x.id === detId);
+  if (!d) return null;
+  state.ignored.add(d.type + '\u0000' + d.norm);
+  for (const e of state.datasets) rescanEntry(e);
+  return summaryOf(entry);
 }
 
 export function setColumnMode(entry, key, mode) {
