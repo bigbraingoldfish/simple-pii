@@ -1,0 +1,258 @@
+// The tab's single state owner: rules, session, datasets, and the load pipeline.
+import rulesJson from '../../fixtures/rules-v1.json';
+import lexiconJson from '../../fixtures/lexicon-en.json';
+import ticketsText from '../../fixtures/samples/support-tickets.csv';
+import customersText from '../../fixtures/samples/customer-list.csv';
+import emailText from '../../fixtures/samples/email-thread.txt';
+import chatsText from '../../fixtures/samples/chat-transcripts.jsonl';
+
+import { compileRules } from '../engine/rules.js';
+import { loadDataset, resetDatasetIds, scanAsync, tableShape } from '../engine/scan.js';
+import { createSession, assignPlaceholders } from '../engine/treat.js';
+import { summarize, countsByType, canExport } from '../engine/report.js';
+import { fmt } from './dom.js';
+
+export const R = compileRules(rulesJson, lexiconJson);
+
+const params = () => new URLSearchParams(location.search);
+export const TEST_MODE = params().get('test') === '1';
+export const NOW = params().get('now') || new Date().toISOString();
+
+const defaults = Object.fromEntries(R.catalog.map((c) => [c.type, c.default]));
+
+export const state = {
+  session: createSession(),
+  treatments: { ...defaults },
+  datasets: [],
+  activeId: null,
+  decisions: {},
+  ignored: new Set(),
+  terms: [],
+  modes: {},
+  step: 'add',
+};
+
+export function defaultTreatments() {
+  return { ...defaults };
+}
+
+export function datasetEntry(id) {
+  return state.datasets.find((entry) => entry.ds.id === id) || null;
+}
+
+export function activeEntry() {
+  return datasetEntry(state.activeId);
+}
+
+const KIND_BADGE = {
+  csv: 'CSV',
+  tsv: 'TSV',
+  json: 'JSON',
+  jsonl: 'JSON Lines',
+  text: 'Text',
+};
+
+export function kindLabel(kind) {
+  return KIND_BADGE[kind] || 'Text';
+}
+
+export const SAMPLES = {
+  tickets: { name: 'support-tickets.csv', text: ticketsText },
+  customers: { name: 'customer-list.csv', text: customersText },
+  email: { name: 'email-thread.txt', text: emailText },
+  chats: { name: 'chat-transcripts.jsonl', text: chatsText },
+};
+
+async function loadBytesInto(name, bytes, opts) {
+  const loaded = loadDataset(name, bytes, R, { forceKind: opts.forceKind });
+  if (loaded.error) return { error: loaded.error, text: loaded.text };
+  const ds = loaded.dataset;
+  let scanned;
+  try {
+    scanned = await scanAsync(
+      ds,
+      {
+        modes: state.modes[ds.id] || {},
+        terms: state.terms,
+        decisions: state.decisions,
+        ignored: state.ignored,
+      },
+      R,
+      { onProgress: opts.onProgress, signal: opts.signal }
+    );
+  } catch (err) {
+    if (err && err.code === 'CANCELLED') return { cancelled: true };
+    throw err;
+  }
+  assignPlaceholders(state.session, scanned.detections, R);
+  const entry = {
+    ds,
+    detections: scanned.detections,
+    columns: scanned.columns,
+    nonEnglish: scanned.nonEnglish,
+  };
+  state.datasets.push(entry);
+  state.activeId = ds.id;
+  state.step = 'review';
+  return { entry };
+}
+
+export async function loadBytes(name, bytes, opts = {}) {
+  return loadBytesInto(name, bytes, opts);
+}
+
+export async function loadTextSource(name, text, opts = {}) {
+  const bytes = new TextEncoder().encode(text == null ? '' : String(text));
+  return loadBytesInto(name, bytes, opts);
+}
+
+export async function loadSample(key, opts = {}) {
+  const sample = SAMPLES[key];
+  if (!sample) throw new Error('Unknown sample: ' + key);
+  return loadBytesInto(sample.name, new TextEncoder().encode(sample.text), opts);
+}
+
+export function describeDataset(entry) {
+  if (!entry) return null;
+  const ds = entry.ds;
+  const out = { id: ds.id, name: ds.name, kind: ds.kind, rows: null, columns: null };
+  if (ds.kind === 'csv' || ds.kind === 'tsv') {
+    const shape = tableShape(ds);
+    out.rows = shape.rows.length;
+    out.columns = shape.width;
+  } else if (ds.kind === 'json' || ds.kind === 'jsonl') {
+    out.rows = ds.records;
+    out.columns = entry.columns.length;
+  }
+  return out;
+}
+
+export function shapeText(ds, entry) {
+  if (!ds) return '';
+  if (ds.kind === 'csv' || ds.kind === 'tsv') {
+    const shape = tableShape(ds);
+    return fmt(shape.rows.length) + ' rows \u00b7 ' + fmt(shape.width) + ' columns';
+  }
+  if (ds.kind === 'json' || ds.kind === 'jsonl') {
+    return fmt(ds.records) + ' records \u00b7 ' + fmt(entry.columns.length) + ' fields';
+  }
+  return fmt(ds.text.length) + ' characters';
+}
+
+export function fileSizeText(ds) {
+  if (!ds) return '';
+  if (ds.kind === 'csv' || ds.kind === 'tsv') {
+    return fmt(tableShape(ds).rows.length) + ' rows';
+  }
+  if (ds.kind === 'json' || ds.kind === 'jsonl') {
+    return fmt(ds.records) + ' records';
+  }
+  return fmt(ds.text.length) + ' characters';
+}
+
+export function formatSize(bytes) {
+  return (Number(bytes) / 1048576).toFixed(1) + ' MB';
+}
+
+const LOAD_MESSAGES = {
+  SPREADSHEET:
+    "Simple PII can't read spreadsheet files yet. In Excel or Google Sheets, save the sheet as CSV (UTF-8), then add the CSV here.",
+  DOCUMENT:
+    "Simple PII can't read PDFs or documents yet. Copy the text and use Paste text instead.",
+  IMAGE: "Simple PII only reads text. Images aren't checked for personal information.",
+  MEDIA: "Simple PII only reads text. Audio and video files aren't checked.",
+  ARCHIVE: "Simple PII can't open compressed files. Unzip it and add the files inside.",
+  BINARY: "This file doesn't look like text, so Simple PII can't check it.",
+  EMPTY: 'This file is empty.',
+};
+
+export function loadErrorMessage(error) {
+  if (!error || !error.code) return "Simple PII couldn't read that file.";
+  const code = error.code;
+  if (code === 'TOO_LARGE') {
+    return (
+      'This file is ' +
+      formatSize(error.bytes) +
+      '. Simple PII handles files up to 25 MB. Split it into smaller files and add them one at a time.'
+    );
+  }
+  if (code === 'UNCLOSED_QUOTE') {
+    return (
+      'This CSV has a quote mark that never closes (it starts on line ' +
+      (error.line == null ? '?' : error.line) +
+      '). Fix the file, or open it as plain text instead.'
+    );
+  }
+  if (code === 'BAD_JSON') {
+    return (
+      "This JSON couldn't be read: " +
+      (error.message || 'it is not valid JSON') +
+      ' (line ' +
+      (error.line == null ? '?' : error.line) +
+      ', column ' +
+      (error.column == null ? '?' : error.column) +
+      '). Fix the file, or open it as plain text instead.'
+    );
+  }
+  return LOAD_MESSAGES[code] || "Simple PII couldn't read that file.";
+}
+
+export function warningMessages(warnings) {
+  const out = [];
+  for (const w of warnings || []) {
+    const code = typeof w === 'string' ? w : w && w.code;
+    if (code === 'NOT_UTF8') {
+      out.push(
+        "This file isn't UTF-8, so a few characters may look wrong. The cleaned file is saved as UTF-8."
+      );
+    } else if (code === 'RAGGED_ROW') {
+      out.push(
+        'Some rows have a different number of columns than the first row (first at row ' +
+          w.row +
+          '). They are kept as they are.'
+      );
+    } else if (code === 'TEXT_AFTER_QUOTE') {
+      out.push(
+        'Row ' +
+          w.row +
+          ' has text after a closing quote mark. It was read as part of the same value.'
+      );
+    }
+  }
+  return out;
+}
+
+export function summaryOf(entry) {
+  if (!entry) return null;
+  const counts = countsByType(entry.detections, state.treatments, R);
+  const byType = {};
+  for (const c of counts) byType[c.type] = c.detected;
+  return {
+    ...summarize(entry.detections, state.treatments, R),
+    byType,
+    nonEnglish: entry.nonEnglish,
+  };
+}
+
+export function pendingCount(entry) {
+  if (!entry) return 0;
+  return entry.detections.filter((d) => d.status === 'pending').length;
+}
+
+export function mustDecideCount(entry) {
+  if (!entry) return 0;
+  return canExport(entry.detections, R).mustDecide;
+}
+
+export function resetAll() {
+  resetDatasetIds();
+  state.session = createSession();
+  state.datasets = [];
+  state.activeId = null;
+  state.decisions = {};
+  state.ignored = new Set();
+  state.terms = [];
+  state.modes = {};
+  state.step = 'add';
+  state.treatments = defaultTreatments();
+}
