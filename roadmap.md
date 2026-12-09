@@ -29,7 +29,7 @@
   - **How we'll check:** run `npx playwright test tests/infra-e1-shell.spec.js`, expect exit code 0; the test builds twice and compares the bytes, inspects the single inline script and the exact CSP, checks the server's headers and 404, loads the page and asserts only the document was requested, switches tabs and themes including after a reload, and asserts that a test fetch to example.com is refused by the CSP.
   - **If this fails, the user sees:** The page does not open, the tabs or the theme switch do nothing, or the page can reach the internet.
 
-- [ ] `CORE-E1` | CRITICAL | Reading files: kind detection, decoding, delimiter detection, and RFC 4180 CSV parsing and writing (branch: `phase/core-e1`)
+- [x] `CORE-E1` | CRITICAL | Reading files: kind detection, decoding, delimiter detection, and RFC 4180 CSV parsing and writing (branch: `phase/core-e1`)
 
   > Test: In a Node shell, import `src/engine/csv.js` and confirm `parseCsv('a,b\r\n"x, y",2\r\n', ',').rows` equals `[["a","b"],["x, y","2"]]`.
 
