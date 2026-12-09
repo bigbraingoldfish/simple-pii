@@ -1,0 +1,162 @@
+import rules from '../fixtures/rules-v1.json';
+import lexicon from '../fixtures/lexicon-en.json';
+
+const VERSION = '1.0.0';
+const RULES_VERSION = rules.version;
+
+window.__pii = {
+  ready: false,
+  version: VERSION,
+  rulesVersion: RULES_VERSION,
+  lastViolation: null,
+  lastCopied: null,
+  lexiconVersion: lexicon.version,
+};
+
+document.addEventListener('securitypolicyviolation', (e) => {
+  window.__pii.lastViolation = {
+    directive: e.effectiveDirective || e.violatedDirective || '',
+    blockedURI: e.blockedURI || '',
+  };
+});
+
+const TEST_MODE = new URLSearchParams(location.search).get('test') === '1';
+
+const STORAGE_KEY = 'simple-pii:theme';
+
+function readStoredTheme() {
+  try {
+    const v = localStorage.getItem(STORAGE_KEY);
+    return v === 'light' || v === 'dark' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function initialTheme() {
+  const stored = readStoredTheme();
+  if (stored) return stored;
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+document.documentElement.dataset.theme = initialTheme();
+if (TEST_MODE) document.documentElement.dataset.testMode = '1';
+
+const SHIELD_PATH = 'M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z';
+
+const SUN_SVG =
+  '<svg class="icon-sun" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">' +
+  '<circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
+
+const MOON_SVG =
+  '<svg class="icon-moon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">' +
+  '<path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+
+const ROUTES = new Map([
+  ['', 'screen-clean'],
+  ['#/', 'screen-clean'],
+  ['#/restore', 'screen-restore'],
+  ['#/about', 'screen-about'],
+]);
+
+const NAV_FOR = new Map([
+  ['screen-clean', 'nav-clean'],
+  ['screen-restore', 'nav-restore'],
+  ['screen-about', 'nav-about'],
+]);
+
+function route() {
+  const hash = location.hash;
+  const target = ROUTES.get(hash) || 'screen-clean';
+
+  for (const el of document.querySelectorAll('.screen')) {
+    if (el.id === target) el.removeAttribute('hidden');
+    else el.setAttribute('hidden', '');
+  }
+
+  for (const [screen, navId] of NAV_FOR) {
+    const link = document.getElementById(navId);
+    if (!link) continue;
+    if (screen === target) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+
+  if (target === 'screen-clean' && location.hash === '') {
+    location.hash = '#/';
+  }
+}
+
+function syncThemeLabel() {
+  const button = document.getElementById('theme-toggle');
+  if (!button) return;
+  const isDark = document.documentElement.dataset.theme === 'dark';
+  button.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+}
+
+function mount() {
+  const app = document.getElementById('app');
+  app.innerHTML =
+    '<header class="app-header" data-testid="app-header">' +
+    '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="' +
+    SHIELD_PATH +
+    '"/></svg>' +
+    '<span id="app-name" data-testid="app-name">Simple PII</span>' +
+    '<nav>' +
+    '<a id="nav-clean" data-testid="nav-clean" href="#/">Clean data</a>' +
+    '<a id="nav-restore" data-testid="nav-restore" href="#/restore">Restore</a>' +
+    '<a id="nav-about" data-testid="nav-about" href="#/about">About &amp; safety</a>' +
+    '</nav>' +
+    '<button id="privacy-badge" data-testid="privacy-badge" type="button">' +
+    '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path fill="currentColor" d="' +
+    SHIELD_PATH +
+    '"/></svg>' +
+    '<span>Offline \u00b7 nothing leaves this tab</span>' +
+    '</button>' +
+    '<button id="theme-toggle" data-testid="theme-toggle" type="button" aria-label="Switch to dark theme">' +
+    SUN_SVG +
+    MOON_SVG +
+    '</button>' +
+    '</header>' +
+    '<main>' +
+    '<section id="screen-clean" data-testid="screen-clean" class="screen"><h1>Clean data</h1></section>' +
+    '<section id="screen-restore" data-testid="screen-restore" class="screen" hidden><h1>Restore</h1></section>' +
+    '<section id="screen-about" data-testid="screen-about" class="screen" hidden><h1>About &amp; safety</h1></section>' +
+    '</main>' +
+    '<footer id="app-footer" data-testid="app-footer" class="app-footer">' +
+    'Simple PII ' +
+    VERSION +
+    ' \u00b7 rules ' +
+    RULES_VERSION +
+    " \u00b7 Runs in your browser. Not legal advice." +
+    '<a id="footer-work-link" href="#/about">Using it at work?</a>' +
+    '</footer>';
+
+  const themeToggle = document.getElementById('theme-toggle');
+  themeToggle.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    themeToggle.setAttribute(
+      'aria-label',
+      next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+    );
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      /* storage unavailable: theme still applies to this tab */
+    }
+  });
+
+  const privacyBadge = document.getElementById('privacy-badge');
+  privacyBadge.addEventListener('click', () => {
+    location.hash = '#/about';
+    route();
+  });
+
+  window.addEventListener('hashchange', route);
+  route();
+  syncThemeLabel();
+}
+
+mount();
+
+window.__pii.ready = true;
