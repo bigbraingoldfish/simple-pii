@@ -86,7 +86,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e2-json.spec.js`, expect exit code 0; the test parses every JSON case from the reference values and the chat sample in Node and asserts the exact literals, paths, records, error positions, and rewritten text.
   - **If this fails, the user sees:** A valid JSON file is reported as broken, an error points to the wrong place, or writing the file back loses numbers or changes values that should be untouched.
 
-- [ ] `CORE-E3` | CRITICAL | Detection rules: load the shipped rules and lexicon, pattern detectors with checksum validators, custom terms, and overlap resolution (branch: `phase/core-e3`)
+- [x] `CORE-E3` | CRITICAL | Detection rules: load the shipped rules and lexicon, pattern detectors with checksum validators, custom terms, and overlap resolution (branch: `phase/core-e3`)
 
   > Test: In a Node shell, compile the shipped rules and confirm `detectText('Card 4111 1111 1111 1111', { R })` returns one CARD_NUMBER finding with confidence `high`.
 
