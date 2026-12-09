@@ -19,7 +19,10 @@ import {
   mustDecideCount,
   resetAll,
   SAMPLES,
+  setDelimiter,
+  setHeaderOverride,
 } from './store.js';
+import { renderReviewStep } from './review.js';
 import {
   renderAddStep,
   renderPasteDialog,
@@ -104,6 +107,8 @@ export function mountCleanScreen(root) {
     onCancel,
   });
 
+  const fileBarExtra = h('span', { id: 'file-bar-extra', class: 'file-bar-extra' });
+  const reviewBody = h('div', { id: 'review-body', 'data-testid': 'review-body' });
   const reviewStep = h(
     'section',
     { id: 'review-step', 'data-testid': 'review-step', hidden: true },
@@ -113,8 +118,15 @@ export function mountCleanScreen(root) {
         h('span', { class: 'kind-badge', id: 'file-bar-kind' }),
         h('span', { class: 'file-bar-meta', id: 'file-bar-shape' }),
         h('span', { class: 'file-bar-meta', id: 'file-bar-encoding' }),
+        fileBarExtra,
       ]),
       h('ul', { id: 'file-warnings', 'data-testid': 'file-warnings', hidden: true }),
+      h('p', {
+        id: 'language-warning',
+        'data-testid': 'language-warning',
+        hidden: true,
+      }),
+      reviewBody,
     ]
   );
 
@@ -253,7 +265,66 @@ export function refresh() {
     const messages = warningMessages(ds.warnings);
     for (const message of messages) warnings.appendChild(h('li', { text: message }));
     warnings.hidden = messages.length === 0;
+
+    renderFileBarControls(entry);
+
+    const languageWarning = document.getElementById('language-warning');
+    if (languageWarning) {
+      languageWarning.textContent = R.notices.languageWarning;
+      languageWarning.hidden = !entry.nonEnglish;
+    }
+
+    const body = document.getElementById('review-body');
+    if (body) {
+      clear(body);
+      body.appendChild(renderReviewStep(entry, refresh));
+    }
   }
+}
+
+const DELIMITER_OPTIONS = [
+  ['Comma', ','],
+  ['Semicolon', ';'],
+  ['Tab', '\t'],
+  ['Pipe', '|'],
+];
+
+function renderFileBarControls(entry) {
+  const extra = document.getElementById('file-bar-extra');
+  if (!extra) return;
+  clear(extra);
+  const ds = entry.ds;
+  if (ds.kind !== 'csv' && ds.kind !== 'tsv') return;
+
+  const select = h(
+    'select',
+    {
+      id: 'delimiter-select',
+      'data-testid': 'delimiter-select',
+      'aria-label': 'Delimiter',
+      onchange: (e) => {
+        setDelimiter(entry, e.target.value);
+        refresh();
+      },
+    },
+    DELIMITER_OPTIONS.map(([label, value]) => h('option', { value, text: label }))
+  );
+  select.value = ds.delimiter;
+
+  const checkbox = h('input', {
+    type: 'checkbox',
+    id: 'header-toggle',
+    'data-testid': 'header-toggle',
+    checked: Boolean(ds.header),
+    onchange: (e) => {
+      setHeaderOverride(entry, e.target.checked);
+      refresh();
+    },
+  });
+  const headerLabel = h('label', { for: 'header-toggle', text: 'First row is a header' });
+
+  extra.appendChild(h('span', { class: 'file-bar-control' }, [select]));
+  extra.appendChild(h('span', { class: 'file-bar-control' }, [checkbox, headerLabel]));
 }
 
 async function runLoad(name, size, job) {
