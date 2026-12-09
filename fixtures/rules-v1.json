@@ -1,0 +1,1698 @@
+{
+ "format": "simple-pii-rules",
+ "version": "2026.12.1",
+ "catalog": [
+  {
+   "type": "SECRET",
+   "label": "Password or secret key",
+   "removeLabel": "SECRET",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "remove"
+   ],
+   "default": "remove",
+   "normalize": "exact",
+   "color": "#b4232c"
+  },
+  {
+   "type": "GIFT_CARD",
+   "label": "Gift card number",
+   "removeLabel": "GIFT CARD",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "mask",
+    "remove"
+   ],
+   "default": "mask",
+   "normalize": "alnum",
+   "color": "#c2410c"
+  },
+  {
+   "type": "CARD_NUMBER",
+   "label": "Card number",
+   "removeLabel": "CARD NUMBER",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "mask",
+    "remove"
+   ],
+   "default": "mask",
+   "normalize": "digits",
+   "color": "#dc2626"
+  },
+  {
+   "type": "CARD_CVV",
+   "label": "Card security code",
+   "removeLabel": "CVV",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "remove"
+   ],
+   "default": "remove",
+   "normalize": "digits",
+   "color": "#e11d48"
+  },
+  {
+   "type": "PIN",
+   "label": "PIN",
+   "removeLabel": "PIN",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "remove"
+   ],
+   "default": "remove",
+   "normalize": "digits",
+   "color": "#be123c"
+  },
+  {
+   "type": "IBAN",
+   "label": "IBAN",
+   "removeLabel": "IBAN",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "mask",
+    "remove"
+   ],
+   "default": "mask",
+   "normalize": "alnum",
+   "color": "#9d174d"
+  },
+  {
+   "type": "BANK_ACCOUNT",
+   "label": "Bank account number",
+   "removeLabel": "BANK ACCOUNT",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "mask",
+    "remove"
+   ],
+   "default": "mask",
+   "normalize": "digits",
+   "color": "#a21caf"
+  },
+  {
+   "type": "SSN",
+   "label": "US Social Security number",
+   "removeLabel": "SSN",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "mask",
+    "remove"
+   ],
+   "default": "remove",
+   "normalize": "digits",
+   "color": "#7e22ce"
+  },
+  {
+   "type": "NINO",
+   "label": "UK National Insurance number",
+   "removeLabel": "NI NUMBER",
+   "prefix": null,
+   "restricted": true,
+   "allowed": [
+    "mask",
+    "remove"
+   ],
+   "default": "remove",
+   "normalize": "alnum",
+   "color": "#6d28d9"
+  },
+  {
+   "type": "CARD_EXPIRY",
+   "label": "Card expiry date",
+   "removeLabel": "CARD EXPIRY",
+   "prefix": null,
+   "restricted": false,
+   "allowed": [
+    "remove",
+    "keep"
+   ],
+   "default": "remove",
+   "normalize": "exact",
+   "color": "#f97316"
+  },
+  {
+   "type": "BANK_CODE",
+   "label": "Routing number or sort code",
+   "removeLabel": "BANK CODE",
+   "prefix": null,
+   "restricted": false,
+   "allowed": [
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "mask",
+   "normalize": "digits",
+   "color": "#c026d3"
+  },
+  {
+   "type": "EMAIL",
+   "label": "Email address",
+   "removeLabel": "EMAIL",
+   "prefix": "EMAIL",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "lower",
+   "color": "#2563eb"
+  },
+  {
+   "type": "PHONE",
+   "label": "Phone number",
+   "removeLabel": "PHONE",
+   "prefix": "PHONE",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "phone",
+   "color": "#0891b2"
+  },
+  {
+   "type": "ADDRESS",
+   "label": "Street address",
+   "removeLabel": "ADDRESS",
+   "prefix": "ADDRESS",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "address",
+   "color": "#059669"
+  },
+  {
+   "type": "POSTCODE",
+   "label": "ZIP or postcode",
+   "removeLabel": "POSTCODE",
+   "prefix": "POSTCODE",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "mask",
+   "normalize": "postcode",
+   "color": "#16a34a"
+  },
+  {
+   "type": "DOB",
+   "label": "Date of birth",
+   "removeLabel": "DATE OF BIRTH",
+   "prefix": "DOB",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "mask",
+   "normalize": "exact",
+   "color": "#ca8a04"
+  },
+  {
+   "type": "IP",
+   "label": "IP address",
+   "removeLabel": "IP",
+   "prefix": "IP",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "lower",
+   "color": "#4f46e5"
+  },
+  {
+   "type": "NAME",
+   "label": "Person name",
+   "removeLabel": "NAME",
+   "prefix": "NAME",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "name",
+   "color": "#d97706"
+  },
+  {
+   "type": "ID",
+   "label": "Customer or account ID",
+   "removeLabel": "ID",
+   "prefix": "ID",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "exact",
+   "color": "#64748b"
+  },
+  {
+   "type": "TERM",
+   "label": "Custom term",
+   "removeLabel": "TERM",
+   "prefix": "TERM",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "lower",
+   "color": "#0d9488"
+  }
+ ],
+ "patterns": [
+  {
+   "id": "email",
+   "type": "EMAIL",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "email address pattern",
+   "regex": {
+    "source": "(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,24}(?![A-Za-z0-9-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "phone-us",
+   "type": "PHONE",
+   "confidence": "high",
+   "group": 0,
+   "validate": "nanp",
+   "label": "US phone number pattern",
+   "regex": {
+    "source": "(?<![\\w+])(?:\\+1[-. ]?|1[-. ])?(?:\\((\\d{3})\\) ?|(\\d{3})[-. ])(\\d{3})[-. ](\\d{4})(?![\\w-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "phone-us-e164",
+   "type": "PHONE",
+   "confidence": "high",
+   "group": 0,
+   "validate": "nanp",
+   "label": "US phone number pattern",
+   "regex": {
+    "source": "(?<![\\w+])\\+1(\\d{3})(\\d{3})(\\d{4})(?![\\w-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "phone-us-cue",
+   "type": "PHONE",
+   "confidence": "medium",
+   "group": 1,
+   "validate": "nanp",
+   "label": "phone number after the word \"phone\" or similar",
+   "regex": {
+    "source": "\\b(?:phone|tel|telephone|mobile|cell|call me at|call me on|text me at|reach me at|contact number|phone number|number is)\\b[:#]?\\s*(?:is\\s+)?((?:\\+?1)?\\d{10})(?![\\w-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "phone-uk",
+   "type": "PHONE",
+   "confidence": "high",
+   "group": 0,
+   "validate": "ukphone",
+   "label": "UK phone number pattern",
+   "regex": {
+    "source": "(?<![\\w+])(?:\\+44 ?(?:\\(0\\) ?)?|0)(?:\\d ?){9}\\d(?![\\w-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "phone-intl",
+   "type": "PHONE",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "international phone number pattern",
+   "regex": {
+    "source": "(?<![\\w+])\\+(?!1|44)[1-9]\\d{0,2}(?:[ -]?\\d){6,12}(?![\\w-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "ipv4",
+   "type": "IP",
+   "confidence": "medium",
+   "group": 0,
+   "validate": null,
+   "label": "IPv4 address pattern",
+   "regex": {
+    "source": "(?<![\\d.A-Za-z])(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?!\\d|\\.\\d)",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "ipv6",
+   "type": "IP",
+   "confidence": "medium",
+   "group": 0,
+   "validate": "ipv6",
+   "label": "IPv6 address pattern",
+   "regex": {
+    "source": "(?<![\\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\\w:]|\\.\\d)",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "card",
+   "type": "CARD_NUMBER",
+   "confidence": "high",
+   "group": 0,
+   "validate": "card",
+   "label": "card number that passes the card checksum",
+   "regex": {
+    "source": "(?<![\\d-])(?:\\d{4}(?<cs1>[ -])\\d{4}\\k<cs1>\\d{4}\\k<cs1>\\d{4}(?:\\k<cs1>\\d{3})?|\\d{4}(?<cs2>[ -])\\d{6}\\k<cs2>\\d{4,5}|\\d{13,19})(?![\\d-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "card-near-miss",
+   "type": "CARD_NUMBER",
+   "confidence": "low",
+   "group": 1,
+   "validate": "cardNearMiss",
+   "label": "long number after the word \"card\" that fails the card checksum",
+   "regex": {
+    "source": "\\b(?:credit card|debit card|card|visa|mastercard|master card|amex|american express|discover|cc)\\b(?:\\s+(?:number|no\\.?|num|#))?\\s*(?:is|was|:|=|-)?\\s*((?:\\d{4}(?<cs1>[ -])\\d{4}\\k<cs1>\\d{4}\\k<cs1>\\d{4}(?:\\k<cs1>\\d{3})?|\\d{4}(?<cs2>[ -])\\d{6}\\k<cs2>\\d{4,5}|\\d{13,19}))(?![\\d-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "iban",
+   "type": "IBAN",
+   "confidence": "high",
+   "group": 1,
+   "validate": "iban",
+   "label": "IBAN that passes the IBAN checksum",
+   "regex": {
+    "source": "\\b([A-Z]{2}\\d{2}(?: ?[A-Z0-9]){11,30})\\b",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "ssn",
+   "type": "SSN",
+   "confidence": "high",
+   "group": 0,
+   "validate": "ssn",
+   "label": "US Social Security number pattern",
+   "regex": {
+    "source": "(?<![\\d-])(\\d{3})([- ])(\\d{2})\\2(\\d{4})(?![\\d-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "ssn-cue",
+   "type": "SSN",
+   "confidence": "high",
+   "group": 1,
+   "validate": "ssn",
+   "label": "number after the words \"SSN\" or \"social security\"",
+   "regex": {
+    "source": "\\b(?:ssn|ss#|social security(?: number| no\\.?| #)?|soc sec(?: no\\.?)?)\\s*(?:is|was|:|=|-)?\\s*#?\\s*(\\d{9}|\\d{3}[- ]\\d{2}[- ]\\d{4})(?![\\d-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "nino",
+   "type": "NINO",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "UK National Insurance number pattern",
+   "regex": {
+    "source": "\\b(?!BG|GB|KN|NK|NT|TN|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\\d{2} ?\\d{2} ?\\d{2} ?[A-D]\\b",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-pem",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "private key block",
+   "regex": {
+    "source": "-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----[\\s\\S]*?-----END (?:[A-Z]+ )*PRIVATE KEY-----",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-aws",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "AWS access key format",
+   "regex": {
+    "source": "\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-github",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "GitHub token format",
+   "regex": {
+    "source": "\\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,})\\b",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-slack",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "Slack token format",
+   "regex": {
+    "source": "\\bxox[abprs]-[A-Za-z0-9-]{10,}",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-stripe",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "Stripe key format",
+   "regex": {
+    "source": "\\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\\b",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-google",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "Google API key format",
+   "regex": {
+    "source": "\\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-sk",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "AI service API key format",
+   "regex": {
+    "source": "\\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "secret-jwt",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "web token (JWT) format",
+   "regex": {
+    "source": "\\beyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "password-sep",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 1,
+   "validate": "password",
+   "label": "value after \"password:\"",
+   "regex": {
+    "source": "\\b(?:password|passwd|pwd|passcode|pass code)\\s*[:=]\\s*([^\\s\"'<>]{4,64})",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "password-is",
+   "type": "SECRET",
+   "confidence": "high",
+   "group": 1,
+   "validate": "passwordIs",
+   "label": "value after \"password is\"",
+   "regex": {
+    "source": "\\b(?:password|passwd|passcode)\\s+(?:is|was)\\s+([^\\s\"'<>]{4,64})",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "pin",
+   "type": "PIN",
+   "confidence": "high",
+   "group": 1,
+   "validate": null,
+   "label": "number after the word \"PIN\"",
+   "regex": {
+    "source": "\\b(?:pin|pin code|pin number)\\b\\s*(?:#|no\\.?)?\\s*(?:is|was|:|=|-)?\\s*(\\d{4,8})(?![\\d-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "cvv",
+   "type": "CARD_CVV",
+   "confidence": "high",
+   "group": 1,
+   "validate": null,
+   "label": "number after \"CVV\" or \"security code\"",
+   "regex": {
+    "source": "\\b(?:cvv2?|cvc2?|csc|security code)\\b\\s*(?:#|no\\.?|code)?\\s*(?:is|was|:|=|-)?\\s*(\\d{3,4})(?![\\d-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "expiry",
+   "type": "CARD_EXPIRY",
+   "confidence": "high",
+   "group": 1,
+   "validate": null,
+   "label": "date after \"exp\" or \"expires\"",
+   "regex": {
+    "source": "\\b(?:exp(?:iry|iration)?(?: date)?|expires|expiring|valid (?:thru|through|until))\\b\\.?\\s*(?:is|was|on|:|=|-)?\\s*((?:0[1-9]|1[0-2]) ?[/-] ?(?:\\d{4}|\\d{2}))(?![\\d/-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "bank-account",
+   "type": "BANK_ACCOUNT",
+   "confidence": "high",
+   "group": 1,
+   "validate": null,
+   "label": "number after \"account number\" or similar",
+   "regex": {
+    "source": "\\b(?:bank account|checking account|savings account|account|acct|a/c)\\b\\.?\\s*(?:number|no\\.?|num|#)?\\s*(?:is|was|:|=|-)?\\s*#?\\s*(\\d{6,17})(?![\\d-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "routing",
+   "type": "BANK_CODE",
+   "confidence": "high",
+   "group": 1,
+   "validate": "aba",
+   "label": "number after \"routing\" or \"ABA\"",
+   "regex": {
+    "source": "\\b(?:routing|aba|rtn)\\b(?:\\s+(?:number|no\\.?|#))?\\s*(?:is|was|:|=|-)?\\s*(\\d{9})(?![\\d-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "sort-code",
+   "type": "BANK_CODE",
+   "confidence": "high",
+   "group": 1,
+   "validate": null,
+   "label": "number after \"sort code\"",
+   "regex": {
+    "source": "\\bsort ?code\\b\\s*(?:is|was|:|=|-)?\\s*(\\d{2}[- ]?\\d{2}[- ]?\\d{2})(?![\\d-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "gift-card",
+   "type": "GIFT_CARD",
+   "confidence": "high",
+   "group": 1,
+   "validate": null,
+   "label": "code after \"gift card\" or \"voucher\"",
+   "regex": {
+    "source": "\\b(?:gift ?card|gift certificate|e-?gift card|voucher|gc)\\b(?:\\s+(?:number|no\\.?|code|#))?\\s*(?:is|was|:|=|-)?\\s*#?\\s*(\\d{4}(?:[- ]\\d{4}){2,4}|[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2,4}|\\d{10,19}|(?=[A-Z0-9]*\\d)[A-Z0-9]{10,20})(?![A-Za-z0-9-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "dob",
+   "type": "DOB",
+   "confidence": "high",
+   "group": 1,
+   "validate": null,
+   "label": "date after \"date of birth\" or \"DOB\"",
+   "regex": {
+    "source": "\\b(?:dob|d\\.o\\.b\\.?|date of birth|birth ?date|birthday|born(?: on)?)(?![A-Za-z])\\.?\\s*(?:is|was|:|=|-)?\\s*((?:\\d{1,2}[/.-]\\d{1,2}[/.-](?:\\d{4}|\\d{2})|\\d{4}-\\d{2}-\\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.? \\d{1,2}(?:st|nd|rd|th)?,? \\d{4}|\\d{1,2}(?:st|nd|rd|th)? (?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?,? \\d{4}))(?![\\d/-]|\\.\\d)",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "address",
+   "type": "ADDRESS",
+   "confidence": "medium",
+   "group": 0,
+   "validate": "address",
+   "label": "street address pattern",
+   "regex": {
+    "source": "\\b\\d{1,6}[A-Za-z]?(?:-\\d{1,4})?\\s+(?:(?:N|S|E|W|NE|NW|SE|SW|North|South|East|West)\\.?\\s+)?(?:[A-Z][a-z]+|\\d{1,3}(?:st|nd|rd|th))(?:\\s+[A-Z][a-z]+){0,3}\\s+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Way|Place|Pl|Terrace|Ter|Circle|Cir|Parkway|Pkwy|Highway|Hwy|Square|Sq|Trail|Trl|Close|Crescent|Cres|Grove|Gardens|Mews|Row|Walk|Hill|Plaza|Loop|Pike|Alley)\\b(?:\\.?\\s+(?:N|S|E|W|NE|NW|SE|SW)\\b\\.?)?(?:\\.?,?\\s+(?:Apt|Apartment|Unit|Suite|Ste|Flat|Floor|Fl|#)\\.?\\s*#?[A-Za-z0-9-]{1,6}\\b)?(\\.?(?:,\\s*|\\s+)[A-Z][a-z]+(?:\\s+[A-Z][a-z]+){0,2},?\\s+(?:(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\\s+\\d{5}(?:-\\d{4})?(?!\\d)|(?:GIR ?0AA|[A-PR-UWYZ](?:\\d[\\dA-HJKPSTUW]?|[A-HK-Y]\\d[\\dABEHMNPRV-Y]?) ?\\d[ABD-HJLNP-UW-Z]{2})\\b))?",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "postcode-uk",
+   "type": "POSTCODE",
+   "confidence": "medium",
+   "group": 0,
+   "validate": null,
+   "label": "UK postcode pattern",
+   "regex": {
+    "source": "\\b(?:GIR ?0AA|[A-PR-UWYZ](?:\\d[\\dA-HJKPSTUW]?|[A-HK-Y]\\d[\\dABEHMNPRV-Y]?) ?\\d[ABD-HJLNP-UW-Z]{2})\\b",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "zip-after-state",
+   "type": "POSTCODE",
+   "confidence": "medium",
+   "group": 1,
+   "validate": null,
+   "label": "ZIP code after a US state",
+   "regex": {
+    "source": "\\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC),?\\s+(\\d{5}(?:-\\d{4})?)(?![\\d-])",
+    "flags": "gd"
+   }
+  }
+ ],
+ "columns": {
+  "emptyValues": [
+   "",
+   "n/a",
+   "na",
+   "none",
+   "null",
+   "nil",
+   "-",
+   "--",
+   "unknown",
+   "not provided",
+   "redacted",
+   "tbd"
+  ],
+  "types": {
+   "NAME": {
+    "strong": [
+     "name",
+     "full name",
+     "first name",
+     "last name",
+     "surname",
+     "given name",
+     "family name",
+     "firstname",
+     "lastname",
+     "fullname",
+     "middle name",
+     "cardholder",
+     "cardholder name",
+     "account holder",
+     "account holder name"
+    ],
+    "weak": [
+     "requester",
+     "customer",
+     "contact",
+     "client",
+     "agent",
+     "assignee",
+     "owner",
+     "caller",
+     "member",
+     "user",
+     "recipient",
+     "sender",
+     "employee",
+     "guest",
+     "passenger",
+     "attendee",
+     "buyer",
+     "seller",
+     "author",
+     "created by",
+     "submitted by",
+     "responder"
+    ],
+    "exclude": [
+     "company",
+     "product",
+     "plan",
+     "file",
+     "business",
+     "org",
+     "organization",
+     "organisation",
+     "brand",
+     "store",
+     "shop",
+     "item",
+     "sku",
+     "project",
+     "team",
+     "group",
+     "queue",
+     "domain",
+     "host",
+     "server",
+     "app",
+     "browser",
+     "campaign",
+     "event",
+     "category",
+     "department",
+     "type",
+     "status",
+     "field",
+     "id",
+     "email",
+     "phone",
+     "number",
+     "no",
+     "address",
+     "city",
+     "country",
+     "role",
+     "title",
+     "segment",
+     "tier",
+     "count"
+    ]
+   },
+   "EMAIL": {
+    "strong": [
+     "email",
+     "e mail",
+     "email address",
+     "mail"
+    ],
+    "weak": [],
+    "exclude": [
+     "count",
+     "opt",
+     "status",
+     "type",
+     "template",
+     "subject"
+    ]
+   },
+   "PHONE": {
+    "strong": [
+     "phone",
+     "phone number",
+     "mobile",
+     "cell",
+     "telephone",
+     "tel",
+     "contact number",
+     "mobile number",
+     "cell phone",
+     "home phone",
+     "work phone"
+    ],
+    "weak": [],
+    "exclude": [
+     "type",
+     "count",
+     "model",
+     "carrier"
+    ]
+   },
+   "ADDRESS": {
+    "strong": [
+     "address",
+     "street",
+     "street address",
+     "address line 1",
+     "address line 2",
+     "address 1",
+     "address 2",
+     "address1",
+     "address2",
+     "addr",
+     "billing address",
+     "shipping address",
+     "mailing address",
+     "home address"
+    ],
+    "weak": [],
+    "exclude": [
+     "email",
+     "ip",
+     "mac",
+     "web",
+     "url"
+    ]
+   },
+   "POSTCODE": {
+    "strong": [
+     "zip",
+     "zip code",
+     "zipcode",
+     "postal code",
+     "postcode",
+     "post code"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "DOB": {
+    "strong": [
+     "dob",
+     "date of birth",
+     "birth date",
+     "birthdate",
+     "birthday"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "CARD_NUMBER": {
+    "strong": [
+     "card number",
+     "card no",
+     "cc number",
+     "credit card",
+     "credit card number",
+     "pan",
+     "card"
+    ],
+    "weak": [],
+    "exclude": [
+     "last4",
+     "last 4",
+     "type",
+     "brand",
+     "gift",
+     "expiry",
+     "exp",
+     "holder",
+     "cardholder"
+    ]
+   },
+   "CARD_EXPIRY": {
+    "strong": [
+     "expiry",
+     "exp date",
+     "expiration",
+     "expiration date",
+     "card expiry",
+     "expiry date"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "CARD_CVV": {
+    "strong": [
+     "cvv",
+     "cvc",
+     "cvv2",
+     "security code"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "PIN": {
+    "strong": [
+     "pin",
+     "pin code",
+     "passcode"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "GIFT_CARD": {
+    "strong": [
+     "gift card",
+     "gift card number",
+     "gc number",
+     "voucher",
+     "voucher code",
+     "gift certificate"
+    ],
+    "weak": [],
+    "exclude": [
+     "amount",
+     "balance",
+     "value",
+     "pin"
+    ]
+   },
+   "BANK_ACCOUNT": {
+    "strong": [
+     "account number",
+     "acct number",
+     "account no",
+     "acct no",
+     "bank account",
+     "bank account number"
+    ],
+    "weak": [],
+    "exclude": [
+     "name",
+     "type",
+     "holder"
+    ]
+   },
+   "BANK_CODE": {
+    "strong": [
+     "routing number",
+     "routing",
+     "aba",
+     "sort code"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "IBAN": {
+    "strong": [
+     "iban"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "SSN": {
+    "strong": [
+     "ssn",
+     "social security number",
+     "social security"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "NINO": {
+    "strong": [
+     "ni number",
+     "national insurance number",
+     "nino",
+     "national insurance"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "IP": {
+    "strong": [
+     "ip",
+     "ip address",
+     "client ip",
+     "ipv4",
+     "ipv6",
+     "remote ip"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "ID": {
+    "strong": [
+     "customer id",
+     "user id",
+     "account id",
+     "member id",
+     "client id",
+     "contact id",
+     "requester id",
+     "device id",
+     "customer number",
+     "member number",
+     "uid",
+     "user uuid",
+     "customer uuid",
+     "patron id",
+     "loyalty number",
+     "loyalty id"
+    ],
+    "weak": [],
+    "exclude": []
+   },
+   "SECRET": {
+    "strong": [
+     "password",
+     "api key",
+     "secret",
+     "token",
+     "access token",
+     "api token",
+     "private key"
+    ],
+    "weak": [],
+    "exclude": [
+     "reset",
+     "expires",
+     "expiry",
+     "type",
+     "count",
+     "length",
+     "hint"
+    ]
+   }
+  },
+  "sampleSize": 200,
+  "strongValueRatio": 0.5,
+  "weakValueRatio": 0.5,
+  "valueOnlyRatio": 0.8,
+  "valueOnlyMinSamples": 3,
+  "valueOnlyTypes": [
+   "EMAIL",
+   "PHONE",
+   "IP",
+   "CARD_NUMBER",
+   "IBAN",
+   "SSN",
+   "NINO"
+  ],
+  "coverRatio": 0.8
+ },
+ "names": {
+  "cueGroups": {
+   "greeting": {
+    "cues": [
+     "good morning",
+     "good afternoon",
+     "good evening",
+     "hello",
+     "hiya",
+     "hey",
+     "hi",
+     "dear"
+    ],
+    "sep": "greeting",
+    "strong": true
+   },
+   "signoff": {
+    "cues": [
+     "many thanks",
+     "thank you",
+     "thanks",
+     "kind regards",
+     "best regards",
+     "warm regards",
+     "best wishes",
+     "regards",
+     "cheers",
+     "sincerely",
+     "yours truly",
+     "yours sincerely",
+     "take care",
+     "best",
+     "thx"
+    ],
+    "sep": "comma",
+    "strong": true
+   },
+   "introStrong": {
+    "cues": [
+     "my name is",
+     "name is",
+     "my name's",
+     "this is",
+     "it is",
+     "it's",
+     "i am",
+     "i'm"
+    ],
+    "sep": "space",
+    "strong": true
+   },
+   "label": {
+    "cues": [
+     "full name",
+     "customer name",
+     "contact name",
+     "name",
+     "customer",
+     "contact",
+     "from",
+     "to",
+     "cc",
+     "attn",
+     "attention",
+     "requester",
+     "agent",
+     "client",
+     "caller",
+     "signed"
+    ],
+    "sep": "colon",
+    "strong": false
+   },
+   "relation": {
+    "cues": [
+     "spoke to",
+     "spoke with",
+     "speaking with",
+     "talked to",
+     "talked with",
+     "assisted by",
+     "transferred to",
+     "escalated to",
+     "handled by",
+     "asked for",
+     "ask for",
+     "per",
+     "thanks to",
+     "helped by",
+     "contacted",
+     "called"
+    ],
+    "sep": "space",
+    "strong": false
+   },
+   "title": {
+    "cues": [
+     "Mr",
+     "Mrs",
+     "Ms",
+     "Miss",
+     "Mx",
+     "Dr",
+     "Prof"
+    ],
+    "sep": "title",
+    "strong": true
+   }
+  },
+  "weakIntroCues": [
+   "this is",
+   "it is",
+   "it's",
+   "i am",
+   "i'm"
+  ],
+  "signoffLine": [
+   "many thanks",
+   "thank you",
+   "thanks",
+   "kind regards",
+   "best regards",
+   "warm regards",
+   "best wishes",
+   "regards",
+   "cheers",
+   "sincerely",
+   "yours truly",
+   "yours sincerely",
+   "take care",
+   "best",
+   "thx"
+  ],
+  "stopTokens": [
+   "team",
+   "support",
+   "sir",
+   "madam",
+   "all",
+   "everyone",
+   "everybody",
+   "there",
+   "customer",
+   "customers",
+   "service",
+   "services",
+   "department",
+   "manager",
+   "agent",
+   "again",
+   "friend",
+   "friends",
+   "guys",
+   "folks",
+   "hi",
+   "hello",
+   "hey",
+   "dear",
+   "thanks",
+   "thank",
+   "regards",
+   "best",
+   "cheers",
+   "sincerely",
+   "mr",
+   "mrs",
+   "ms",
+   "miss",
+   "mx",
+   "dr",
+   "prof",
+   "the",
+   "a",
+   "an",
+   "i",
+   "we",
+   "you",
+   "they",
+   "he",
+   "she",
+   "it",
+   "my",
+   "our",
+   "your",
+   "their",
+   "his",
+   "her",
+   "this",
+   "that",
+   "these",
+   "those",
+   "monday",
+   "tuesday",
+   "wednesday",
+   "thursday",
+   "friday",
+   "saturday",
+   "sunday",
+   "today",
+   "tomorrow",
+   "yesterday",
+   "please",
+   "sorry",
+   "ok",
+   "okay",
+   "yes",
+   "no",
+   "inc",
+   "ltd",
+   "llc",
+   "corp",
+   "co",
+   "company",
+   "bank",
+   "card",
+   "account",
+   "order",
+   "refund",
+   "ticket",
+   "admin",
+   "user",
+   "sales",
+   "billing",
+   "help",
+   "desk",
+   "care",
+   "operations",
+   "ops",
+   "hr",
+   "it",
+   "and",
+   "or",
+   "of",
+   "for",
+   "from",
+   "with",
+   "by",
+   "on",
+   "in",
+   "at",
+   "to",
+   "is",
+   "am",
+   "are",
+   "was",
+   "not",
+   "just",
+   "also",
+   "here",
+   "still",
+   "again",
+   "amazon",
+   "google",
+   "apple",
+   "microsoft",
+   "paypal",
+   "visa",
+   "mastercard",
+   "chase"
+  ],
+  "notFirstTokens": [
+   "san",
+   "santa",
+   "los",
+   "las",
+   "el",
+   "la",
+   "le",
+   "de",
+   "del",
+   "da",
+   "di",
+   "van",
+   "von",
+   "fort",
+   "port",
+   "mount",
+   "mt",
+   "saint",
+   "st",
+   "new",
+   "north",
+   "south",
+   "east",
+   "west",
+   "lake",
+   "palm",
+   "grand",
+   "little",
+   "big",
+   "upper",
+   "lower",
+   "old",
+   "great",
+   "royal",
+   "united",
+   "happy",
+   "merry",
+   "dear",
+   "via",
+   "ref",
+   "re",
+   "fw",
+   "fwd"
+  ],
+  "maxTokens": 3,
+  "minPartLength": 3
+ },
+ "language": {
+  "stopwords": [
+   "the",
+   "and",
+   "to",
+   "of",
+   "a",
+   "in",
+   "is",
+   "it",
+   "you",
+   "that",
+   "for",
+   "on",
+   "was",
+   "with",
+   "my",
+   "i",
+   "have",
+   "be",
+   "this",
+   "are",
+   "not",
+   "but",
+   "at",
+   "your",
+   "can",
+   "me",
+   "we",
+   "please",
+   "from",
+   "they",
+   "or",
+   "an",
+   "will",
+   "if",
+   "so",
+   "just",
+   "no",
+   "all",
+   "would",
+   "there",
+   "what",
+   "about",
+   "when",
+   "out",
+   "up",
+   "get",
+   "has",
+   "had",
+   "thanks",
+   "order"
+  ],
+  "minWords": 50,
+  "minStopwordRatio": 0.15,
+  "maxNonLatinLetterRatio": 0.3,
+  "sampleChars": 20000
+ },
+ "ibanLengths": {
+  "AD": 24,
+  "AE": 23,
+  "AL": 28,
+  "AT": 20,
+  "AZ": 28,
+  "BA": 20,
+  "BE": 16,
+  "BG": 22,
+  "BH": 22,
+  "BR": 29,
+  "CH": 21,
+  "CR": 22,
+  "CY": 28,
+  "CZ": 24,
+  "DE": 22,
+  "DK": 18,
+  "DO": 28,
+  "EE": 20,
+  "ES": 24,
+  "FI": 18,
+  "FO": 18,
+  "FR": 27,
+  "GB": 22,
+  "GE": 22,
+  "GI": 23,
+  "GL": 18,
+  "GR": 27,
+  "GT": 28,
+  "HR": 21,
+  "HU": 28,
+  "IE": 22,
+  "IL": 23,
+  "IS": 26,
+  "IT": 27,
+  "JO": 30,
+  "KW": 30,
+  "KZ": 20,
+  "LB": 28,
+  "LI": 21,
+  "LT": 20,
+  "LU": 20,
+  "LV": 21,
+  "MC": 27,
+  "MD": 24,
+  "ME": 22,
+  "MK": 19,
+  "MR": 27,
+  "MT": 31,
+  "MU": 30,
+  "NL": 18,
+  "NO": 15,
+  "PK": 24,
+  "PL": 28,
+  "PS": 29,
+  "PT": 25,
+  "QA": 29,
+  "RO": 24,
+  "RS": 22,
+  "SA": 24,
+  "SE": 24,
+  "SI": 19,
+  "SK": 24,
+  "SM": 27,
+  "TN": 24,
+  "TR": 26,
+  "UA": 29,
+  "VG": 24,
+  "XK": 20
+ },
+ "cardBrands": [
+  {
+   "brand": "Visa",
+   "prefixes": [
+    [
+     4,
+     4
+    ]
+   ],
+   "lengths": [
+    13,
+    16,
+    19
+   ]
+  },
+  {
+   "brand": "Mastercard",
+   "prefixes": [
+    [
+     51,
+     55
+    ],
+    [
+     2221,
+     2720
+    ]
+   ],
+   "lengths": [
+    16
+   ]
+  },
+  {
+   "brand": "American Express",
+   "prefixes": [
+    [
+     34,
+     34
+    ],
+    [
+     37,
+     37
+    ]
+   ],
+   "lengths": [
+    15
+   ]
+  },
+  {
+   "brand": "Discover",
+   "prefixes": [
+    [
+     6011,
+     6011
+    ],
+    [
+     644,
+     649
+    ],
+    [
+     65,
+     65
+    ]
+   ],
+   "lengths": [
+    16,
+    19
+   ]
+  },
+  {
+   "brand": "JCB",
+   "prefixes": [
+    [
+     3528,
+     3589
+    ]
+   ],
+   "lengths": [
+    16,
+    19
+   ]
+  },
+  {
+   "brand": "Diners Club",
+   "prefixes": [
+    [
+     300,
+     305
+    ],
+    [
+     36,
+     36
+    ],
+    [
+     38,
+     39
+    ]
+   ],
+   "lengths": [
+    14,
+    16,
+    19
+   ]
+  },
+  {
+   "brand": "UnionPay",
+   "prefixes": [
+    [
+     62,
+     62
+    ]
+   ],
+   "lengths": [
+    16,
+    17,
+    18,
+    19
+   ]
+  }
+ ],
+ "placeholderPattern": {
+  "source": "\\[([A-Z]+)_(\\d+)\\]",
+  "flags": "g"
+ },
+ "notices": {
+  "notice": {
+   "title": "Before you start",
+   "paragraphs": [
+    "Simple PII helps you find and replace personal information before you share data with an AI tool. It lowers risk, but it cannot promise to find everything. Always check the result before you share it.",
+    "Using it for work? Check with your company’s legal, privacy, or information security team before you share company or customer data with any AI tool, even after cleaning it. They can confirm that this tool, the way you use it, and the AI tool you plan to use meet your company’s policies and any contracts or laws that apply.",
+    "Simple PII is not legal advice and does not replace your company’s approval process."
+   ],
+   "button": "I understand"
+  },
+  "notChecked": [
+   "Passport, driver’s license, and national ID numbers (other than US Social Security and UK National Insurance numbers)",
+   "Health and medical information",
+   "Biometric data",
+   "Anything inside images, scanned documents, PDFs, or spreadsheet files (save spreadsheets as CSV first)",
+   "Names and addresses written in languages other than English",
+   "Names written in lowercase or all capitals in free text, and uncommon names that appear without a greeting, title, or signature",
+   "Details that identify someone only in combination, such as a job title, employer, and city together"
+  ],
+  "noFindingsWarning": "Finding nothing does not prove that nothing sensitive is there.",
+  "languageWarning": "Some of this text may not be in English. Name and address detection is built for English and will miss more in other languages.",
+  "workChecklist": [
+   "What data you want to share, and why",
+   "Which AI tool you will use, and whether your company has approved it",
+   "The Simple PII report for each file you share",
+   "Whether the AI tool keeps or trains on what you send it",
+   "Who will see the AI’s output, and where it will be stored"
+  ],
+  "workReminder": "Using this at work? Make sure your company allows sharing this data with the AI tool you plan to use.",
+  "restoreWarning": "The restored text contains the original personal data again. Handle it as carefully as the original."
+ }
+}

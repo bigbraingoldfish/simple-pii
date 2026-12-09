@@ -1,0 +1,28 @@
+Ticket ID,Created,Status,Requester,Requester Email,Phone,Subject,Description,Agent,Order ID,Refund
+T-48201,2026-11-02 09:14,Open,Maria Gonzalez,maria.gonzalez@example.com,(312) 555-0148,Charged twice,"Hi, I was charged twice for order 100245. My card is 4111 1111 1111 1111, exp 08/27, CVV 123. Please refund one of the charges. Thanks, Maria",Sam Rivera,100245,$64.20
+T-48202,2026-11-02 09:31,Pending,Kevin Walsh,kwalsh@example.net,312-555-0199,Gift card balance,Gift card 6006 4911 2233 4455 with PIN 8812 shows a zero balance. I bought it at the Dallas store on March 3.,Leah Kim,100251,
+T-48203,2026-11-02 10:02,Open,Hannah Lee,hannah.lee@example.org,312-555-0172,Change shipping address,"Please update my shipping address to 1428 Elm Street, Springfield, IL 62704. Call me at 312-555-0172 if anything is unclear.",Sam Rivera,100263,
+T-48204,2026-11-02 10:45,Open,John Doe,jdoe84@example.com,,Locked out,I can't log in. I tried resetting but it says my password is Summer2024! and it still fails. Can you unlock the account? My username is jdoe84.,Leah Kim,,
+T-48205,2026-11-02 11:20,Solved,Rachel Adams,rachel.adams@example.com,+1 646 555 0132,Refund to bank,"Refund the $89.99 to my bank instead: account number 004512367, routing number 021000021. Thank you!",Sam Rivera,100277,$89.99
+T-48206,2026-11-02 12:05,Open,Priya Patel,priya.patel@example.com,,Suspicious login,"Customer called from 203.0.113.42 about suspicious logins. She says her date of birth is 04/12/1986 and the account is in her name, Priya Patel.",Leah Kim,,
+T-48207,2026-11-02 13:40,Pending,Oliver Bennett,o.bennett@example.co.uk,020 7946 0958,International transfer,IBAN for the transfer: GB82 WEST 1234 5698 7654 32. Name on the account: Oliver Bennett.,Sam Rivera,100290,£45.00
+T-48208,2026-11-02 14:12,Open,Dev Ops Bot,alerts@example.net,,Key in ticket,"Hi team, the API key I pasted earlier was AKIAIOSFODNN7EXAMPLE. Please make sure it does not end up in logs.",Leah Kim,,
+T-48209,2026-11-02 15:03,Open,Carlos Mendez,carlos.mendez@example.com,,Tax form,"My SSN is 123-45-6789 for the tax form, sorry if I shouldn't send that here.",Sam Rivera,,
+T-48210,2026-11-03 08:22,Open,Emily Clark,emily.clark@example.com,646 555 0132,Wrong item,Wrong item delivered. I ordered size M. Will someone call me back? My number is 646 555 0132.,Leah Kim,100302,
+T-48211,2026-11-03 09:10,Open,Sophie Turner,sophie.t@example.co.uk,07700 900461,Parcel left outside,"The courier left the parcel at 221B Baker Street, London NW1 6XE instead of my flat. Contact: 07700 900461.",Sam Rivera,100311,
+T-48212,2026-11-03 09:48,Open,Brian Foster,brian.foster@example.com,,Order not shipped,Order 4000123456789010 still has not shipped. It has been 9 days.,Leah Kim,4000123456789010,
+T-48213,2026-11-03 10:30,Open,Laura Chen,laura.chen@example.com,,Card declined,My card number 4111 1111 1111 1112 was declined again.,Sam Rivera,100330,
+T-48214,2026-11-03 11:15,Solved,Nathan Hughes,nathan.hughes@example.com,,Warranty,Spoke with Mark at the Austin store about the warranty. He said to email returns@example.com with the receipt.,Leah Kim,100342,
+T-48215,2026-11-03 12:01,Open,Wei Chen,wei.chen@example.com,,Cancel subscription,"Please cancel my subscription before the next billing date.
+Thanks,
+Wei Chen",Sam Rivera,,
+T-48216,2026-11-03 12:44,Open,Megan Price,megan.price@example.com,,Unauthorized purchase,"Dear Support, my daughter Emma used my laptop and bought games. Our address is 77 Maple Ave Apt 3, Portland, OR 97205.",Leah Kim,100355,$59.98
+T-48217,2026-11-03 13:30,Open,Jordan Reyes,jordan.reyes@example.com,,Login alert,"I got a login alert from IP 2001:db8:85a3::8a2e:370:7334. Was that you? I am on holiday.
+- Jordan Reyes",Sam Rivera,,
+T-48218,2026-11-03 14:05,Open,Aisha Okafor,aisha.okafor@example.com,,Receipt email,"Please send the receipt to my work email, s.okafor@example.org, not my personal one. Aisha Okafor",Leah Kim,100371,
+T-48219,2026-11-03 15:20,Pending,Daniel Brooks,daniel.brooks@example.com,+44 7700 900123,Verification,"I'm Daniel, the account owner. My National Insurance number is AB 12 34 56 C if you need it for verification.",Sam Rivera,,
+T-48220,2026-11-04 08:50,Open,Xochitl Ramirez,xochitl.r@example.com,,Data export,"Hello, my name is Xochitl Ramirez and I need my order history exported.",Leah Kim,,
+T-48221,2026-11-04 09:35,Open,Grace Kim,grace.kim@example.com,,Tracking link,"Can you check ticket 88213? The customer, Mr. O'Brien, says the tracking link is broken.",Sam Rivera,100388,
+T-48222,2026-11-04 10:10,Solved,Jane Morris,jane.morris@example.com,,Promo code,Jane mentioned that the promo code SPRING25 didn't apply at checkout.,Leah Kim,100392,$12.00
+T-48223,2026-11-04 11:42,Open,Tom Wright,tom.wright@example.com,,Double charge,Card ending in 4242 was charged $12.99 twice on 11/02.,Sam Rivera,100401,$12.99
+T-48224,2026-11-04 13:15,Open,Alex Novak,alex.novak@example.com,,Error page,Here's the token from the error page: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U,Leah Kim,,

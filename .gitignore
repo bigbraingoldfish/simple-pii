@@ -1,0 +1,3 @@
+# Pipeline metadata — orchestrator-managed per-turn state, never committed
+.autodev/pipeline/
+.env

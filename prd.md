@@ -1,0 +1,637 @@
+# Simple PII — Product Requirements Document
+
+Simple PII is one self-contained web page that finds personal information in a CSV, JSON, or text file, lets a person decide how each kind is replaced, and exports a cleaned copy that is safer to share with an AI tool. Everything runs in the browser tab. Nothing is uploaded or stored.
+
+## Problem Statement
+
+Operations staff at companies early in their AI adoption are told to "be careful with customer data" when they use AI tools, but they are rarely given a tool or a standard for doing it. A support agent with a 3,000-row ticket export, or an analyst with a customer list, cannot tell which columns are personal, which free-text cells hide a card number or a password, or what "safe" means for each kind of data. The result is risky copy-pasting into AI chats, or AI not being used at all. Data-loss-prevention products serve security teams at the network level; they do not help the individual who wants to paste a cleaned file into a chat.
+
+Simple PII closes that gap for one person and one file at a time:
+
+1. The person drops in a CSV, TSV, JSON, JSON Lines, or text file, pastes text, or opens one of four sample files.
+2. The page highlights every piece of personal information it found, says which rule found it and how sure it is, and groups findings by type.
+3. The person chooses how each type is changed: a numbered placeholder such as `[NAME_1]`, a mask such as `**** **** **** 1111`, removal, or keeping it. Card, bank, password, and government-ID values can only be masked or removed.
+4. The person decides on anything uncertain. Uncertain card and bank details must be decided before export.
+5. The person exports the cleaned file, or copies the cleaned text, and downloads a report that lists what was changed without repeating any personal value.
+6. Later, an AI's answer that mentions `[NAME_1]` can be turned back into the real name in the same tab, or with an encrypted restore key the person chose to save.
+
+**Trust premise.** All processing happens in the browser tab. The page has no server code that receives data, stores no data (only settings such as the theme), and carries a Content Security Policy with `connect-src 'none'`, so the browser itself refuses any network request the page tries to make. Anyone can check this in their browser's developer tools or with the page's own "Check it yourself" button.
+
+**Honesty premise.** Simple PII lowers risk and leaves a reviewable record. It cannot promise to find everything, so it always lists what it does not check, and it never presents "nothing found" as proof that nothing sensitive is there.
+
+**Use at work.** The page shows a notice on the first visit, repeats it in every report, and gives it its own section on the About page: before sharing company or customer data with any AI tool, even after cleaning, the person should check with their company's legal, privacy, or information security team that the tool, the way they use it, and the AI tool they plan to use meet company policy and any contracts or laws that apply. Simple PII is not legal advice and does not replace a company's approval process. The exact wording is in `fixtures/rules-v1.json` (`notices`).
+
+## Goals & Success Metrics
+
+**Goals**
+
+- **G1 Safe path is the easy path.** A first-time visitor can go from a sample file to a cleaned export in under three minutes without knowing what PII means.
+- **G2 Show the work.** Every finding is highlighted with its type, the rule that found it, and its confidence. Nothing is changed silently, and uncertain card and bank details block export until decided.
+- **G3 Keep the data useful for AI.** The same value always gets the same placeholder across every file in the tab, so who-said-what survives; masks keep last four digits, ZIP regions, and birth years; values with no finding are untouched.
+- **G4 Reversible on the person's terms.** Placeholders can be swapped back in the same tab, or later with an encrypted restore key. Masked and removed values can never be restored.
+- **G5 Provably local.** The page cannot make network requests, and the tests prove that only the page itself is ever requested.
+- **G6 Honest coverage and a clear work-use notice.** The page always lists what it does not check, never presents "nothing found" as safe, and tells anyone using it at work to confirm with their legal, privacy, or information security team first.
+- **G7 Approval-ready.** Every export can come with a report (JSON and Markdown) that a legal or security team can review: counts by type, treatments, rules version, file hashes, what was not checked, and the work-use notice.
+
+**Success Metrics**
+
+| Metric | Target | How it is measured |
+|---|---|---|
+| Reference vectors reproduced | 100% of `fixtures/reference-values.json` | Engine tests in Node |
+| Sample reference values reproduced | Counts by type, items to check, cleaned rows, and placeholders exactly as published | Engine and browser tests |
+| Network requests after the page loads | 0 (only the document itself is requested) | Playwright request log over full flows |
+| Personal values kept in browser storage | None | Playwright reads `localStorage` after full flows |
+| Untouched values | Every CSV cell and JSON value without an applied finding is identical in the export | Export tests |
+| Placeholder round trip | Restoring a cleaned sample with the tab's placeholders restores every placeholder, with none unknown | Restore tests |
+| Large file | A 24,000-row, 4.7 MB CSV is checked in under 60 seconds in the test container, with at least 3 progress updates, and a click during the scan gets a response within 1 second | INT-E1 |
+| Accessibility | Every control has an accessible name; text contrast at least 4.5:1 in light and dark themes | INT-E2 |
+| Report privacy | No detected value appears anywhere in a report | Report tests |
+| First export with a sample | Under 3 minutes for a first-time visitor (owner walkthrough); the automated end-to-end flow finishes in under 60 seconds | INT-E2 and owner review |
+
+**Non-Goals (v1)**
+
+- Any server-side processing, hosting service, account, cloud sync, or team administration.
+- Direct integration with AI vendors or chat windows. Copying the cleaned text to the clipboard is the handoff.
+- Passport, driver's license, and national ID numbers other than US Social Security and UK National Insurance numbers; health or medical information; biometric data.
+- Images, PDFs, Word, Excel, or other binary files (Excel users save as CSV first), OCR, and archives.
+- Machine-learning name recognition. Names are found by rules, a public-domain name list, and the file's own name columns.
+- Names and addresses in languages other than English (the page warns when text looks non-English).
+- Organization names, usernames, and free-form account handles (a person can add any of these as a custom term).
+- Storing, copying, or deleting the person's own files. The page reads the file the person picks and keeps it only in the tab's memory.
+
+## User Stories
+
+**Personas**
+
+- **Maya, support agent.** Has a ticket export and wants to paste a cleaned subset into an AI assistant to find refund patterns. Does not know which columns are personal.
+- **Dev, operations analyst.** Counts tickets per customer across two exports and needs the same customer to get the same placeholder in both.
+- **Priya, privacy officer.** Rarely uses the tool, but must be able to see what it did for any export and what it does not check.
+- **Tomas, data engineer.** Has a 5 MB JSON Lines chat export and needs the page to handle it without freezing, and to say plainly when a file is too large.
+- **A first-time visitor**, for example a hiring manager, who opens the page from a link and has ten seconds to see why it matters.
+
+| # | As a | I want | So that |
+|---|---|---|---|
+| US-1 | first-time visitor | to try a realistic sample with one click | I see what the tool does in seconds |
+| US-2 | support agent | to drop in a CSV, JSON, or text file, or paste text, with no setup | I can start without reading anything |
+| US-3 | support agent | personal columns and personal text inside cells highlighted with the reason | I don't need to know what PII is |
+| US-4 | support agent | to choose per type: placeholder, mask, remove, or keep | each kind of data is handled the right way |
+| US-5 | user | card, bank, password, and government-ID values to be maskable or removable only | I can't accidentally keep a reversible copy of a card number |
+| US-6 | analyst | the same value to get the same placeholder in every file I add in this tab | joins and counts still work |
+| US-7 | analyst | masks that keep the last four digits, the ZIP region, and the birth year | I keep some analytic value |
+| US-8 | user | to switch between the original and the cleaned view, and see the text side by side | I can catch a bad change before exporting |
+| US-9 | user | a list of the findings the tool wasn't sure about, which I can go through with the keyboard | nothing uncertain slips through |
+| US-10 | user | export blocked while an uncertain card or bank number is undecided | I can't ship a card number by accident |
+| US-11 | user | to mark something as not sensitive once or everywhere | false alarms don't get in my way |
+| US-12 | user | to add terms that must always be hidden, such as a project or a customer's company | I can cover what the rules miss |
+| US-13 | user | to set a column to a type, to scan it as text, or to skip it | I stay in control of each column |
+| US-14 | user | to download the cleaned file or copy the cleaned text | I can paste it into an AI tool |
+| US-15 | privacy officer | a report with counts, treatments, versions, file hashes, and what was not checked, with no personal values | I can review what the tool did |
+| US-16 | user | to paste an AI's answer and get the real names back | I can send a reply to the customer |
+| US-17 | user | to save an encrypted restore key and use it in a later session | I can restore placeholders tomorrow |
+| US-18 | returning user | my treatment and column choices remembered on this computer | I don't redo them for every export |
+| US-19 | privacy officer | to share a team rules file that others can load | everyone handles data the same way |
+| US-20 | user | a clear notice about checking with legal or security before using it at work, and a list of what to send them | I follow my company's process |
+| US-21 | user | to be told plainly what the tool doesn't check, and when text may not be English | I don't treat "nothing found" as a clearance |
+| US-22 | user | files the tool can't read to be refused with a reason and a next step | I don't mistake a skipped file for a clean one |
+| US-23 | data engineer | progress and a working cancel button on big files, and a clear limit | big files don't feel like a frozen page |
+| US-24 | security reviewer | to confirm the page can't connect to the internet | I can trust the locality claim |
+| US-25 | user | light and dark themes and full keyboard use | the tool works for me |
+
+## Functional Requirements
+
+### Deliverable and Runtime
+
+- The product is **one HTML file**, `dist/index.html`, with all JavaScript, CSS, rules, the name lexicon, and the sample files inlined. It works when opened from disk (`file://`) and when served over HTTP. It makes no network requests.
+- Source code is plain JavaScript ES modules (no TypeScript, no front-end framework, no UI library). The only build tool is **esbuild**. The only test tool is **@playwright/test**. There are no runtime dependencies.
+- Node.js 22 runs the build, the local server, and the tests.
+- Layout:
+  - `package.json`, `playwright.config.js`, `README.md`, `.gitignore` (ignores `node_modules/`, `dist/`, `test-results/`, `playwright-report/`).
+  - `scripts/build.mjs`, `scripts/serve.mjs`.
+  - `src/index.html` (template), `src/styles.css`, `src/main.js` (boots the app and defines `window.__pii`).
+  - `src/engine/` — pure modules, listed in Engine Modules below. They never touch the DOM, `window`, storage, or the network, and never import from `fixtures/`; data is passed in.
+  - `src/ui/` — DOM code, split into modules as the builder sees fit.
+  - `fixtures/` — shipped with the project and **never edited**: `rules-v1.json`, `lexicon-en.json`, `reference-values.json`, `samples/*`, `README.md`.
+  - `tests/` — Playwright tests named `tests/<phase-id>-<name>.spec.js`.
+- `package.json`: `"name": "simple-pii"`, `"version": "1.0.0"`, `"private": true`, `"type": "module"`, scripts exactly `"build": "node scripts/build.mjs"`, `"start": "node scripts/build.mjs && node scripts/serve.mjs"`, `"test": "playwright test"`, and `devDependencies` exactly `"esbuild": "0.28.2"` and `"@playwright/test": "1.56.1"`. No `dependencies`.
+- `playwright.config.js`: `testDir: 'tests'`, `workers: 1`, test `timeout: 120000`, `use: { baseURL: 'http://localhost:4111', viewport: { width: 1280, height: 800 }, acceptDownloads: true }`, and `webServer: { command: 'npm start', url: 'http://localhost:4111/', reuseExistingServer: true, timeout: 120000 }`.
+
+### Build and Server
+
+`scripts/build.mjs`:
+
+1. Calls esbuild's JS API: `entryPoints: ['src/main.js']`, `bundle: true`, `format: 'iife'`, `platform: 'browser'`, `target: 'es2022'`, `write: false`, `minify: false`, `charset: 'utf8'`, `legalComments: 'none'`, `loader: { '.csv': 'text', '.txt': 'text', '.jsonl': 'text' }`. JSON fixtures are imported with plain `import x from '../fixtures/rules-v1.json'` (esbuild's JSON loader); samples are imported as text.
+2. Takes the bundle text `js`, then replaces every case-insensitive `</script` with `<\/script` and every `<!--` with `<\!--`.
+3. Computes `hash` = base64 of the SHA-256 of `js` (after step 2), using `node:crypto`.
+4. Reads `src/index.html` and replaces `{{CSP}}` with the policy below, `<!-- CSS -->` with `<style>` + the contents of `src/styles.css` + `</style>`, and `<!-- JS -->` with `<script>` + `js` + `</script>`. Insert with `split`/`join` or a replacer function, never a replacement string: the bundle contains `$&` (the usual regular-expression escape helper) and other `$` sequences that `String.prototype.replace` would expand, which would corrupt the script and break its hash.
+5. Fails with exit code 1 if any `src=` or `href=` attribute value in the result starts with `http:`, `https:`, or `//`.
+6. Writes `dist/index.html` and prints `Built dist/index.html (<bytes> bytes)`. The same sources always produce the same bytes.
+
+The policy, with `<hash>` replaced:
+
+```
+default-src 'none'; script-src 'sha256-<hash>'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'
+```
+
+`src/index.html` is, in this order: `<!doctype html>`, `<html lang="en">`, a `<head>` with `<meta charset="utf-8">`, `<meta http-equiv="Content-Security-Policy" content="{{CSP}}">`, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `<meta name="referrer" content="no-referrer">`, `<title>Simple PII</title>`, a `data:image/svg+xml` favicon `<link rel="icon">`, and `<!-- CSS -->`; then a `<body>` with `<div id="app"></div>`, `<noscript>Simple PII needs JavaScript. It never sends your data anywhere.</noscript>`, and `<!-- JS -->`. The built file contains exactly one `<script>` element and it has no `src`.
+
+`scripts/serve.mjs` uses `node:http` only. It listens on `PORT` (default 4111) and logs `Simple PII running at http://localhost:<port>`. `GET` or `HEAD` of `/` or `/index.html` returns `dist/index.html` with status 200 and headers `Content-Type: text/html; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`. Any other path returns 404 `Not found` as `text/plain`. The server never accepts uploads and has no other routes.
+
+### Shipped Fixtures
+
+All four are generated by the Simple PII reference implementation and must not be edited.
+
+- **`fixtures/rules-v1.json`** (`format: "simple-pii-rules"`, `version: "2026.12.1"`): the type catalog (20 types, in priority order), 35 detection patterns (each with `id`, `type`, `confidence`, capture `group`, optional `validate` name, `label`, and `regex: { source, flags }`), column header phrases and value-test settings, name cue lists and stop lists, language-check settings, IBAN lengths, card brand ranges, the placeholder pattern, and every notice text (`notices.notice`, `notices.notChecked`, `notices.noFindingsWarning`, `notices.languageWarning`, `notices.workChecklist`, `notices.workReminder`, `notices.restoreWarning`). Detectors build their regular expressions from this file with `new RegExp(source, flags)`; they never retype a pattern.
+- **`fixtures/lexicon-en.json`** (`version: "lexicon-2026.12.1"`): lowercase lists `first` (3,033 given names), `last` (5,003 surnames), `ambiguous` (111 given names that are also everyday words, months, places, or brands), and `common` (10,713 common English words), with their sources.
+- **`fixtures/samples/`**: `support-tickets.csv` (CRLF line endings), `customer-list.csv` (LF), `email-thread.txt`, and `chat-transcripts.jsonl`. Every value in them is invented: reserved example domains, fictional phone ranges, documentation IP ranges, and published test card numbers.
+- **`fixtures/reference-values.json`**: expected outputs for every engine function on fixed inputs (families `detect`, `names`, `known`, `terms`, `masks`, `normalize`, `placeholders`, `render`, `csv`, `header`, `columns`, `language`, `restore`, `restoreDocument`, `json`, `jsonWrite`) and per-sample results (`samples.tickets`, `samples.customers`, `samples.email`, `samples.chats`). Tests read it. Application code never imports it, and a test checks that no file under `src/` mentions `reference-values`.
+
+### Privacy and Locality
+
+- The page never calls `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon`, or `Worker`, and never creates elements that load remote resources. The only exception is the privacy check's deliberate `fetch` (About page), which the CSP refuses; Chromium then logs console errors containing `Content Security Policy` (two for one refused request).
+- The app listens for `securitypolicyviolation` events and records the last one in `window.__pii.lastViolation` as `{ directive, blockedURI }`, where `directive` is the event's `effectiveDirective` (or `violatedDirective` when that is empty).
+- File contents, findings, placeholders, and cleaned output live only in memory. `localStorage` holds only these keys: `simple-pii:notice:v1` (`"1"` once the notice is acknowledged), `simple-pii:theme` (`"light"` or `"dark"`), `simple-pii:tour:v1` (`"done"`), and `simple-pii:choices:v1` (remembered treatments and column modes keyed by normalized column name, never values). Nothing else is written to any storage.
+- Downloads are created with `Blob` and `URL.createObjectURL`, and the object URL is revoked after the click.
+- **Test mode.** When the page URL has `test=1` in its query string, the first-visit notice and the guided tour never show, and the report time comes from the `now` query parameter (an ISO timestamp) when present. Nothing else changes.
+
+### Reading Files
+
+`src/engine/text.js`:
+
+- `MAX_BYTES = 26214400` (25 MB) and `WARN_BYTES = 5242880` (5 MB).
+- `extensionOf(name)` returns the lowercase text after the last dot (letters and digits only), or `''`.
+- `detectKind(name, bytes)` returns `{ kind }` or `{ error }`, checking in this order:
+  1. Extension refusals: `xlsx xls xlsm xlsb ods numbers` → `SPREADSHEET`; `pdf doc docx rtf odt pages ppt pptx key odp` → `DOCUMENT`; `png jpg jpeg gif webp heic heif bmp tif tiff svg ico` → `IMAGE`; `mp3 wav m4a aac flac ogg mp4 mov avi mkv webm wmv` → `MEDIA`; `zip gz tgz tar 7z rar bz2 xz` → `ARCHIVE`.
+  2. Zero bytes → `EMPTY`. More than `MAX_BYTES` → `TOO_LARGE`.
+  3. `csv` → `csv`; `tsv tab` → `tsv`; `json` → `json`; `jsonl ndjson` → `jsonl`; `txt text md markdown log` → `text`.
+  4. Otherwise: if the first 8,192 bytes contain a zero byte and do not start with a UTF-16 byte order mark → `BINARY`; else `text`.
+- `decodeBytes(bytes)` returns `{ text, encoding, bom, warnings }`, where `encoding` is `'utf-8'`, `'utf-16le'`, `'utf-16be'`, or `'windows-1252'` and `warnings` is an array of codes: bytes `EF BB BF` → `'utf-8'` decoded without those bytes, `bom: true`; `FF FE` → `'utf-16le'`, `bom: true`; `FE FF` → `'utf-16be'`, `bom: true`; otherwise strict UTF-8 (`TextDecoder('utf-8', { fatal: true })`) with `bom: false`; if that throws, `'windows-1252'` with `bom: false` and `warnings: ['NOT_UTF8']`.
+- `encodeText(text, bom)` returns UTF-8 bytes, preceded by `EF BB BF` when `bom` is true. Cleaned files are always UTF-8.
+- `lineEndingOf(text)` returns `\r\n` if the text contains one, else `\n` if it contains one, else `\r` if it contains one, else `\n`.
+
+`src/engine/csv.js` (RFC 4180):
+
+- `detectDelimiter(text)`: candidates `,` `;` tab `|` in that order. Over the first 20 records, count each candidate per record outside double-quoted sections. For each candidate, take the most frequent nonzero count (ties go to the larger count) and how many records have it. The candidate with the most records wins; ties go to the larger count, then to the earlier candidate. If no candidate appears, `,`.
+- `parseCsv(text, delimiter)` returns `{ rows, lineEnding, trailingNewline, warnings }` or, on failure, the same with `error: { code: 'UNCLOSED_QUOTE', line }`:
+  - Records end at `\r\n`, `\n`, or `\r`. A field that starts with `"` is quoted; `""` inside it is one `"`; it may contain delimiters and line breaks. A `"` in the middle of an unquoted field is an ordinary character.
+  - Text after a closing quote and before the next delimiter or line break is appended to the value, with warning `{ code: 'TEXT_AFTER_QUOTE', row }` (row = 1-based record number).
+  - A quoted field still open at the end of the text is the `UNCLOSED_QUOTE` error, where `line` is the 1-based line on which that field started.
+  - `trailingNewline` is true when the text ends with a line break; a final line break does not add an empty record. A blank line in the middle is a record with one empty field.
+  - Every record after the first whose field count differs from the first record's gives warning `{ code: 'RAGGED_ROW', row }`.
+- `needsQuotes(value, delimiter)`: true when the value contains the delimiter, `"`, `\r`, or `\n`.
+- `serializeCsv(rows, { delimiter, lineEnding, trailingNewline })`: fields that need quotes are wrapped in `"` with inner `"` doubled; records are joined with `lineEnding`; `lineEnding` is appended when `trailingNewline` is true. For a file written with minimal quoting, `serializeCsv(parseCsv(text))` returns the text exactly; both sample CSVs round trip this way.
+
+`src/engine/json.js`:
+
+- `parseJsonLiterals(text, kind)` for `kind` `json` or `jsonl` returns `{ literals, records }` or `{ error: { code: 'BAD_JSON', line, column, message } }` (1-based line and column of the failure). It is a strict JSON tokenizer (objects, arrays, strings, numbers, `true`, `false`, `null`) that records every string and number literal as `{ kind: 'string' | 'number', start, end, value, path, record }`:
+  - `start` and `end` are the literal's offsets in the text (for strings, including the quotes). `value` is the decoded string, or for numbers the exact number text (so 20-digit integers keep every digit).
+  - **Records.** For `json`, when the top-level value is an array each element is a record (`record` = 1-based index) and contributes no path segment; otherwise the whole document is record 1. For `jsonl`, each non-blank line is parsed on its own and `record` is its 1-based line number. `records` is the number of records.
+  - **Path.** Object keys inside a record are joined with `.`; entering an array element appends `[]`. Examples: `customer.email`, `messages[].text`, `tags[]`. A record that is itself a string or number has path `''`.
+  - Error messages: `Unexpected end of file`, `Unexpected character "<c>"`, `Expected a property name`, `Expected ":"`, `Expected "," or "}"`, `Expected "," or "]"`, `Line break inside a string`, `Unterminated string`, `Invalid number`, `Unexpected text after the JSON value`, `Unexpected text after the record`, `Empty file`.
+- `writeJson(text, literals, replacements)` takes a `Map` from literal index to a new string and returns the text with only those literals replaced by `JSON.stringify(newString)`; every other byte is unchanged. A replaced number becomes a JSON string.
+- `fieldHeader(path)` removes every `[]` and turns dots into spaces (`messages[].text` → `messages text`).
+
+### Types and Treatments
+
+The 20 types, in catalog (priority) order. Treatments: **placeholder** `[PREFIX_n]`; **mask** (partial); **remove** `[<REMOVE LABEL> REMOVED]`; **keep**. Restricted types never get a reversible placeholder, cannot be kept at the type level, and block export while an uncertain one is undecided.
+
+| Type | Label | Allowed (default first) | Placeholder prefix | Remove label | Restricted |
+|---|---|---|---|---|---|
+| SECRET | Password or secret key | remove | — | SECRET | yes |
+| GIFT_CARD | Gift card number | mask, remove | — | GIFT CARD | yes |
+| CARD_NUMBER | Card number | mask, remove | — | CARD NUMBER | yes |
+| CARD_CVV | Card security code | remove | — | CVV | yes |
+| PIN | PIN | remove | — | PIN | yes |
+| IBAN | IBAN | mask, remove | — | IBAN | yes |
+| BANK_ACCOUNT | Bank account number | mask, remove | — | BANK ACCOUNT | yes |
+| SSN | US Social Security number | remove, mask | — | SSN | yes |
+| NINO | UK National Insurance number | remove, mask | — | NI NUMBER | yes |
+| CARD_EXPIRY | Card expiry date | remove, keep | — | CARD EXPIRY | no |
+| BANK_CODE | Routing number or sort code | mask, remove, keep | — | BANK CODE | no |
+| EMAIL | Email address | placeholder, mask, remove, keep | EMAIL | EMAIL | no |
+| PHONE | Phone number | placeholder, mask, remove, keep | PHONE | PHONE | no |
+| ADDRESS | Street address | placeholder, remove, keep | ADDRESS | ADDRESS | no |
+| POSTCODE | ZIP or postcode | mask, placeholder, remove, keep | POSTCODE | POSTCODE | no |
+| DOB | Date of birth | mask, placeholder, remove, keep | DOB | DATE OF BIRTH | no |
+| IP | IP address | placeholder, mask, remove, keep | IP | IP | no |
+| NAME | Person name | placeholder, mask, remove, keep | NAME | NAME | no |
+| ID | Customer or account ID | placeholder, mask, remove, keep | ID | ID | no |
+| TERM | Custom term | placeholder, remove, keep | TERM | TERM | no |
+
+The catalog in `rules-v1.json` is authoritative for labels, allowed treatments, defaults, prefixes, remove labels, `normalize` method, and colors. UI option labels: `placeholder` "Placeholder", `mask` "Mask", `remove` "Remove", `keep` "Keep".
+
+`src/engine/treat.js`:
+
+- `treatmentOf(type, treatments, R)` returns `treatments[type]` when it is in the type's allowed list, else the catalog default. A disallowed choice is never applied.
+- `normalizeValue(type, value, R)` by the type's `normalize` method: `exact` (trim); `lower` (trim, lowercase); `digits` (digits only); `alnum` (uppercase, then letters A–Z and digits only); `phone` (digits only, then an 11-digit value starting with `1` drops the `1`, and a 12-digit value starting with `44` becomes `0` + the rest); `name` (lowercase, `’` → `'`, remove `.`, collapse whitespace, trim); `address` (lowercase, remove `.` and `,`, collapse whitespace, trim); `postcode` (uppercase, remove whitespace).
+- **Placeholders.** `createSession()` returns `{ byKey: Map, byToken: Map, counters: {}, reserved: Set }`. `reserveFrom(session, text, R)` adds every match of the placeholder pattern `\[([A-Z]+)_(\d+)\]` in the text to `reserved`. `placeholderFor(session, type, value, R)` returns `null` for types without a prefix; otherwise it looks up `type + "\u0000" + normalizeValue(...)`; a new key gets the next number for that prefix, skipping any token in `reserved`, and records token → the value as first seen. `assignPlaceholders(session, detections, R)` sets `d.placeholder` on every detection in order, whatever its status, so numbers never change when a treatment changes. The session lives for the tab and is shared by every file in it.
+- `maskValue(type, value)`:
+  - NAME: the first letter of each word (`[A-Za-z][A-Za-z'’-]*`), uppercased, plus `.`, joined by spaces (`Jane Doe` → `J. D.`); `*` if there are none.
+  - EMAIL: first character + `***@` + the domain after the last `@` (`jane.doe@example.com` → `j***@example.com`).
+  - POSTCODE: a US ZIP keeps its first 3 digits then `**`, plus `-****` for ZIP+4 (`62704-1234` → `627**-****`); otherwise the part before the last space plus ` ***` (`SW1A 1AA` → `SW1A ***`), or with no space all but the last 3 characters plus `***`.
+  - DOB: month names become `***`; then every digit outside the first run of 4 digits becomes `*` (`1985-03-12` → `1985-**-**`, `March 12, 1985` → `*** **, 1985`); with no 4-digit run, every digit except the last 2 becomes `*` (`3/12/85` → `*/**/85`).
+  - IP: IPv4 keeps the first two octets (`203.0.113.42` → `203.0.*.*`); IPv6 keeps everything up to and including the second `:` and turns every later hex digit into `*`.
+  - Every other type: every letter and digit except the last 4 letters or digits becomes `*`, other characters stay (`4111 1111 1111 1111` → `**** **** **** 1111`, `+1 (312) 555-0148` → `+* (***) ***-0148`); a value with 4 or fewer letters and digits becomes all `*`.
+- `removeText(type, R)` → `[<removeLabel> REMOVED]`, for example `[CARD NUMBER REMOVED]`.
+- `replacementFor(d, treatment, R)` returns the placeholder, mask, remove text, or the value.
+- `renderString(original, dets, treatments, R)` replaces, from left to right, each detection with status `applied` whose effective treatment is not `keep`.
+- `renderDataset(ds, detections, treatments, R)` returns the whole cleaned file as text: text files through `renderString`; CSV and TSV by replacing cell values (never the header row) and calling `serializeCsv` with the file's delimiter, line ending, and trailing newline; JSON and JSON Lines by `writeJson` with a replacement for each literal whose rendered value differs.
+
+### Detection
+
+`src/engine/rules.js`: `CONF_RANK = { low: 1, medium: 2, high: 3, manual: 4 }`, and `compileRules(rulesJson, lexiconJson)` returns `R` with `version`, `catalog` (each entry gains `priority` = its index), `byType`, `patterns` (each gains `re`), `lex` (`first`, `last`, `ambiguous`, `common` as `Set`s), `names` (the rules' `names` object plus `stop`, `notFirst`, and `weakIntro` sets), `columns`, `language`, `ibanLengths`, `cardBrands`, `placeholderRe`, and `notices`. It throws `Not a Simple PII rules file` when `format` is not `simple-pii-rules`.
+
+`src/engine/detect.js`:
+
+- `luhnValid(digits)`, `cardBrand(digits, brands)` (first brand, in file order, whose lengths include the digit count and one of whose `[lo, hi]` ranges contains the number formed by the first `String(lo).length` digits), `ibanMod97(compact)` (move the first 4 characters to the end, replace letters A–Z with 10–35, remainder mod 97 equals 1), and `abaValid(d)` (9 digits with 3·(d1+d4+d7) + 7·(d2+d5+d8) + (d3+d6+d9) divisible by 10).
+- `detectPatterns(text, R)`: for every pattern in file order and every match (`matchAll`), the span is the indices of capture group `group` (skipped if it did not take part); the named validator may drop the match, change its confidence, or shorten it; the candidate is `{ type, start, end, value, confidence, method: 'pattern:' + id, label }`. Validators:
+  - `nanp`: digits of the value; an 11-digit value starting with `1` drops it; it must then be 10 digits whose 1st and 4th digits are 2–9.
+  - `ukphone`: the national number (digits after `44` when the value starts with `+44`, else after the leading `0`) must be 10 digits starting with 1, 2, 3, 7, 8, or 9; confidence is `high` when the value starts with `+44` or contains a space, else `medium`.
+  - `ipv6`: at most one `::` and no `:::`; groups (split on `::` then `:`, ignoring empty parts when `::` is present) are 1–4 hex digits; at most 7 groups with `::`, exactly 8 without (and no leading or trailing `:`); at least 3 groups.
+  - `card`: 13–19 digits that pass Luhn; `high` when `cardBrand` finds a brand, else `medium`.
+  - `cardNearMiss`: 13–19 digits that fail Luhn → `low`; a Luhn-valid number is dropped (the `card` pattern covers it).
+  - `iban`: compact = value without spaces; with a known country length L the first L characters must pass mod 97 and the detection ends after the L-th non-space character (`high`); for an unknown country, 15–34 characters passing mod 97 → `medium`.
+  - `aba`: `high` when `abaValid`, else `medium`.
+  - `ssn`: 9 digits whose area (first 3) is not 000, 666, or 900–999, group (next 2) is not 00, and serial (last 4) is not 0000.
+  - `password`: trailing characters `.,;:)]}'"` are stripped; at least 4 characters must remain; the detection ends there.
+  - `passwordIs`: as `password`, and the value must also contain at least one character that is not an ASCII letter (so "my password is incorrect" finds nothing).
+  - `address`: `high` when capture group 1 (the city with state and ZIP, or town with postcode) took part, else `medium`.
+- `detectTerms(text, terms)`: each term `{ text, type }` (trimmed, non-empty) matches case-insensitively as a whole phrase: `(?<![A-Za-z0-9])` + the escaped text with each run of whitespace as `\s+` + `(?![A-Za-z0-9])`. Each match is `{ type, value: <matched text>, confidence: 'manual', method: 'term', label: 'a term you added' }`.
+- `resolveOverlaps(cands, R)` sorts by confidence rank (high first), then span length (longer first), then catalog priority (earlier first), then start, and keeps each candidate that does not overlap one already kept (`a.start < b.end && b.start < a.end`). It returns the kept ones sorted by start.
+- `detectText(text, { R, knownNames = [], terms = [] })` returns `resolveOverlaps` of the pattern, name, and term candidates.
+- `looksNonEnglish(text, R)`: sample = the first 20,000 characters; letters = all `\p{L}`; none → false; if at least 30% of the letters are outside `A–Z a–z U+00C0–U+024F` → true; words = runs of those Latin letters, lowercased; fewer than 50 → false; otherwise true when fewer than 15% of the words are in `language.stopwords`.
+
+Every pattern, list, and threshold above comes from `rules-v1.json`. The pattern `label` is the human-readable "Found by" text.
+
+### Person Names
+
+`src/engine/names.js` finds English person names in free text. With `L` = the lexicon sets, `N` = `R.names`, and `knownNames` = name values from the same file's name columns:
+
+- **Tokens.** `tokenize(text)` returns matches of `/[A-Za-z](?:[A-Za-z'’-]*[A-Za-z])?/g` as `{ t, s, e, key }`. A token longer than 2 characters ending in `'s` or `’s` loses those 2 characters. `key` is the token lowercased with `'`, `’`, and `-` removed.
+- **Title case.** `isTitle(t)`: at least 2 characters, starts with A–Z, contains at least one a–z (`O'Brien`, `McDonald`, and `Jean-Luc` qualify; `JANE` does not).
+- **Known sets.** `knownNameSets(knownNames, 3)`: `full` = keys of each known value with 2 or more tokens, joined by single spaces; `parts` = every token key with at least 3 characters.
+- Helpers: `adjacent(a, b)` is true when exactly one space separates the tokens. `nameToken(t)`: title case, key not in `N.stop`, and key in `first`, `last`, or `parts`, or not in `common`. `run(i)`: up to 3 consecutive adjacent name tokens starting at token i, stopping at the first one that is not a name token. `sentenceInitial(t)`: skipping back over spaces, tabs, and `" ' “ ‘ ( [`, the start of the text or one of `. ! ? : ;` or a line break. `risky(key)`: in `ambiguous` or `common`.
+
+`detectNames(text, R, knownNames)` returns candidates of type NAME from four rules; `resolveOverlaps` later picks between them:
+
+1. **Cue phrases.** For each group in `N.cueGroups` (greeting, signoff, introStrong, label, relation, title), the regex is `(?<![A-Za-z])(?:<cues>)(?![A-Za-z])<separator>` with cues sorted longest first, `'` matching `'` or `’`, and spaces matching `[ \t]+`. Separators: greeting `,?[ \t]+`; signoff `[ \t]*,[ \t]*`; introStrong and relation `[ \t]+`; label `[ \t]*:[ \t]*`; title `\.?[ \t]+`. Flags `gi`, except title, which is case-sensitive. The token that starts exactly where the match ends begins `run`; an empty run is skipped. Confidence: in introStrong, when the matched cue is one of `N.weakIntroCues` (this is, it is, it's, i am, i'm), the first token must be in `first` or `parts` (`high`), else no candidate; in the other strong groups (greeting, signoff, introStrong, title), `high` when the first token is in `first`, `last`, or `parts`, else `medium`; in label and relation, `high` when it is in `first` or `parts`, else `low`.
+2. **Line after a sign-off.** A line matching `^[ \t]*(?:<signoffLine cues>)[ \t]*[,!.]?[ \t]*$` (case-insensitive) is followed by a name line: the next line, or the one after it if the next is blank. On that line, after leading spaces and an optional `-`, `--`, `—`, or `–` plus spaces, a run must start; what follows the run on the line must be empty, or start with `,`, or with whitespace then `|`, `(`, `-`, `–`, or `—`. Confidence as for strong groups.
+3. **Known names.** At each token, the longest sequence of 4, 3, or 2 tokens separated only by spaces or tabs whose keys (any letter case) form an entry of `full` is a `high` candidate. Otherwise a title-case token whose key is in `parts` is `high` when not risky, `medium` when risky and not sentence-initial, and nothing when risky and sentence-initial.
+4. **Lexicon.** For each title-case token not in `N.stop` and not directly preceded (adjacent) by a token in `N.notFirst` (such as San, Fort, St, New):
+   - If its key is in `first`: when the next token is adjacent, title case, not in `N.stop`, and (if the first is ambiguous) in `last`, or (otherwise) in `last` or not in `common`, the pair is a `medium` candidate, extended by one more adjacent title-case token in `last`. Also a single-token candidate: `medium` when not ambiguous; `low` when ambiguous and not sentence-initial; none when ambiguous and sentence-initial.
+   - Else, if its key is not in `common` and not in `N.notFirst` and the next token is adjacent, title case, in `last`, and not in `N.stop`: a `medium` pair, extended the same way.
+
+Method and label for each rule: `names:greeting` "name after a greeting such as "Hi""; `names:signoff` "name after a sign-off such as "Thanks,""; `names:intro` "name after "my name is" or "this is""; `names:label` "name after a label such as "Name:""; `names:relation` "name after words such as "spoke to""; `names:title` "name after a title such as "Mr""; `names:signoff-line` "name on the line after a sign-off"; `names:known` "name that also appears in a name column"; `names:pair` "first name followed by a surname" (or "name followed by a common surname" for the second lexicon case); `names:single` "common first name" (or "common first name that is also an ordinary word" for ambiguous ones).
+
+### Columns and Fields
+
+`src/engine/columns.js` decides how each CSV column or JSON field is scanned:
+
+- `normalizeHeader(h)`: lowercase, every run of characters other than a–z and 0–9 becomes one space, trimmed.
+- `isEmptyValue(v, R)`: the trimmed, lowercased value is in `columns.emptyValues` (`''`, `n/a`, `na`, `none`, `null`, `nil`, `-`, `--`, `unknown`, `not provided`, `redacted`, `tbd`).
+- `matchHeader(header, R)` → `{ type, strength, phrase }` or null. Skip types whose `exclude` phrases occur in the header tokens. For every `strong` then `weak` phrase whose tokens occur contiguously in the header tokens, score = (1 if the match ends at the last header token else 0, number of phrase tokens, −catalog priority). The highest score wins, compared in that order.
+- Value tests on a sample: `sampleValues` takes the first 200 values that are not empty values, trimmed. NAME: `nameShape` (at most 60 characters; 1–4 whitespace-separated parts each matching `^[A-Za-z][A-Za-z'’.-]*$`; some part with at least 2 letters; the first token not in `N.stop`; not every token a common word that is in neither `first` nor `last`). EMAIL and IP: `coveredBy` (a pattern detection of that type covers at least 80% of the value's length). POSTCODE: `^\d{5}(?:-\d{4})?$` or a whole UK postcode. DOB: `^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}$` or a month-name date. CARD_NUMBER: digits, spaces, and dashes with 13–19 digits. CARD_EXPIRY: `^(?:0?[1-9]|1[0-2]) ?[/-] ?(?:\d{2}|\d{4})$`. CARD_CVV: `^\d{3,4}$`. PIN: `^\d{4,8}$`. BANK_ACCOUNT: digits, spaces, and dashes with 6–17 digits. BANK_CODE: `^\d{9}$` or `^\d{2}-?\d{2}-?\d{2}$`. IBAN: `^[A-Z]{2}\d{2}[A-Z0-9 ]{11,40}$` (any case). SSN: `^\d{3}-?\d{2}-?\d{4}$`. NINO: `^[A-Z]{2} ?\d{2} ?\d{2} ?\d{2} ?[A-D]$` (any case). PHONE: `^\+?[\d\s().-]{7,24}$` with 10–15 digits. GIFT_CARD: `^[A-Z0-9 -]{8,30}$` (any case) with at least 4 digits. ADDRESS, ID, and SECRET have no value test.
+- `classifyColumn(header, values, R)` → `{ mode, confidence, evidence }`:
+  1. With a header match and a non-empty sample: ratio = share of the sample passing the type's value test (null if it has none). A strong match gives the type with `high` when the ratio is null or at least 0.5, else `medium`. A weak match gives the type with `high` only when the ratio is at least 0.5.
+  2. Otherwise, with at least 3 sampled values: among EMAIL, PHONE, IP, CARD_NUMBER, IBAN, SSN, NINO (in that order), the type whose `coveredBy` share is highest and at least 0.8 gives that type with `high`.
+  3. Otherwise `TEXT`.
+- `guessHeader(rows, R)`: true when there are at least 2 rows and every first-row cell (trimmed) is non-empty, is not only digits, spaces, and `.,$€£%+-`, is distinct from the others ignoring case, and contains no pattern detection.
+
+Column modes: a type (every non-empty value is one finding of that type, spanning the trimmed value, with the column's confidence, method `column`, and label `everything in "<column name>" looks like: <type label in lowercase>`), `TEXT` (each value is scanned with `detectText`), or `SKIP` (nothing in the column is checked or changed). A person's choice overrides the automatic mode and has confidence `high`.
+
+### Scanning
+
+`src/engine/scan.js`:
+
+- `loadDataset(name, bytes, R)` returns `{ dataset }` or `{ error, text? }` (error `{ code, line?, column?, message?, bytes }`; `text` is the decoded text for `UNCLOSED_QUOTE` and `BAD_JSON` so the file can be opened as plain text). Steps: `detectKind`; `decodeBytes`; text that is empty after trimming → `EMPTY`; then per kind: CSV and TSV parse with the tab delimiter (TSV) or `detectDelimiter`, add parse warnings, and set `header = guessHeader(rows)`; JSON and JSON Lines parse their literals; text records its line ending. A dataset is `{ id, name, kind, bytes, encoding, bom, warnings, text, ... }`; ids are `f1`, `f2`, ... in load order for the tab.
+- `tableShape(ds)`: data rows are the rows after the header row when `header` is true; width is the longest row; column names are the header cells (when present and non-empty) or `Column 1`, `Column 2`, ...
+- `classify(ds, opts, R)`: for CSV, one entry per column `{ index, name, auto, mode, confidence }` using `classifyColumn(header ? name : null, values)`; for JSON, one entry per field path in first-appearance order using `classifyColumn(path ? fieldHeader(path) : null, values)` with `name` = the path or `(value)`. `opts.modes[index or path]` overrides the mode.
+- `knownNames` = distinct trimmed non-empty values of every column or field whose mode is NAME.
+- `scanDataset(ds, opts, R)` with `opts = { modes, terms, decisions, ignored }` returns `{ detections, columns, nonEnglish }`:
+  - Text: when the text is longer than 262,144 characters it is cut into chunks at line breaks (each chunk runs to just past the first `\n` at or after 262,144 characters from its start). Each chunk is scanned together with the line before it and the next 4,096 characters, keeping only detections that start inside the chunk.
+  - Tables: for each data row in order, for each column in order: skip `SKIP` columns, missing cells, and empty values; `TEXT` → `detectText(value, { R, knownNames, terms })` with `row` (1-based data row) and `col` (column index); a type → one whole-value detection.
+  - JSON: for each literal in order, by its field's mode, with `row` = record, `col` = path, and `lit` = literal index.
+  - Then detections are numbered `d1`, `d2`, ... in that order; `norm = normalizeValue(type, value)`; `status` is `pending` for `low` confidence and `applied` otherwise; `opts.decisions[decisionKey(d)]` of `apply` or `ignore` sets `applied` or `ignored`; a `type + "\u0000" + norm` in `opts.ignored` sets `ignored`.
+  - `decisionKey(d)` = `[row ?? '', col ?? '', start, end, type].join(':')`.
+  - `nonEnglish` = `looksNonEnglish` of the text (text files) or of the TEXT-mode values joined with line breaks, appending whole values while the sample is under 20,000 characters (string literals only, for JSON).
+- `scanAsync(ds, opts, R, { onProgress, signal, sliceRows = 500, sliceLiterals = 2000 })` returns exactly what `scanDataset` returns, working in slices (500 rows, 2,000 literals, or one text chunk). After each slice it calls `onProgress(fraction done)`, yields with `setTimeout(0)`, and then, if `signal.aborted`, rejects with an error whose `code` is `CANCELLED`.
+
+### Review Rules
+
+- **Statuses.** `applied` (changed by its type's treatment unless that is keep), `pending` (low confidence: left as it is until the person decides), `ignored` (the person said it is not sensitive). Terms are always `applied`.
+- **Check these** lists every `pending` detection: restricted ones first, then in id order.
+- **Export gate.** `canExport(detections, R)` in `src/engine/report.js` returns `{ ok, mustDecide }`, where `mustDecide` counts `pending` detections of restricted types. Every export action (download, copy, reports) refuses while `ok` is false.
+- **Not sensitive anywhere** adds `type + "\u0000" + norm` to the tab's ignored set, which applies to every file in the tab.
+- **Rescans.** Adding or removing a term rescans every file. Changing a column mode, the header setting, or the delimiter rescans that file (a delimiter change reparses it and guesses the header again unless the person changed the header setting). Decisions are kept by `decisionKey`. Placeholders already issued keep their numbers; new values get new numbers.
+
+### Export and Report
+
+`src/engine/report.js`:
+
+- `sha256Hex(data)` (WebCrypto `crypto.subtle.digest`, lowercase hex), `baseName(name)` (`{ base, ext }`; a name with no extension gets `ext` `txt`), `cleanName(name)` → `<base>-clean.<ext>`, `reportName(name, fmt)` → `<base>-report.<fmt>`.
+- `summarize(detections, treatments, R)` → `{ detected, changed, keptByYou, leftForReview, mustDecide, terms }`: changed = applied with a treatment other than keep; keptByYou = ignored plus applied with keep; leftForReview = pending, not restricted; mustDecide = pending, restricted; terms = method `term`.
+- `countsByType(detections, treatments, R)` → for each type with findings, in catalog order: `{ type, label, detected, changed, treatment }`.
+- `buildReport({ ds, detections, columns, treatments, nonEnglish, now, inputSha256, output, restoreKeySaved, termsCount, version, R })` returns:
+
+```
+{ tool: "Simple PII", version, rulesVersion, generatedAt: now,
+  input: { name, kind, bytes, sha256, encoding, rows, columns, delimiter, header },
+  output: { name, bytes, sha256 },
+  summary, types, columns: [{ name, mode, treatment }],
+  customTerms, restoreKeySaved, warnings, notChecked, notice }
+```
+
+  `rows` is data rows (CSV and TSV) or records (JSON), else null; `columns` (count) and `delimiter` and `header` are null where they do not apply; a column's `treatment` is null for TEXT and SKIP; `warnings` holds `notices.languageWarning` when `nonEnglish`; `notChecked` and `notice` (the notice paragraphs) come from the rules file. A report never contains a detected value or a custom term's text.
+- `reportMarkdown(report)` returns, in order: `# Simple PII report: <input name>`; a line `Generated <time> by Simple PII <version> (rules <rulesVersion>).`; `## Files` with `- Original: <name>, <bytes> bytes, SHA-256 <hash>` and `- Cleaned: ...`; `## Summary` with `- Found:`, `- Changed:`, `- Kept by you:`, `- Not sure, left as they were:`, and `- From terms you added:` lines; `## By type` as a table `| Type | Found | Changed | Treatment |`; `## Columns` as a table `| Column | Handling |` (handling `scanned as text`, `skipped`, or `<TYPE> (<treatment>)`) when there are columns; `## Warnings` when there are any; `## Not checked` as a list; and `## Before you share` with the notice paragraphs.
+- The cleaned file is `encodeText(renderDataset(...), ds.bom)`, downloaded as `cleanName(name)`. The report's `output.sha256` is the hash of exactly those bytes, and `input.sha256` is the hash of the original file's bytes.
+
+### Restore and Restore Key
+
+`src/engine/restore.js`:
+
+- `restoreText(text, map, R)` replaces every placeholder found in `map` with its original value and returns `{ text, restored, unknown }`, where `restored` counts replacements and `unknown` lists placeholder-shaped tokens not in the map, once each, in first-seen order. Text such as `[name_1]` or `[NAME-1]` is not a placeholder.
+- `restoreDocument(kind, text, map, R)` keeps the file valid: CSV and TSV are parsed (delimiter detected, tab for TSV), each cell restored, and written back with the same delimiter, line ending, and trailing newline (so a restored address with a comma is quoted); JSON and JSON Lines restore inside string literals through `writeJson`; text, and any CSV or JSON that does not parse, use `restoreText`.
+
+`src/engine/keyfile.js` (WebCrypto only):
+
+- `encryptKey(entries, passphrase, { iterations = 600000, now })` → JSON text, pretty-printed with 2 spaces: `{ format: "simple-pii-restore-key", version: 1, createdAt, kdf: { name: "PBKDF2", hash: "SHA-256", iterations, salt }, cipher: { name: "AES-GCM", iv }, data }`. Salt is 16 random bytes and the IV 12 random bytes (base64). The key is PBKDF2-SHA-256 → AES-GCM 256. `data` is the base64 ciphertext of the UTF-8 JSON `{"entries":[[placeholder, original], ...]}`.
+- `decryptKey(text, passphrase)` → entries; throws an error with `code` `NOT_A_KEY` when the text is not JSON or lacks the format, version 1, `kdf`, `cipher`, or `data`, and `BAD_PASSPHRASE` when decryption or parsing fails.
+- A restore key holds every placeholder in the tab's session. Restricted types never have placeholders, so card, bank, password, and government-ID values can never be in a key.
+
+### Remembered Choices and Team Rules
+
+- **Remember my choices on this computer** is on by default. While on, every treatment change and column-mode change is saved to `simple-pii:choices:v1` as `{ treatments: { TYPE: treatment }, columns: { "<normalized header>": mode } }` (header normalized with `normalizeHeader`). `treatments` holds each type the person has set, and `columns` holds each column or field whose mode is not Automatic; setting a column back to Automatic removes its entry. On page load, saved treatments replace the defaults (disallowed ones are ignored). When a CSV or JSON file loads, saved column modes apply to columns or fields with the same normalized name, and the Review screen shows `Used your saved choices for <n> column(s).` (`column` when n is 1). Custom terms are never saved automatically.
+- **Export rules** downloads `simple-pii-rules.json`: `{ format: "simple-pii-team-rules", version: 1, treatments, columns }`, plus `terms: [{ text, type }]` only when "Include custom terms" is ticked.
+- **Import rules** reads such a file: it applies allowed treatments, column modes (for files loaded afterwards and the current file, which is rescanned), and terms; saves them when remembering is on; and shows `Loaded rules: <a> treatment(s), <b> column(s), <c> term(s).`, or `That file isn't a Simple PII rules file.` when `format` or `version` is wrong.
+- **Clear everything saved on this computer** removes every `simple-pii:` key from `localStorage` and resets treatments to the defaults.
+
+### Web UI
+
+**Visual design.** Calm and plain: system font stack (`system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`, 15px base), monospace (`ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`) for data cells, placeholders, and code, 8px spacing grid, 8px corner radius on cards and 6px on controls, 1px borders, no gradients. CSS custom properties on `:root[data-theme="light"]` and `:root[data-theme="dark"]`:
+
+| Token | Light | Dark |
+|---|---|---|
+| `--bg` | `#f6f7f9` | `#0e1116` |
+| `--surface` | `#ffffff` | `#161a21` |
+| `--surface-2` | `#f0f2f5` | `#1d222b` |
+| `--border` | `#d8dde4` | `#2b323d` |
+| `--text` | `#18202b` | `#e8ebf0` |
+| `--text-2` | `#3d4757` | `#c3cad5` |
+| `--muted` | `#5b6677` | `#9aa4b4` |
+| `--accent` | `#3451c7` | `#8ea2ff` |
+| `--accent-text` | `#ffffff` | `#0e1116` |
+| `--danger` | `#b42318` | `#ff8a80` |
+| `--warn` | `#9a5b00` | `#ffb86b` |
+| `--ok` | `#237a3b` | `#7ad694` |
+
+Each type's color is its catalog `color`. A highlight (`mark`) has a background of that color at 16% opacity (28% in dark), a 2px bottom border in that color (in dark, `color-mix(in srgb, <color> 65%, white)`), and `--text` text. Pending highlights use a dashed bottom border and a small `?` badge; ignored highlights have no background and a dotted `--muted` underline. In the cleaned view, replacements are monospace chips with the type color at 16% opacity. The theme starts from `prefers-color-scheme`, toggles between light and dark, and is saved in `simple-pii:theme`; `document.documentElement.dataset.theme` holds the current theme.
+
+**Layout.** A 56px header; on the Clean data screen a 260px file sidebar beside the main area; on Review, a 320px findings panel to the left of the preview. Below 1100px wide the sidebar becomes a strip above the stepper; below 900px the findings panel stacks above the preview. The page never scrolls sideways at 900px or wider; wide tables scroll inside their own container.
+
+**Shell.**
+- Header `app-header`: shield logo (inline SVG, `aria-hidden`), `app-name` "Simple PII", nav links `nav-clean` "Clean data" (`#/`), `nav-restore` "Restore" (`#/restore`), `nav-about` "About & safety" (`#/about`), the current one with `aria-current="page"`; on the right, `privacy-badge` (a button: shield icon and "Offline · nothing leaves this tab", which opens About at the privacy section), `settings-open` (gear, aria-label "Settings"), and `theme-toggle` (aria-label "Switch to dark theme" or "Switch to light theme").
+- Routes: `#/` (and empty or unknown) shows `screen-clean`, `#/restore` shows `screen-restore`, `#/about` shows `screen-about`. Exactly one screen is visible.
+- Footer `app-footer`: "Simple PII 1.0.0 · rules 2026.12.1 · Runs in your browser. Not legal advice." and the link `footer-work-link` "Using it at work?" to the About page's work section.
+
+**First-visit notice** `notice-modal` (`role="dialog"`, `aria-modal="true"`, labelled by its title): shown when `simple-pii:notice:v1` is not set and not in test mode, over a backdrop, before anything else can be used. Title, the three paragraphs, and the button `notice-ack` come from `notices.notice`. Focus stays inside the dialog; Escape and backdrop clicks do nothing. "I understand" stores the flag and closes it.
+
+**Clean data screen** `screen-clean`:
+- File sidebar `file-list`, heading "Your files": one `file-item` per file (name, kind badge, `24 rows`, `5 records`, or `1,076 characters`; the active one highlighted; click to select) with `file-remove` (aria-label `Remove <name>`), and `add-another` "Add another file" (opens the Add step).
+- Stepper `stepper` with buttons `step-add` "1 Add data", `step-review` "2 Review", `step-export` "3 Export"; the current one has `aria-current="step"`; Review and Export are disabled with no active file. `step-review` carries `check-badge` with the number of pending items (hidden at 0; `--danger` when any must be decided).
+- **Add step** `add-step`: `dropzone` (role button, focusable; Enter or Space opens the file picker; accepts drag and drop) reading "Drop a file here" and "CSV, TSV, JSON, JSON Lines, or text · up to 25 MB", with `choose-file` "Choose a file" (opens the hidden `file-input`), `paste-open` "Paste text", and multiple-file drops (each file loads in turn). Then "No data handy? Try a sample:" and four cards: `sample-tickets` "Support tickets" / "24 tickets with card numbers, addresses, and passwords in the text" / CSV; `sample-customers` "Customer list" / "A 12-row customer export with names, emails, birthdays, and ZIP codes" / CSV; `sample-email` "Email thread" / "A billing email with a card number, bank details, and signatures" / Text; `sample-chats` "Chat log" / "Five support chats in JSON Lines" / JSON Lines. Then `trust-strip` with exactly: "Runs in this browser tab. Nothing is uploaded.", "Nothing is saved. Close the tab and it's gone.", "You review every change before you export." Load errors show in `load-error` (`role="alert"`), plus `open-as-text` "Open as plain text" for `UNCLOSED_QUOTE` and `BAD_JSON`. A successful load selects the new file and moves to Review.
+- **Paste dialog** `paste-dialog`: "Paste text" title, `paste-text` textarea, `paste-name` (default `pasted-text.txt`), `paste-submit` "Check this text" (disabled while the textarea is empty or only whitespace), `paste-cancel` "Cancel". Pasted text loads as a text file with that name.
+- **Progress** `scan-progress` (`role="progressbar"` with `aria-valuemin` 0, `aria-valuemax` 100, `aria-valuenow`) covers the main area while a file is read and scanned, with `scan-progress-text` (`Checking support-tickets.csv… 40%`), `scan-large-note` for files of at least 5 MB, and `scan-cancel` "Cancel". After cancelling, the file is discarded and `load-note` says "Stopped. Nothing from that file was kept."
+- **Review step** `review-step`:
+  - `file-bar`: the name, a kind badge, the shape (`24 rows · 11 columns`, `5 records · 8 fields`, or `1,076 characters`), the encoding, for CSV and TSV `delimiter-select` (Comma, Semicolon, Tab, Pipe) and `header-toggle` "First row is a header", `file-warnings` (one line per warning), `language-warning` (`notices.languageWarning`, when the text looks non-English), and `saved-choices-note` (when saved column modes were used).
+  - `findings-panel`, heading "What we found": `findings-summary` (`119 items in 17 types`, or `1 item in 1 type`); one `type-row` per type with findings, in catalog order, each with `data-type`, a color dot, the label, `type-count`, `treatment-select` (only allowed options; restricted rows also show `type-lock` with the tooltip "Card, bank, password, and government ID values can only be masked or removed."), and `type-example` showing the first applied finding of that type and what it becomes (`maria.gonzalez@example.com → [EMAIL_1]`); with no findings, `no-findings` "We didn't find anything we check for." and `notices.noFindingsWarning`. Then for CSV a `columns-panel` "Columns" (for JSON, "Fields"): one `column-row` per column or field (`data-col` = index or path) with its name, `column-chip` (the type label, "Scanned as text", or "Skipped"), and `column-mode` with "Automatic (<type label or Scanned as text>)", each type label, "Scan as text", and "Skip". Then `coverage-note`: a collapsed "What Simple PII doesn't check" listing `notices.notChecked` and `notices.noFindingsWarning`.
+  - Toolbar: `view-original` "Original", `view-clean` "Cleaned", and for text and JSON `view-split` "Side by side" (a radio group); for CSV `filter-changed` "Only rows with findings"; `check-open` "Check these" with `check-count`; `term-open` "Add a term"; `go-export` "Next: Export".
+  - Table preview `grid` for CSV and TSV: a table with the header row and 50 data rows per page; each data cell has `data-row` and `data-col`; `page-prev`, `page-next` (disabled at the ends), and `page-info` (`Rows 1–50 of 120`). Document preview `doc` for text and JSON shows the file's text with line breaks kept; in side-by-side mode `doc-split` shows `doc-original` and `doc-clean`. For text longer than 200,000 characters only the first 200,000 are shown, with `doc-truncated` "Showing the first 200,000 characters of 645,600. The whole file is cleaned when you export." (numbers with thousands separators).
+  - In the Original view every finding is a `<mark>` with `data-testid="hl"`, `data-id`, `data-type`, `data-conf`, `data-status`, `tabindex="0"`, `role="button"`, and an `aria-label` of the type label and confidence. In the Cleaned view each changed value is a `<span data-testid="out" data-type="...">` holding its replacement, and the text otherwise equals the cleaned output.
+  - Clicking a mark, or pressing Enter on it, opens `det-popover` (`role="dialog"`) next to it: `det-type` (label), `det-method` (`Found by: <label>`), `det-confidence` (`Confidence: High`, `Medium`, `Low`, or `Your term`), `det-becomes` (`Becomes: <replacement>` when applied, `Stays as it is` when ignored or kept, `Not changed unless you choose Change it` when pending), and buttons `det-apply` "Change it" (pending or ignored), `det-ignore` "Not sensitive" (restricted types: "Not a real card or bank number"), `det-ignore-all` "Not sensitive anywhere", and `det-close`. Escape or a click outside closes it; other keys do nothing.
+  - Selecting text inside the document preview, or inside one table cell, shows `mark-selection` "Mark as personal", which opens the term dialog with the selection filled in.
+  - **Check these** `check-panel`: a drawer from the right over a backdrop (`role="dialog"`), heading "Check these" with the count; one `check-item` (`data-id`) per pending finding with `check-type`, `must-decide` "Must decide" for restricted types, `check-snippet` (up to 40 characters before and after, with the value in a `<mark>`), `check-where` (`Row 13 · Description`, `Record 3 · messages[].text`, or `Line 12`), `check-reason` (the label), and `check-apply` "Change it" and `check-ignore` "Not sensitive" (restricted: "Not a real card or bank number"). ArrowDown and ArrowUp move focus between items, `a` changes the focused item, `n` marks it not sensitive, and Escape closes the drawer; decided items leave the list and focus moves to the next one; other keys do nothing. When empty, `check-empty` "Nothing left to check."
+  - **Term dialog** `term-dialog`: `term-text`, `term-type` ("Other (custom term)" TERM, "Person name" NAME, "Street address" ADDRESS, "Customer or account ID" ID), `term-add` "Add term" (disabled when the text is empty), `term-list` with one `term-item` per term and its `term-remove`, and `term-close`. Terms apply to every file in the tab.
+- **Export step** `export-step`:
+  - `export-summary`: `We'll change 117 of 119 items in support-tickets.csv.` followed by one `export-type` row per type (label, count, treatment).
+  - `export-kept`: `Kept as they are: <keptByYou + leftForReview> (<leftForReview> not sure, <keptByYou> you chose to keep).`
+  - When blocked: `export-blocked` (`role="alert"`) `Decide on 1 item before exporting.` (`items` for more than one) with `export-open-check` "Open Check these"; `download-clean`, `copy-clean`, `download-report-json`, and `download-report-md` are disabled.
+  - `residual-risk` "Before you share": `notices.notChecked` as a list, `notices.noFindingsWarning`, and `notices.languageWarning` when it applies.
+  - `work-reminder`: `notices.workReminder` and a link "What to ask your team" to the About work section.
+  - Buttons: `download-clean` "Download cleaned file", `copy-clean` "Copy cleaned text", `download-report-json` "Report (.json)", `download-report-md` "Report (.md)", and `save-key-open` "Save restore key…" (shown when the tab has at least one placeholder).
+  - `report-preview`: the summary numbers and the by-type table in readable form.
+  - `toast` (`role="status"`) confirms actions: `Downloaded support-tickets-clean.csv`, `Cleaned text copied.`, `Restore key saved.`
+- **Copying** uses `navigator.clipboard.writeText` and falls back to a hidden textarea with `document.execCommand('copy')`; either way `window.__pii.lastCopied` holds the copied text.
+
+**Restore screen** `screen-restore`: a short explanation ("Paste text that contains placeholders like [NAME_1], for example an AI's reply, and Simple PII puts the original values back."), `restore-warning` (`notices.restoreWarning`), the map choice `map-session` (`This tab: 73 placeholders`) and `map-key` (`Restore key: <file name> (<n>)`, disabled until a key is unlocked; selected automatically when one is), the key area `key-file`, `key-pass`, `key-unlock` "Unlock", and `key-status`, the input `restore-input` (label "Text with placeholders"), `restore-run` "Put the originals back", `restore-output` (restored values wrapped in `<mark>`), `restore-stats` (`Restored 2 placeholders.`, `Restored 1 placeholder.`), `restore-unknown` (`Not found: [NAME_9]`, comma-separated, hidden when none), `restore-copy` "Copy", and `restore-file` (a file input; the restored file downloads as `<base>-restored.<ext>` through `restoreDocument`).
+
+**Restore key dialog** `key-dialog` (from `save-key-open`): `key-pass-1` and `key-pass-2`, the hint "There is no way to recover a forgotten passphrase.", `key-error` (`Use at least 12 characters.` or `The passphrases don't match.`), `key-save` "Save key" (enabled only when the passphrase has at least 12 characters and both match), and `key-cancel`. Saving downloads `simple-pii-restore-key.json` and marks `restoreKeySaved` for later reports. Unlock results in `key-status`: `Unlocked 73 placeholders from simple-pii-restore-key.json.`, `That passphrase doesn't unlock this key.`, or `This isn't a Simple PII restore key.`
+
+**Settings dialog** `settings-dialog` (from `settings-open`): `remember-toggle` "Remember my choices on this computer", `rules-export` "Export rules", `rules-include-terms` "Include custom terms", `rules-import` (file input, label "Import rules"), `rules-status`, `clear-saved` "Clear everything saved on this computer", and `settings-close`.
+
+**About & safety screen** `screen-about`, sections with these ids: `how` "How it works" (the three steps in plain words); `checks` "What it finds" (every catalog label with its default treatment); `not-checked` "What it doesn't check" (`notices.notChecked` and `notices.noFindingsWarning`); `work` "Using it at work" (the three notice paragraphs, then "What to send your legal or security team" with `notices.workChecklist`); `security` "For security teams" (one HTML file with no server code; the exact CSP and what each part blocks; nothing stored except the four `localStorage` keys; the report's hashes; the restore key's cipher and key derivation); `privacy` "Check it yourself" (how to watch the Network tab, and `privacy-test` "Try to send a test request", which calls `fetch('https://example.com/simple-pii-privacy-check', { mode: 'no-cors', cache: 'no-store' })` and shows the outcome in `privacy-result`: `Warning: the request was not blocked.` if the promise resolves; `Blocked. This page isn't allowed to connect to the internet.` if it rejects and a `securitypolicyviolation` event for `connect-src` arrives within one second of the click; otherwise `The request failed for another reason, so this check couldn't confirm the block.`); `version` (Simple PII 1.0.0, rules 2026.12.1, name list lexicon-2026.12.1, and, when served over `http:` or `https:`, `download-app` "Download this page to use offline", an `<a>` whose `href` is `location.pathname` and with `download="simple-pii.html"`, so the browser saves the served page itself).
+
+**Guided tour** `tour`: the first time a sample is loaded in a browser (not in test mode, after the notice), five steps with `tour-count` (`1 of 5`), `tour-text`, `tour-next` ("Next", "Done" on the last), and `tour-skip` "Skip tour". Texts: 1 (findings panel) "Everything we found is listed here by type. Each type has one rule for how it changes."; 2 (first highlight) "Highlights show what will change. Click one to see why it was flagged."; 3 (`check-open`) "These are the items we weren't sure about. Card and bank details must be decided before you can export."; 4 (`view-clean`) "Switch to Cleaned to see exactly what you'll share."; 5 (`go-export`) "When it looks right, export the cleaned file and keep the report." Finishing or skipping stores `simple-pii:tour:v1`.
+
+**Error and warning messages** (exact; `<size>` is bytes ÷ 1,048,576 with one decimal and " MB"):
+
+| Code | Message |
+|---|---|
+| SPREADSHEET | Simple PII can't read spreadsheet files yet. In Excel or Google Sheets, save the sheet as CSV (UTF-8), then add the CSV here. |
+| DOCUMENT | Simple PII can't read PDFs or documents yet. Copy the text and use Paste text instead. |
+| IMAGE | Simple PII only reads text. Images aren't checked for personal information. |
+| MEDIA | Simple PII only reads text. Audio and video files aren't checked. |
+| ARCHIVE | Simple PII can't open compressed files. Unzip it and add the files inside. |
+| BINARY | This file doesn't look like text, so Simple PII can't check it. |
+| EMPTY | This file is empty. |
+| TOO_LARGE | This file is <size>. Simple PII handles files up to 25 MB. Split it into smaller files and add them one at a time. |
+| UNCLOSED_QUOTE | This CSV has a quote mark that never closes (it starts on line <line>). Fix the file, or open it as plain text instead. |
+| BAD_JSON | This JSON couldn't be read: <message> (line <line>, column <column>). Fix the file, or open it as plain text instead. |
+| NOT_UTF8 (warning) | This file isn't UTF-8, so a few characters may look wrong. The cleaned file is saved as UTF-8. |
+| RAGGED_ROW (warning) | Some rows have a different number of columns than the first row (first at row <row>). They are kept as they are. |
+| TEXT_AFTER_QUOTE (warning) | Row <row> has text after a closing quote mark. It was read as part of the same value. |
+| large file (progress note) | This is a large file. Checking it may take a minute. |
+
+### Control Surface `window.__pii`
+
+Defined by `src/main.js` for tests and for curious users. Everything it returns comes from the same state the UI shows. `id` arguments default to the active file.
+
+- `ready` (true once the app has started), `version` (`"1.0.0"`), `rulesVersion` (`"2026.12.1"`), `lastViolation`, `lastCopied`.
+- `reset()`: removes every file, the placeholder session, decisions, the ignored set, terms, and column modes; resets treatments to the saved or default ones; restarts file ids; returns to the Add step. Saved settings are untouched.
+- `loadText(name, text)` (async): loads the UTF-8 bytes of `text` as if a file called `name` were added, waits for the scan, and resolves `{ id, kind, rows, columns }` (rows and columns as in the file bar; null where they do not apply) or `{ error }`. `loadSample(key)` does the same for `tickets`, `customers`, `email`, or `chats`.
+- `datasets()` → `[{ id, name, kind, rows, columns }]`; `active()`; `select(id)`.
+- `summary(id)` → the `summarize` fields plus `byType` (`{ TYPE: count }`) and `nonEnglish`.
+- `detections(id)` → `[{ id, type, value, confidence, method, status, row, col, start, end, placeholder }]`.
+- `columns(id)` → `[{ index, name, mode, auto }]` (auto = the automatic mode).
+- `treatments()`; `setTreatment(type, treatment)` → false when not allowed; `setColumnMode(indexOrPath, mode, id)`.
+- `decide(detectionId, 'apply' | 'ignore', id)`; `ignoreEverywhere(detectionId, id)`.
+- `addTerm(text, type = 'TERM')`, `removeTerm(text)`, `terms()`.
+- `output(id)` → the cleaned text; `canExport(id)` → `{ ok, mustDecide }`.
+- `exportCleaned(id)` (async) → `{ name, text }`, or rejects with an error whose `code` is `EXPORT_BLOCKED` while blocked. The Download button goes through the same function.
+- `report(id)` (async) → the report object as the JSON report would contain it.
+- `placeholders()` → `[[placeholder, original], ...]` in issue order; `restore(text)` → `restoreText` with the tab's map.
+
+### Reference Values
+
+`fixtures/reference-values.json` holds every expected result; these are excerpts (offsets are in the fixture).
+
+| Input | Result |
+|---|---|
+| `Card 4111 1111 1111 1111 exp 08/27 cvv 123` | CARD_NUMBER `4111 1111 1111 1111` high; CARD_EXPIRY `08/27` high; CARD_CVV `123` high |
+| `Order 4000123456789010 is late` | nothing (fails Luhn, no card cue) |
+| `card number 4111 1111 1111 1112 failed` | CARD_NUMBER low (near miss: must be decided) |
+| `IBAN DE89370400440532013000 ATTN FINANCE` | IBAN `DE89370400440532013000` high (trimmed to the country length) |
+| `Invalid SSNs: 000-12-3456, 666-12-3456, 912-34-5678, 123-45-6789-1` | nothing |
+| `my password is Summer2024! please reset` / `my password is incorrect` | SECRET `Summer2024!` high / nothing |
+| `Ship to 1428 Elm Street, Springfield, IL 62704 by Friday` | ADDRESS `1428 Elm Street, Springfield, IL 62704` high |
+| `Hi Jane, thanks for reaching out.` | NAME `Jane` high |
+| `Hello, Xochitl Ramirez here.` | NAME `Xochitl Ramirez` medium |
+| `Will you refund me?` / `I asked Will about it.` | nothing / NAME `Will` low |
+| `The office in San Francisco and New York` | nothing |
+| `Cheers,\n\n- Wei Chen` | NAME `Wei Chen` medium |
+| Known names `Jane Doe`, `Will Hunter`: `The hunter said Hunter would call. Ask Will.` | NAME `Hunter` medium; NAME `Will` medium |
+| Mask DOB `March 12, 1985` / IBAN `GB82 WEST 1234 5698 7654 32` | `*** **, 1985` / `**** **** **** **** **54 32` |
+| Placeholders with `[NAME_2]` reserved: NAME `Jane Doe`, NAME `jane  doe`, NAME `Bob`, PHONE `(312) 555-0148`, PHONE `+1 312 555 0148` | `[NAME_1]`, `[NAME_1]`, `[NAME_3]`, `[PHONE_1]`, `[PHONE_1]` |
+
+Samples with default treatments, each loaded alone into a fresh tab:
+
+| Sample | Shape | Findings by type | Summary |
+|---|---|---|---|
+| tickets (`support-tickets.csv`) | 24 rows · 11 columns; Requester and Agent NAME, Requester Email EMAIL, Phone PHONE, the rest TEXT | SECRET 3, GIFT_CARD 1, CARD_NUMBER 2, CARD_CVV 1, PIN 1, IBAN 1, BANK_ACCOUNT 1, SSN 1, NINO 1, CARD_EXPIRY 1, BANK_CODE 1, EMAIL 26, PHONE 11, ADDRESS 3, DOB 1, IP 2, NAME 62 | 119 found, 116 changed, 2 left for review (NAME `Dallas` row 2, NAME `Austin` row 14), 1 must decide (CARD_NUMBER `4111 1111 1111 1112` row 13) |
+| customers (`customer-list.csv`) | 12 rows · 14 columns; customer_id ID, first_name and last_name NAME, email EMAIL, phone PHONE, street ADDRESS, zip POSTCODE, date_of_birth DOB, the rest TEXT | CARD_NUMBER 1, BANK_ACCOUNT 1, EMAIL 12, PHONE 13, ADDRESS 12, POSTCODE 12, DOB 13, IP 1, NAME 25, ID 12 | 102 found, 102 changed |
+| email (`email-thread.txt`) | 1,076 characters | CARD_NUMBER 1, BANK_ACCOUNT 1, CARD_EXPIRY 1, BANK_CODE 1, EMAIL 4, PHONE 3, ADDRESS 1, NAME 7 | 19 found, 19 changed |
+| chats (`chat-transcripts.jsonl`) | 5 records · 8 fields; customer.name and agent NAME, customer.email EMAIL, customer.ip IP | SECRET 1, GIFT_CARD 1, CARD_NUMBER 1, CARD_CVV 1, CARD_EXPIRY 1, EMAIL 6, PHONE 1, ADDRESS 2, IP 5, NAME 18 | 37 found, 36 changed, 1 left for review (NAME `Jack`, record 3) |
+
+Tickets, cleaned Description of row 1: `Hi, I was charged twice for order 100245. My card is **** **** **** 1111, exp [CARD EXPIRY REMOVED], CVV [CVV REMOVED]. Please refund one of the charges. Thanks, [NAME_2]`. The tickets session issues 73 placeholders (the first are `[NAME_1]` Maria Gonzalez, `[EMAIL_1]` maria.gonzalez@example.com, `[PHONE_1]` (312) 555-0148, `[NAME_2]` Maria), and the cleaned file contains 102 placeholders, all of which restore. After applying the near miss and marking Dallas and Austin not sensitive: 117 changed, 2 kept by you, export allowed. Setting the Agent column to Skip leaves 95 findings (NAME 38). Adding the term `SPRING25` (TERM) gives one finding in row 22, and `jdoe84` (ID) one in row 4. The email thread repeated 600 times (645,600 characters) has 11,400 findings. A 24,000-row file made of 1,000 copies of the 24 ticket rows has 119,000 findings: 2,000 left for review and 1,000 that must be decided.
+
+## Edge Cases
+
+| # | Situation | Behavior |
+|---|---|---|
+| EC-1 | Unsupported file (spreadsheet, document, image, media, archive, binary) | Refused with the exact message and a next step; never listed as a file and never reported as "nothing found" |
+| EC-2 | Empty file, or only whitespace | `This file is empty.` |
+| EC-3 | File over 25 MB | Refused before reading, with its size; files of 5 MB or more show the large-file note during the scan |
+| EC-4 | CSV with an unclosed quote, or invalid JSON | Error with line (and column) and an "Open as plain text" button that loads the same bytes as text |
+| EC-5 | Not UTF-8 | Read as windows-1252 with a warning; the cleaned file is UTF-8; a byte order mark is kept when the input had one |
+| EC-6 | Ragged CSV rows or text after a closing quote | Warning with the first row number; rows keep their own field counts in the export |
+| EC-7 | Header row guessed wrong | The person toggles "First row is a header"; the file is rescanned |
+| EC-8 | Delimiter guessed wrong | The person picks the delimiter; the file is reparsed and rescanned |
+| EC-9 | A header that lies (`notes` full of emails) | Columns without a type are still scanned as text, so values are found anyway; a header can never hide values |
+| EC-10 | A column holding mostly emails with one odd value | Value-only classification needs 80% coverage; otherwise the column is scanned as text |
+| EC-11 | Long number that looks like a card but fails Luhn | Not flagged unless "card", "visa", or similar comes right before it; then it is a low-confidence card that must be decided |
+| EC-12 | Gift card number that is also Luhn-valid | GIFT_CARD wins over CARD_NUMBER (catalog priority) |
+| EC-13 | The same value in different forms (`JANE@EXAMPLE.COM`, `jane@example.com`; `+1 312 555 0148`, `(312) 555-0148`) | Same placeholder (normalization) |
+| EC-14 | Input already contains text like `[NAME_1]` | That number is never issued in this tab, so restoring cannot corrupt it |
+| EC-15 | Empty and placeholder cells (`n/a`, `-`, `unknown`) | Never findings, never changed |
+| EC-16 | Leading zeros, dates, and long numbers | Values are text from start to finish; `02108` stays `02108`; a 20-digit JSON number keeps every digit |
+| EC-17 | Restored value contains a comma or quotes inside a CSV or JSON file | Restore works per cell or per string literal, so the file stays valid |
+| EC-18 | Text in another language | Language warning on Review, Export, and in the report; scanning still runs |
+| EC-19 | Names in lowercase or all caps in free text | Not found unless the same name is in a name column of the file (stated in what is not checked) |
+| EC-20 | A name that is also a word ("Will", "May", "Mark") | Ignored at the start of a sentence; low confidence mid-sentence; found with confidence after a cue ("spoke with Mark") or as a known name |
+| EC-21 | Place names that contain first names ("San Antonio", "St Louis") | A first name right after San, Fort, St, New, and similar words is not a name |
+| EC-22 | Very long cell (1 MB) or text (25 MB) | Linear-time patterns; text is scanned in chunks with overlap so findings at chunk edges are not lost |
+| EC-23 | Cancel during a scan | Stops after the current slice; nothing from that file is kept |
+| EC-24 | Two files in one tab | Same values share placeholders across both; findings, decisions, and column modes are per file; terms and "not sensitive anywhere" apply to all |
+| EC-25 | A file removed from the list | Its placeholders stay in the tab so earlier AI replies can still be restored |
+| EC-26 | Restore text containing placeholders from another session | Reported as not found; nothing is guessed |
+| EC-27 | Wrong passphrase or wrong file for a restore key | Clear message; nothing changes |
+| EC-28 | Page opened from disk (`file://`) | Works the same; the "Download this page" link is hidden |
+| EC-29 | Clipboard API unavailable | Falls back to `execCommand('copy')`; the toast still confirms |
+| EC-30 | Reload or closing the tab | All data and placeholders are gone; only settings remain |
+
+## Non-Functional Requirements
+
+- **NFR-1 Locality.** No network requests after load; the CSP blocks them even if code tried. Verified by Playwright request logs and by a deliberate blocked fetch.
+- **NFR-2 No persistence of data.** Only the four `localStorage` keys; none ever contains a detected value or a custom term (except in a rules file the person exports on purpose).
+- **NFR-3 Performance.** The sample files scan in under 1 second. A 24,000-row, 4.7 MB CSV scans in under 60 seconds in the test container (about 5 seconds on a typical laptop). No single task blocks the page for more than 200 ms during a scan; a click during a scan gets a response within 1 second.
+- **NFR-4 Size.** `dist/index.html` is under 1.5 MB.
+- **NFR-5 Determinism.** The same file and choices always give the same findings, numbers, placeholders, and output; only the report time, hashes of different content, and restore-key salt and IV differ.
+- **NFR-6 Fidelity.** Values without an applied finding are unchanged; row order, column order, delimiter, line endings, trailing newline, and byte order mark are kept; JSON keeps every unchanged byte.
+- **NFR-7 Security.** Restore keys use PBKDF2-SHA-256 with 600,000 iterations and AES-256-GCM through WebCrypto; passphrases of at least 12 characters; restricted values never enter a key, a report, or storage.
+- **NFR-8 Accessibility.** Every control is reachable by keyboard and has an accessible name; dialogs trap focus and have labels; highlights are focusable with labels; text contrast is at least 4.5:1 and body text at least 7:1 in both themes; color is never the only signal (labels and patterns accompany it).
+- **NFR-9 Browsers.** Current Chrome, Edge, Firefox, and Safari. Tests run in Chromium.
+- **NFR-10 Honesty in copy.** No screen says data is "safe" or "anonymized"; copy says "cleaned" and states what is not checked.
+- **NFR-11 Maintainability.** Detection patterns, lists, and notice texts live in `rules-v1.json`; engine modules are pure and tested in Node against `reference-values.json`.
+
+## Dependencies & Integrations
+
+- **Runtime:** none. The page uses only browser APIs (DOM, `File`, `Blob`, `TextDecoder`, `TextEncoder`, `crypto.subtle`, `crypto.getRandomValues`, `navigator.clipboard`, `localStorage`).
+- **Build and test:** Node.js 22; `esbuild` 0.28.2 (exact); `@playwright/test` 1.56.1 (exact), which installs its own Chromium.
+- **Integrations:** none. No AI vendor, cloud storage, identity provider, analytics, or update check.
+- **Data sources (shipped, public domain or permissive):** US Social Security Administration baby names and US Census Bureau surnames (public domain); SCOWL common English words (permissive notice in `fixtures/README.md`).
+
+**Prerequisites**
+
+- Tools: Node.js 22 (build, local server, tests) — needed by all; Chromium (headless browser installed by @playwright/test 1.56.1) — needed by all.
+- Environment: `PORT` (config) — port for the local server, default 4111 — used by all. No secrets.
+
+## Milestones & Timeline
+
+No calendar dates; sequence and exit criteria are the contract. Each phase ends with a demonstrable result.
+
+1. **Foundation:** INFRA-E1 (scaffold, single-file build, CSP, shell), CORE-E1 (reading files and CSV), CORE-E2 (JSON), CORE-E3 (rules and pattern detectors), CORE-E4 (names), CORE-E5 (columns and scanning), CORE-E6 (treatments, placeholders, restore, report).
+2. **Review experience:** UI-E1 (Add step, notice, samples, errors), UI-E2 (findings panel and table), UI-E3 (document view and details), UI-E4 (Check these, terms, export gate).
+3. **Export and restore:** UI-E5 (export and reports), UI-E6 (restore screen), AUTH-E1 (encrypted restore key).
+4. **Polish:** UI-E7 (remembered choices and team rules), UI-E8 (About & safety, privacy check, tour).
+5. **Hardening:** INT-E1 (large files, progress, cancel), INT-E2 (end-to-end, accessibility, README).
+
+## Risks & Mitigations
+
+| # | Risk | Impact | Mitigation |
+|---|---|---|---|
+| R1 | A person trusts the output and shares something that was missed | High | Highlights with reasons, Check these, export gate for card and bank details, "what isn't checked" on Review, Export, About, and every report, and the work-use notice |
+| R2 | Name rules miss names or flag ordinary words | Medium | Cues, sign-offs, titles, known names from the same file, an ambiguous-word list, place-name guard, low-confidence review, terms for anything missed; behavior fixed by reference vectors |
+| R3 | A hidden network call undermines the trust claim | High | CSP `connect-src 'none'` and friends, request-log tests, a visible privacy check, no dependencies at runtime |
+| R4 | Restore keys become a re-identification risk | Medium | Optional, encrypted with a passphrase (no recovery), restricted values never included, clear warning on restore |
+| R5 | Big files freeze the page | Medium | Sliced scanning with yields, progress and cancel, paging and text truncation in the preview, 25 MB limit |
+| R6 | Drift between the spec and the build | High | Patterns and lists ship as data; reference values generated by a reference implementation; tests compare against them |
+| R7 | Restored values break the file format | Medium | Structure-aware restore for CSV and JSON |
+| R8 | Card numbers kept in memory longer than needed | Low | Data lives only in the tab; restricted types have no placeholders; nothing is stored |
+| R9 | Users read "nothing found" as "nothing there" | High | Fixed warning wherever there are no findings, and in every report |
+| R10 | The page is used at work without approval | Medium | First-visit notice that must be acknowledged, reminder on Export, checklist of what to send legal or security, notice in every report |
+
+## Open Questions
+
+None outstanding. Decisions made in this revision:
+
+| Decision | Resolution |
+|---|---|
+| Architecture | One self-contained HTML page, vanilla JS bundled by esbuild, served locally or opened from disk; replaces the earlier Tauri and Rust plan, which the build pipeline's container cannot compile and its reviewer cannot screenshot |
+| Name detection | Deterministic rules plus a public-domain name list and known names from the file's own columns; no bundled ML model in v1 |
+| Storage | No projects, vault, or retention machinery: nothing is stored, so there is nothing to clean up |
+| Reversibility | Placeholders in the tab, plus an optional encrypted restore key |
+| Clipboard | Copying cleaned text is allowed (it is the handoff to AI tools) and goes through the export gate |
+| Government IDs | US SSN and UK National Insurance numbers are detected (remove by default); other ID types are listed as not checked |
+| Files | CSV, TSV, JSON, JSON Lines, text, up to 25 MB; spreadsheets refused with "save as CSV" guidance |
+| Work-use notice | First-visit notice, Export reminder, About section with checklist, and every report |
+
+**Deferred to v2:** Excel import, more languages, an optional local name-recognition model, passport, driver's license, and other national ID numbers, organization names, PDF and OCR input, multi-file export as one zip.
+
+## Glossary & Domain Terms
+
+| Term | Meaning |
+|---|---|
+| PII | Personally identifiable information: data that identifies a person alone or combined with other data |
+| Finding (detection) | One value the rules flagged, with a type, a location, a confidence, and the rule that found it |
+| Type | One of the 20 catalog kinds of information, such as Email address or Card number |
+| Treatment | What happens to a type's findings on export: placeholder, mask, remove, or keep |
+| Placeholder | A numbered token such as `[NAME_1]` that stands for one value everywhere in the tab and can be swapped back |
+| Mask | Partial replacement that keeps a small, useful part (last four digits, ZIP region, birth year, initials) |
+| Restricted type | Card, CVV, PIN, gift card, IBAN, bank account, SSN, NI number, and secrets: mask or remove only, never a placeholder, and uncertain ones must be decided |
+| Confidence | High, Medium, or Low from the rules, or "Your term" for terms the person added |
+| Check these | The list of low-confidence findings for the person to decide on |
+| Column mode | How a column or JSON field is handled: a type, scanned as text, or skipped |
+| Known names | Values from the file's name columns, used to find the same names in its free text |
+| Term | A word or phrase the person adds that is always treated as a chosen type |
+| Session | Everything held in the browser tab; gone when the tab closes |
+| Restore key | An encrypted file of the session's placeholders, unlocked with a passphrase |
+| Report | The JSON or Markdown summary of an export, without any personal value |
+| CSP | Content Security Policy: rules in the page that tell the browser what it may load or connect to |
+| Test mode | `?test=1`: no notice or tour, and a fixed report time from `?now=` |
+
+## Revision History
+
+| Turn | Date | Change |
+|---|---|---|
+| 1–6 | 2026-12-09 | Earlier draft: Tauri 2 desktop app with a Rust core, bundled ONNX name model, projects with an encrypted vault, retention cleanup, 100 MB files |
+| 7 | 2026-12-09 | Rework for a build that the pipeline can complete and verify: one offline HTML page with a strict CSP; deterministic detection driven by shipped rules and a public-domain name list; reference implementation and reference values for every rule; no stored data; placeholders with an optional encrypted restore key; four samples, guided tour, and an About & safety page; work-use notice in the first visit, export, About page, and every report; US SSN and UK NI numbers added; Excel and other binary files refused with guidance; 25 MB limit |
+
+> ✅ PRD CONVERSION-READY

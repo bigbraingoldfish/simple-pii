@@ -1,0 +1,13 @@
+customer_id,first_name,last_name,email,phone,street,city,state,zip,date_of_birth,card_last4,plan,signup_date,notes
+CU-10001,Jane,Morris,jane.morris@example.com,312-555-0101,12 Lake Shore Drive,Chicago,IL,60611,1985-03-12,4242,Pro,2024-01-15,Prefers email.
+CU-10002,Robert,Singh,r.singh@example.com,(415) 555-0123,450 Mission Street,San Francisco,CA,94105,1979-11-30,1881,Basic,2024-02-03,
+CU-10003,Lucy,Hart,lucy.hart@example.org,646-555-0177,88 Bedford Avenue,Brooklyn,NY,11211,1992-07-04,0005,Pro,2024-02-20,Asked us to call her husband Ben at 646-555-0178 if she is unavailable.
+CU-10004,Marcus,Johnson,marcus.j@example.com,512-555-0142,901 Congress Avenue,Austin,TX,78701,1988-01-22,4444,Team,2024-03-08,"VIP. Paid by bank transfer, account 98765432."
+CU-10005,Elena,Petrova,elena.petrova@example.com,206-555-0166,300 Pine Street,Seattle,WA,98101,1990-09-15,7777,Basic,2024-03-19,
+CU-10006,Samuel,Okoye,sam.okoye@example.net,617-555-0119,22 Beacon Street,Boston,MA,02108,1983-05-27,1111,Pro,2024-04-02,Do not contact before 10am.
+CU-10007,Grace,Liu,grace.liu@example.com,303-555-0150,1600 Glenarm Place,Denver,CO,80202,1995-12-01,5100,Team,2024-04-28,Gave the wrong DOB at signup; correct date of birth is 12/01/1995.
+CU-10008,Patrick,O'Connor,patrick.oconnor@example.com,305-555-0185,1200 Brickell Avenue,Miami,FL,33131,1976-08-09,9424,Basic,2024-05-11,
+CU-10009,Fatima,Haddad,fatima.haddad@example.org,313-555-0133,1 Woodward Avenue,Detroit,MI,48226,1999-02-14,3005,Pro,2024-05-30,Customer read her full card number to the agent: 5555 5555 5555 4444. Agent noted it here by mistake.
+CU-10010,William,Baker,will.baker@example.com,615-555-0109,501 Broadway,Nashville,TN,37203,1981-10-03,6011,Basic,2024-06-17,Will call back next week.
+CU-10011,Chloe,Martin,chloe.martin@example.com,503-555-0191,1221 SW 4th Avenue,Portland,OR,97204,1993-04-18,2468,Team,2024-07-01,
+CU-10012,Ahmed,Karim,ahmed.karim@example.com,214-555-0128,1500 Marilla Street,Dallas,TX,75201,1987-06-25,1357,Pro,2024-07-22,Logs in from 198.51.100.77 most days.
