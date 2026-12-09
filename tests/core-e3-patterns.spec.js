@@ -160,9 +160,12 @@ test('looksNonEnglish returns false for an empty string', () => {
   expect(looksNonEnglish('Hello there, thanks for the order.', R)).toBe(false);
 });
 
-test('detectNames is an empty placeholder today', () => {
-  expect(Array.isArray(detectNames('Hi Jane, thanks.', R, []))).toBe(true);
-  expect(detectNames('Hi Jane, thanks.', R, []).length).toBe(0);
+test('detectNames finds the name after a greeting', () => {
+  expect(
+    pick(detectNames('Hi Jane, thanks.', R, [])).filter(
+      (d) => d.confidence === 'high'
+    )
+  ).toEqual([{ type: 'NAME', value: 'Jane', start: 3, end: 7, confidence: 'high' }]);
   expect(pick(detectText('Card 4111 1111 1111 1111', { R }))).toEqual([
     {
       type: 'CARD_NUMBER',

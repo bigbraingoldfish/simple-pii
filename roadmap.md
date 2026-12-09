@@ -115,7 +115,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e3-patterns.spec.js`, expect exit code 0; the test compiles the shipped rules in Node, checks the checksum helpers, runs every detection and term case from the reference values, and asserts exact types, values, offsets, and confidences.
   - **If this fails, the user sees:** Card numbers, emails, or other sensitive values are missed, or ordinary numbers such as order IDs are flagged as card numbers.
 
-- [ ] `CORE-E4` | CRITICAL | Person names: tokens, cue phrases, sign-off lines, known names from name columns, and lexicon pairs with the place-name guard (branch: `phase/core-e4`)
+- [x] `CORE-E4` | CRITICAL | Person names: tokens, cue phrases, sign-off lines, known names from name columns, and lexicon pairs with the place-name guard (branch: `phase/core-e4`)
 
   > Test: In a Node shell, confirm `detectText('Hi Jane, thanks.', { R })` returns one NAME finding `Jane` with confidence `high`.
 
