@@ -58,7 +58,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e1-reading.spec.js`, expect exit code 0; the test runs the reading functions in Node on fixed inputs, every CSV case from the reference values, and both sample CSVs, and asserts exact results and exact round trips.
   - **If this fails, the user sees:** A file is read with values split or merged wrongly, an unreadable file is not recognized, or writing a CSV changes values that should be untouched.
 
-- [ ] `CORE-E2` | CRITICAL | JSON and JSON Lines: literal tokenizer with field paths, record numbers, and error positions, and a byte-preserving writer (branch: `phase/core-e2`)
+- [x] `CORE-E2` | CRITICAL | JSON and JSON Lines: literal tokenizer with field paths, record numbers, and error positions, and a byte-preserving writer (branch: `phase/core-e2`)
 
   > Test: In a Node shell, import `src/engine/json.js` and confirm `parseJsonLiterals('[{"a":{"b":"x"}}]', 'json').literals[0].path` is `a.b`.
 
