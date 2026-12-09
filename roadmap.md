@@ -172,7 +172,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e5-scan.spec.js`, expect exit code 0; the test runs the classification and language cases from the reference values and scans all four samples in Node, asserting exact column modes, counts by type, and pending items, plus the skip, term, decision, chunking, error, and cancel cases.
   - **If this fails, the user sees:** Columns are classified wrongly, findings are missing or duplicated, or a big scan cannot be stopped.
 
-- [ ] `CORE-E6` | CRITICAL | Treatments, placeholders, cleaned output, restore, report, and the export gate (branch: `phase/core-e6`)
+- [x] `CORE-E6` | CRITICAL | Treatments, placeholders, cleaned output, restore, report, and the export gate (branch: `phase/core-e6`)
 
   > Test: In a Node shell, clean the tickets sample with default treatments and confirm row 1's Description ends with `Thanks, [NAME_2]`.
 

@@ -7,6 +7,7 @@ import { detectDelimiter, parseCsv } from './csv.js';
 import { parseJsonLiterals, fieldHeader } from './json.js';
 import { detectText, looksNonEnglish } from './detect.js';
 import { classifyColumn, isEmptyValue, guessHeader as guessHeaderImpl } from './columns.js';
+import { normalizeValue } from './treat.js';
 
 export const CHUNK_CHARS = 262144;
 
@@ -30,47 +31,6 @@ export function textChunks(text) {
 
 export function decisionKey(d) {
   return [d.row ?? '', d.col ?? '', d.start, d.end, d.type].join(':');
-}
-
-function normalizeScanValue(type, value, R) {
-  const entry = R && R.byType && R.byType.get(type);
-  const method = entry ? entry.normalize : 'exact';
-  const v = value == null ? '' : String(value);
-  switch (method) {
-    case 'exact':
-      return v.trim();
-    case 'lower':
-      return v.trim().toLowerCase();
-    case 'digits':
-      return (v.match(/\d/g) || []).join('');
-    case 'alnum':
-      return v
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '');
-    case 'phone': {
-      let d = (v.match(/\d/g) || []).join('');
-      if (d.length === 11 && d.startsWith('1')) d = d.slice(1);
-      else if (d.length === 12 && d.startsWith('44')) d = '0' + d.slice(2);
-      return d;
-    }
-    case 'name':
-      return v
-        .toLowerCase()
-        .replace(/\u2019/g, "'")
-        .replace(/\./g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    case 'address':
-      return v
-        .toLowerCase()
-        .replace(/[.,]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    case 'postcode':
-      return v.toUpperCase().replace(/\s+/g, '');
-    default:
-      return v.trim();
-  }
 }
 
 let datasetCounter = 0;
@@ -417,7 +377,7 @@ function finalizeDetections(detections, opts, R) {
   for (let i = 0; i < detections.length; i += 1) {
     const d = detections[i];
     d.id = 'd' + (i + 1);
-    d.norm = normalizeScanValue(d.type, d.value, R);
+    d.norm = normalizeValue(d.type, d.value, R);
     d.status = d.confidence === 'low' ? 'pending' : 'applied';
     const dec = decisions[decisionKey(d)];
     if (dec === 'apply') d.status = 'applied';
