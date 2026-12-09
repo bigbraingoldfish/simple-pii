@@ -11,8 +11,12 @@ import {
   resetAll,
   loadTextSource,
   loadSample as loadSampleStore,
+  setTreatment as setTreatmentStore,
+  setColumnMode as setColumnModeStore,
 } from './ui/store.js';
 import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
+import { renderDataset } from './engine/treat.js';
+import { cleanName } from './engine/report.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -246,6 +250,32 @@ Object.assign(window.__pii, {
   },
   placeholders() {
     return Array.from(state.session.byToken.entries());
+  },
+  treatments() {
+    return { ...state.treatments };
+  },
+  setTreatment(type, treatment) {
+    const effective = setTreatmentStore(type, treatment);
+    refresh();
+    return effective;
+  },
+  setColumnMode(col, mode) {
+    const entry = activeEntry();
+    if (!entry) return null;
+    const result = setColumnModeStore(entry, col, mode);
+    refresh();
+    return result;
+  },
+  output() {
+    const entry = activeEntry();
+    if (!entry) return null;
+    const ds = entry.ds;
+    const text = renderDataset(ds, entry.detections, state.treatments, R);
+    return {
+      name: cleanName(ds.name),
+      text,
+      bytes: new TextEncoder().encode(text).length,
+    };
   },
 });
 

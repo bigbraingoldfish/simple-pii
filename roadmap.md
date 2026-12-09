@@ -231,7 +231,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e1-add.spec.js`, expect exit code 0; the test acknowledges the first-visit notice in a fresh context, loads samples, uploads files and pasted text, triggers every load error and warning, and asserts the exact messages, the file list, the Review step, and the values `window.__pii` reports.
   - **If this fails, the user sees:** The notice never shows or never goes away, a sample or file does not load, or an unreadable file shows no message.
 
-- [ ] `UI-E2` | HIGH | Review, part 1: findings panel with treatments, columns panel, table preview with highlights, original and cleaned views, paging, row filter, and header and delimiter controls (branch: `phase/ui-e2`)
+- [x] `UI-E2` | HIGH | Review, part 1: findings panel with treatments, columns panel, table preview with highlights, original and cleaned views, paging, row filter, and header and delimiter controls (branch: `phase/ui-e2`)
 
   > Test: Load the Support tickets sample, switch the Email address treatment to Mask, and confirm the Requester Email cells read like `m***@example.com` in the Cleaned view.
 

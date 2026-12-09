@@ -1,0 +1,527 @@
+// Review step: findings panel, columns panel, toolbar, and highlighted preview.
+import { h, clear, fmt } from './dom.js';
+import { R, state, setTreatment, setColumnMode } from './store.js';
+import { tableShape } from '../engine/scan.js';
+import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
+
+export const PAGE_SIZE = 50;
+
+const TREATMENT_LABELS = {
+  placeholder: 'Placeholder',
+  mask: 'Mask',
+  remove: 'Remove',
+  keep: 'Keep',
+};
+
+function catalogEntry(type) {
+  return R.byType.get(type) || null;
+}
+
+function typeColor(type) {
+  const entry = catalogEntry(type);
+  return entry && entry.color ? entry.color : '#888888';
+}
+
+function typeLabel(type) {
+  const entry = catalogEntry(type);
+  return entry && entry.label ? entry.label : String(type);
+}
+
+function columnKey(c) {
+  return c.index != null ? c.index : c.path;
+}
+
+function groupByType(detections) {
+  const map = new Map();
+  for (const d of detections) {
+    if (!map.has(d.type)) map.set(d.type, []);
+    map.get(d.type).push(d);
+  }
+  return map;
+}
+
+// ---------- Findings panel ----------
+
+export function renderFindingsPanel(entry) {
+  const total = entry.detections.length;
+  const groups = groupByType(entry.detections);
+  const panel = h('section', {
+    id: 'findings-panel',
+    'data-testid': 'findings-panel',
+    class: 'findings-panel',
+    'aria-label': 'What we found',
+  });
+
+  panel.appendChild(h('h2', { text: 'What we found' }));
+  panel.appendChild(
+    h('p', {
+      id: 'findings-summary',
+      'data-testid': 'findings-summary',
+      text:
+        fmt(total) +
+        (total === 1 ? ' item' : ' items') +
+        ' in ' +
+        fmt(groups.size) +
+        (groups.size === 1 ? ' type' : ' types'),
+    })
+  );
+
+  if (total === 0) {
+    panel.appendChild(
+      h('p', {
+        id: 'no-findings',
+        'data-testid': 'no-findings',
+        text: "We didn't find anything we check for.",
+      })
+    );
+    panel.appendChild(h('p', { class: 'no-findings-warning', text: R.notices.noFindingsWarning }));
+    return panel;
+  }
+
+  for (const cat of R.catalog) {
+    const dets = groups.get(cat.type);
+    if (!dets || dets.length === 0) continue;
+    const treatment = treatmentOf(cat.type, state.treatments, R);
+
+    const select = h(
+      'select',
+      {
+        class: 'treatment-select',
+        'data-testid': 'treatment-select',
+        'data-type': cat.type,
+        'aria-label': 'How to change ' + cat.label,
+        onchange: (e) => {
+          setTreatment(cat.type, e.target.value);
+          refreshHook();
+        },
+      },
+      cat.allowed.map((t) =>
+        h('option', { value: t, text: TREATMENT_LABELS[t] || t, selected: t === treatment })
+      )
+    );
+    select.value = treatment;
+
+    const example = dets.find((d) => d.status === 'applied') || dets[0];
+    const exTreatment = treatmentOf(example.type, state.treatments, R);
+    const exampleText =
+      String(example.value) + ' \u2192 ' + replacementFor(example, exTreatment, R);
+
+    const row = h(
+      'div',
+      { class: 'type-row', 'data-testid': 'type-row', 'data-type': cat.type },
+      [
+        h('span', {
+          class: 'type-dot',
+          style: { 'background-color': typeColor(cat.type) },
+        }),
+        h('span', { class: 'type-label', text: cat.label }),
+        h('span', {
+          class: 'type-count',
+          'data-testid': 'type-count',
+          text: fmt(dets.length),
+        }),
+        select,
+        cat.restricted
+          ? h('span', {
+              class: 'type-lock',
+              'data-testid': 'type-lock',
+              title: 'Card, bank, password, and government ID values can only be masked or removed.',
+              text: 'locked',
+            })
+          : null,
+        h('code', {
+          class: 'type-example',
+          'data-testid': 'type-example',
+          text: exampleText,
+        }),
+      ]
+    );
+    panel.appendChild(row);
+  }
+
+  return panel;
+}
+
+// ---------- Columns panel ----------
+
+function chipText(mode) {
+  if (mode === 'SKIP') return 'Skipped';
+  if (mode === 'TEXT') return 'Scanned as text';
+  return typeLabel(mode);
+}
+
+export function renderColumnsPanel(entry) {
+  const ds = entry.ds;
+  const panel = h('section', {
+    id: 'columns-panel',
+    'data-testid': 'columns-panel',
+    class: 'columns-panel',
+    'aria-label': 'Columns',
+  });
+  panel.appendChild(h('h2', { text: ds.kind === 'csv' || ds.kind === 'tsv' ? 'Columns' : 'Fields' }));
+
+  for (const c of entry.columns) {
+    const key = columnKey(c);
+    const stored = state.modes[ds.id] || {};
+    const selected = Object.prototype.hasOwnProperty.call(stored, key) ? c.mode : 'auto';
+
+    const select = h(
+      'select',
+      {
+        class: 'column-mode',
+        'data-testid': 'column-mode',
+        'data-col': key,
+        'aria-label': 'How to handle ' + c.name,
+        onchange: (e) => {
+          setColumnMode(entry, key, e.target.value);
+          refreshHook();
+        },
+      },
+      [
+        h('option', {
+          value: 'auto',
+          text: 'Automatic (' + chipText(c.auto) + ')',
+        }),
+        ...R.catalog.map((cat) => h('option', { value: cat.type, text: cat.label })),
+        h('option', { value: 'TEXT', text: 'Scan as text' }),
+        h('option', { value: 'SKIP', text: 'Skip' }),
+      ]
+    );
+    select.value = selected;
+
+    panel.appendChild(
+      h('div', { class: 'column-row', 'data-testid': 'column-row', 'data-col': key }, [
+        h('span', { class: 'column-name', text: c.name }),
+        h('span', { class: 'column-chip', 'data-testid': 'column-chip', text: chipText(c.mode) }),
+        select,
+      ])
+    );
+  }
+
+  const noticeList = h(
+    'ul',
+    {},
+    (R.notices.notChecked || []).map((line) => h('li', { text: line }))
+  );
+  panel.appendChild(
+    h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
+      h('summary', { text: "What Simple PII doesn't check" }),
+      noticeList,
+      h('p', { text: R.notices.noFindingsWarning }),
+    ])
+  );
+
+  return panel;
+}
+
+// ---------- Toolbar and pager ----------
+
+function renderToolbar() {
+  const original = h(
+    'button',
+    {
+      id: 'view-original',
+      'data-testid': 'view-original',
+      type: 'button',
+      'aria-pressed': state.view === 'original' ? 'true' : 'false',
+      onclick: () => {
+        state.view = 'original';
+        refreshHook();
+      },
+    },
+    ['Original']
+  );
+
+  const clean = h(
+    'button',
+    {
+      id: 'view-clean',
+      'data-testid': 'view-clean',
+      type: 'button',
+      'aria-pressed': state.view === 'clean' ? 'true' : 'false',
+      onclick: () => {
+        state.view = 'clean';
+        refreshHook();
+      },
+    },
+    ['Cleaned']
+  );
+
+  const filter = h('input', {
+    type: 'checkbox',
+    id: 'filter-changed',
+    'data-testid': 'filter-changed',
+    checked: Boolean(state.filterChanged),
+    onchange: (e) => {
+      state.filterChanged = Boolean(e.target.checked);
+      state.page = 1;
+      refreshHook();
+    },
+  });
+
+  const goExport = h(
+    'button',
+    { id: 'go-export', 'data-testid': 'go-export', type: 'button', disabled: true },
+    ['Go to export']
+  );
+
+  return h('div', { id: 'review-toolbar', 'data-testid': 'review-toolbar', class: 'review-toolbar' }, [
+    original,
+    clean,
+    h('label', { class: 'filter-label' }, [filter, ' Only rows with changes']),
+    h('span', { class: 'toolbar-spacer' }),
+    goExport,
+  ]);
+}
+
+function renderPager(total, { disabled = false } = {}) {
+  const maxPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(Math.max(1, state.page || 1), maxPage);
+  state.page = page;
+  const start = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const end = Math.min(page * PAGE_SIZE, total);
+
+  const prev = h(
+    'button',
+    {
+      id: 'page-prev',
+      'data-testid': 'page-prev',
+      type: 'button',
+      disabled: disabled || page <= 1,
+      onclick: () => {
+        state.page = Math.max(1, state.page - 1);
+        refreshHook();
+      },
+    },
+    ['Previous']
+  );
+
+  const next = h(
+    'button',
+    {
+      id: 'page-next',
+      'data-testid': 'page-next',
+      type: 'button',
+      disabled: disabled || page >= maxPage,
+      onclick: () => {
+        state.page = Math.min(maxPage, state.page + 1);
+        refreshHook();
+      },
+    },
+    ['Next']
+  );
+
+  return {
+    page,
+    start,
+    end,
+    element: h('div', { class: 'pager' }, [
+      prev,
+      h('span', {
+        id: 'page-info',
+        'data-testid': 'page-info',
+        text: 'Rows ' + fmt(start) + '\u2013' + fmt(end) + ' of ' + fmt(total),
+      }),
+      next,
+    ]),
+  };
+}
+
+// ---------- Cell rendering ----------
+
+function detectionsForCell(entry, row, col) {
+  return entry.detections.filter((d) => d.row === row && d.col === col);
+}
+
+function appendSegments(td, value, dets, clean) {
+  const text = value == null ? '' : String(value);
+  const ordered = dets.slice().sort((a, b) => a.start - b.start || a.end - b.end);
+  let cursor = 0;
+  for (const d of ordered) {
+    if (d.start < cursor) continue;
+    if (d.start > cursor) td.appendChild(document.createTextNode(text.slice(cursor, d.start)));
+    if (clean && d.status === 'applied') {
+      const treatment = treatmentOf(d.type, state.treatments, R);
+      if (treatment !== 'keep') {
+        td.appendChild(
+          h(
+            'span',
+            {
+              class: 'out',
+              'data-testid': 'out',
+              'data-type': d.type,
+              style: { '--hl': typeColor(d.type) },
+            },
+            [replacementFor(d, treatment, R)]
+          )
+        );
+        cursor = Math.max(cursor, d.end);
+        continue;
+      }
+    }
+    if (d.start >= d.end) continue;
+    td.appendChild(
+      h(
+        'mark',
+        {
+          class: 'hl',
+          'data-testid': 'hl',
+          'data-type': d.type,
+          'data-status': d.status,
+          'data-detection': d.id,
+          tabindex: '0',
+          role: 'button',
+          title: (d.label || typeLabel(d.type)) + ' \u00b7 ' + d.confidence + ' confidence',
+          style: { '--hl': typeColor(d.type) },
+        },
+        [text.slice(d.start, d.end)]
+      )
+    );
+    cursor = Math.max(cursor, d.end);
+  }
+  if (cursor < text.length) td.appendChild(document.createTextNode(text.slice(cursor)));
+}
+
+// ---------- Table preview (CSV / TSV) ----------
+
+function visibleRowNumbers(entry) {
+  const shape = tableShape(entry.ds);
+  const numbers = shape.rows.map((_, i) => i + 1);
+  if (!state.filterChanged) return numbers;
+  return numbers.filter((rowNo) =>
+    entry.detections.some(
+      (d) =>
+        d.row === rowNo &&
+        d.status === 'applied' &&
+        treatmentOf(d.type, state.treatments, R) !== 'keep'
+    )
+  );
+}
+
+function renderTable(entry) {
+  const shape = tableShape(entry.ds);
+  const clean = state.view === 'clean';
+  const rows = visibleRowNumbers(entry);
+  const pager = renderPager(rows.length);
+  const visible = rows.slice((pager.page - 1) * PAGE_SIZE, pager.page * PAGE_SIZE);
+
+  const table = h('table', { id: 'grid', 'data-testid': 'grid', class: 'grid' });
+  const thead = h('thead', {}, [
+    h(
+      'tr',
+      {},
+      shape.names.map((name) => h('th', { scope: 'col', text: name }))
+    ),
+  ]);
+  const tbody = h('tbody', {});
+
+  for (const rowNo of visible) {
+    const row = shape.rows[rowNo - 1] || [];
+    const tr = h('tr', { 'data-row': String(rowNo) });
+    for (let col = 0; col < shape.width; col += 1) {
+      const td = h('td', { 'data-row': String(rowNo), 'data-col': String(col) });
+      const dets = detectionsForCell(entry, rowNo, col);
+      appendSegments(td, row[col], dets, clean);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+
+  table.appendChild(thead);
+  table.appendChild(tbody);
+
+  return h('div', { class: 'grid-block' }, [
+    h('div', { class: 'grid-wrap' }, [table]),
+    pager.element,
+  ]);
+}
+
+// ---------- Document preview (text) ----------
+
+function renderDocument(entry) {
+  const clean = state.view === 'clean';
+  const pre = h('pre', { id: 'grid', 'data-testid': 'grid', class: 'doc' });
+  appendSegments(pre, entry.ds.text, entry.detections, clean);
+  return h('div', { class: 'grid-block' }, [
+    h('div', { class: 'grid-wrap' }, [pre]),
+    renderPager(0, { disabled: true }).element,
+  ]);
+}
+
+// ---------- Record preview (JSON / JSON Lines) ----------
+
+function renderRecords(entry) {
+  const ds = entry.ds;
+  const clean = state.view === 'clean';
+  const paths = entry.columns.map((c) => c.path);
+  const pager = renderPager(ds.records);
+  const first = (pager.page - 1) * PAGE_SIZE + 1;
+  const last = Math.min(pager.page * PAGE_SIZE, ds.records);
+
+  const byLiteral = new Map();
+  for (const d of entry.detections) {
+    if (d.lit == null) continue;
+    if (!byLiteral.has(d.lit)) byLiteral.set(d.lit, []);
+    byLiteral.get(d.lit).push(d);
+  }
+
+  const table = h('table', { id: 'grid', 'data-testid': 'grid', class: 'grid' });
+  table.appendChild(
+    h('thead', {}, [
+      h(
+        'tr',
+        {},
+        paths.map((path) => h('th', { scope: 'col', text: path || '(value)' }))
+      ),
+    ])
+  );
+  const tbody = h('tbody', {});
+
+  for (let record = first; record <= last; record += 1) {
+    const tr = h('tr', { 'data-row': String(record) });
+    for (const path of paths) {
+      const td = h('td', { 'data-row': String(record), 'data-col': path });
+      const lits = (ds.literals || [])
+        .map((lit, index) => ({ lit, index }))
+        .filter((x) => x.lit.record === record && x.lit.path === path);
+      for (const { lit, index } of lits) {
+        appendSegments(td, lit.value, byLiteral.get(index) || [], clean);
+      }
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+
+  table.appendChild(tbody);
+  return h('div', { class: 'grid-block' }, [
+    h('div', { class: 'grid-wrap' }, [table]),
+    pager.element,
+  ]);
+}
+
+// ---------- Composition ----------
+
+let refreshHook = () => {};
+
+export function renderReviewStep(entry, refresh) {
+  if (typeof refresh === 'function') refreshHook = refresh;
+  const body = h('div', { class: 'review-body' });
+  const main = h('div', { class: 'review-main' });
+
+  body.appendChild(renderFindingsPanel(entry));
+  main.appendChild(renderColumnsPanel(entry));
+  main.appendChild(renderToolbar());
+  if (entry.ds.kind === 'csv' || entry.ds.kind === 'tsv') main.appendChild(renderTable(entry));
+  else if (entry.ds.kind === 'json' || entry.ds.kind === 'jsonl') main.appendChild(renderRecords(entry));
+  else main.appendChild(renderDocument(entry));
+  body.appendChild(main);
+
+  const fragment = document.createDocumentFragment();
+  fragment.appendChild(body);
+  return fragment;
+}
+
+export function cleanedText(entry) {
+  if (!entry) return '';
+  return renderDataset(entry.ds, entry.detections, state.treatments, R);
+}

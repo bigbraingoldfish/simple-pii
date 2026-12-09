@@ -7,8 +7,11 @@ import emailText from '../../fixtures/samples/email-thread.txt';
 import chatsText from '../../fixtures/samples/chat-transcripts.jsonl';
 
 import { compileRules } from '../engine/rules.js';
-import { loadDataset, resetDatasetIds, scanAsync, tableShape } from '../engine/scan.js';
-import { createSession, assignPlaceholders } from '../engine/treat.js';
+import { loadDataset, resetDatasetIds, scanAsync, scanDataset, tableShape } from '../engine/scan.js';
+import { parseCsv } from '../engine/csv.js';
+import { guessHeader } from '../engine/columns.js';
+import { lineEndingOf } from '../engine/text.js';
+import { createSession, assignPlaceholders, treatmentOf } from '../engine/treat.js';
 import { summarize, countsByType, canExport } from '../engine/report.js';
 import { fmt } from './dom.js';
 
@@ -30,6 +33,10 @@ export const state = {
   terms: [],
   modes: {},
   step: 'add',
+  view: 'original',
+  filterChanged: false,
+  page: 1,
+  headerOverride: {},
 };
 
 export function defaultTreatments() {
@@ -94,7 +101,94 @@ async function loadBytesInto(name, bytes, opts) {
   state.datasets.push(entry);
   state.activeId = ds.id;
   state.step = 'review';
+  state.view = 'original';
+  state.filterChanged = false;
+  state.page = 1;
   return { entry };
+}
+
+// ---------- Review state and mutations ----------
+
+export function setTreatment(type, treatment) {
+  const entry = R.byType.get(type);
+  if (!entry || !Array.isArray(entry.allowed) || !entry.allowed.includes(treatment)) {
+    return treatmentOf(type, state.treatments, R);
+  }
+  state.treatments[type] = treatment;
+  return treatment;
+}
+
+export function canChooseTreatment(type, treatment) {
+  const entry = R.byType.get(type);
+  return Boolean(entry && Array.isArray(entry.allowed) && entry.allowed.includes(treatment));
+}
+
+export function modesFor(ds) {
+  return state.modes[ds.id] || {};
+}
+
+export function rescanEntry(entry) {
+  if (!entry) return null;
+  const scanned = scanDataset(
+    entry.ds,
+    {
+      modes: modesFor(entry.ds),
+      terms: state.terms,
+      decisions: state.decisions,
+      ignored: state.ignored,
+    },
+    R
+  );
+  entry.detections = scanned.detections;
+  entry.columns = scanned.columns;
+  entry.nonEnglish = scanned.nonEnglish;
+  assignPlaceholders(state.session, entry.detections, R);
+  return entry;
+}
+
+export function setColumnMode(entry, key, mode) {
+  if (!entry) return null;
+  const ds = entry.ds;
+  const isTable = ds.kind === 'csv' || ds.kind === 'tsv';
+  const modeKey = isTable && /^\d+$/.test(String(key)) ? Number(key) : key;
+  if (!state.modes[ds.id]) state.modes[ds.id] = {};
+  if (mode === 'auto') delete state.modes[ds.id][modeKey];
+  else state.modes[ds.id][modeKey] = mode;
+  rescanEntry(entry);
+  return summaryOf(entry);
+}
+
+export function reparseTable(entry, { delimiter, header } = {}) {
+  if (!entry) return null;
+  const ds = entry.ds;
+  const parsed = parseCsv(ds.text, delimiter || ds.delimiter || ',');
+  if (parsed.error) return null;
+  ds.rows = parsed.rows;
+  if (delimiter) ds.delimiter = delimiter;
+  ds.lineEnding = parsed.lineEnding || lineEndingOf(ds.text);
+  ds.trailingNewline = parsed.trailingNewline;
+  const kept = (ds.warnings || []).filter((w) => typeof w === 'string');
+  ds.warnings = [...kept, ...parsed.warnings];
+  if (header !== undefined) {
+    ds.header = Boolean(header);
+  } else if (state.headerOverride[ds.id] !== undefined) {
+    ds.header = state.headerOverride[ds.id];
+  } else {
+    ds.header = guessHeader(parsed.rows, R);
+  }
+  rescanEntry(entry);
+  return entry;
+}
+
+export function setHeaderOverride(entry, header) {
+  if (!entry) return null;
+  state.headerOverride[entry.ds.id] = Boolean(header);
+  return reparseTable(entry, { header: Boolean(header) });
+}
+
+export function setDelimiter(entry, delimiter) {
+  if (!entry) return null;
+  return reparseTable(entry, { delimiter });
 }
 
 export async function loadBytes(name, bytes, opts = {}) {
@@ -255,4 +349,8 @@ export function resetAll() {
   state.modes = {};
   state.step = 'add';
   state.treatments = defaultTreatments();
+  state.view = 'original';
+  state.filterChanged = false;
+  state.page = 1;
+  state.headerOverride = {};
 }
