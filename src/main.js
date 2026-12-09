@@ -13,6 +13,8 @@ import {
   loadSample as loadSampleStore,
   setTreatment as setTreatmentStore,
   setColumnMode as setColumnModeStore,
+  decideOn,
+  ignoreEverywhereOn,
 } from './ui/store.js';
 import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
 import { renderDataset } from './engine/treat.js';
@@ -265,6 +267,20 @@ Object.assign(window.__pii, {
     const result = setColumnModeStore(entry, col, mode);
     refresh();
     return result;
+  },
+  decide(detId, action, id = state.activeId) {
+    const entry = datasetEntry(id);
+    if (!entry) return null;
+    const summary = decideOn(entry, detId, action);
+    refresh();
+    return summary;
+  },
+  ignoreEverywhere(detId, id = state.activeId) {
+    const entry = datasetEntry(id);
+    if (!entry) return null;
+    const summary = ignoreEverywhereOn(entry, detId);
+    refresh();
+    return summary;
   },
   output() {
     const entry = activeEntry();

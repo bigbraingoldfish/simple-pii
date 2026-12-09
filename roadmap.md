@@ -259,7 +259,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e2-review-table.spec.js`, expect exit code 0; the test loads the tickets sample and small CSVs through `window.__pii`, reads the findings panel, columns panel, grid marks, and cleaned cells, changes treatments, column modes, the header setting, and the delimiter, pages through a 120-row file, and asserts exact counts, texts, and layout positions.
   - **If this fails, the user sees:** Findings are missing from the table or the panel, changing a treatment does not change the cleaned view, or the table cannot be paged.
 
-- [ ] `UI-E3` | HIGH | Review, part 2: document preview for text and JSON, side-by-side view, finding details popover, and not-sensitive decisions (branch: `phase/ui-e3`)
+- [x] `UI-E3` | HIGH | Review, part 2: document preview for text and JSON, side-by-side view, finding details popover, and not-sensitive decisions (branch: `phase/ui-e3`)
 
   > Test: Load the Email thread sample, open Side by side, and click the highlighted card number to confirm a details popover explains why it was flagged.
 
