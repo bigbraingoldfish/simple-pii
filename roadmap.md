@@ -143,7 +143,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e4-names.spec.js`, expect exit code 0; the test runs the tokenizer and every name and known-name case from the reference values in Node, asserts exact spans and confidences, and re-runs the detection cases to show no new false names.
   - **If this fails, the user sees:** Names in greetings or signatures are missed, or ordinary words and place names are flagged as names.
 
-- [ ] `CORE-E5` | CRITICAL | Columns and scanning: header and value classification, header-row guess, datasets of every kind, chunked text, decisions, and sliced scanning with cancel (branch: `phase/core-e5`)
+- [x] `CORE-E5` | CRITICAL | Columns and scanning: header and value classification, header-row guess, datasets of every kind, chunked text, decisions, and sliced scanning with cancel (branch: `phase/core-e5`)
 
   > Test: In a Node shell, load `fixtures/samples/support-tickets.csv` with `loadDataset` and confirm `scanDataset` reports 119 findings.
 
