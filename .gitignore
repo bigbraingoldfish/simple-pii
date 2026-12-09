@@ -1,3 +1,25 @@
 # Pipeline metadata — orchestrator-managed per-turn state, never committed
 .autodev/pipeline/
 .env
+
+# Pipeline metadata — orchestrator-managed per-turn state, never committed
+*.done
+phase_state.json
+planner_output.json
+executor_output.json
+reviewer_output.json
+escalation_output.json
+current_phase.json
+failure_context.json
+
+# Python bytecode and tool caches — never committed
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Build output and test artifacts — never committed
+node_modules/
+dist/
+test-results/
+playwright-report/

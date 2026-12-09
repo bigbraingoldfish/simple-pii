@@ -1,6 +1,6 @@
 # Simple PII Roadmap
 
-- [ ] `INFRA-E1` | CRITICAL | Scaffold: single-file build with a locked-down Content Security Policy, local server, app shell with tabs and themes, control surface, and Playwright harness (branch: `phase/infra-e1`)
+- [x] `INFRA-E1` | CRITICAL | Scaffold: single-file build with a locked-down Content Security Policy, local server, app shell with tabs and themes, control surface, and Playwright harness (branch: `phase/infra-e1`)
 
   > Test: Run `npm start`, open http://localhost:4111/ in Chrome, and confirm the header shows Simple PII with the Clean data, Restore, and About & safety tabs while the DevTools Network panel lists only the page itself.
 
