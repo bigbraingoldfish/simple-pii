@@ -2011,7 +2011,7 @@
      "b"
     ]
    ],
-   "expect": false
+   "expect": true
   },
   {
    "id": "H5",
@@ -2026,6 +2026,36 @@
     ]
    ],
    "expect": false
+  },
+  {
+   "id": "H6",
+   "rows": [
+    [
+     "Yes",
+     "Yes"
+    ],
+    [
+     "a",
+     "b"
+    ]
+   ],
+   "expect": false
+  },
+  {
+   "id": "H7",
+   "rows": [
+    [
+     "name",
+     "name",
+     "email"
+    ],
+    [
+     "Maren Quill",
+     "Tobias Reed",
+     "mq@example.com"
+    ]
+   ],
+   "expect": true
   }
  ],
  "columns": [

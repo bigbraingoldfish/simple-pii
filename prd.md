@@ -297,7 +297,7 @@ Method and label for each rule: `names:greeting` "name after a greeting such as 
   1. With a header match and a non-empty sample: ratio = share of the sample passing the type's value test (null if it has none). A strong match gives the type with `high` when the ratio is null or at least 0.5, else `medium`. A weak match gives the type with `high` only when the ratio is at least 0.5.
   2. Otherwise, with at least 3 sampled values: among EMAIL, PHONE, IP, CARD_NUMBER, IBAN, SSN, NINO (in that order), the type whose `coveredBy` share is highest and at least 0.8 gives that type with `high`.
   3. Otherwise `TEXT`.
-- `guessHeader(rows, R)`: true when there are at least 2 rows and every first-row cell (trimmed) is non-empty, is not only digits, spaces, and `.,$€£%+-`, is distinct from the others ignoring case, and contains no pattern detection.
+- `guessHeader(rows, R)` (2026.12.2: a repeated cell no longer rules out a header when some cell of the row matches a column header phrase): true when there are at least 2 rows and every first-row cell (trimmed) is non-empty, is not only digits, spaces, and `.,$€£%+-`, is distinct from the others ignoring case, and contains no pattern detection.
 
 Column modes: a type (every non-empty value is one finding of that type, spanning the trimmed value, with the column's confidence, method `column`, and label `everything in "<column name>" looks like: <type label in lowercase>`), `TEXT` (each value is scanned with `detectText`), or `SKIP` (nothing in the column is checked or changed). A person's choice overrides the automatic mode and has confidence `high`.
 

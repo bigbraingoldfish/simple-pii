@@ -255,13 +255,16 @@ export function guessHeader(rows, R) {
   if (list.length < 2) return false;
   const first = list[0] || [];
   const seen = new Set();
+  let repeated = false;
+  let known = false;
   for (const raw of first) {
     const cell = asString(raw).trim();
     if (cell.length === 0) return false;
     if (/^[\d\s.,$€£%+-]+$/.test(cell)) return false;
     const key = cell.toLowerCase();
-    if (seen.has(key)) return false;
+    if (seen.has(key)) repeated = true;
     seen.add(key);
+    if (matchHeader(cell, R)) known = true;
     let dets = [];
     try {
       dets = detectPatterns(cell, R);
@@ -270,5 +273,5 @@ export function guessHeader(rows, R) {
     }
     if (dets.length > 0) return false;
   }
-  return true;
+  return !repeated || known;
 }

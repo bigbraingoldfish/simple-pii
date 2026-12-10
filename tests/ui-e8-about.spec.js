@@ -62,7 +62,7 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
   expect(checklist).toEqual(rules.notices.workChecklist);
 
   const checks = await page.locator('#checks-list li').allTextContents();
-  expect(checks).toHaveLength(20);
+  expect(checks).toHaveLength(rules.catalog.length);
   rules.catalog.forEach((entry, i) => {
     expect(checks[i]).toContain(entry.label);
   });
@@ -86,7 +86,7 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
 
   const versionText = await page.locator('#version').textContent();
   expect(versionText).toContain('1.0.0');
-  expect(versionText).toContain('2026.12.1');
+  expect(versionText).toContain('2026.12.2');
   expect(versionText).toContain('lexicon-2026.12.2');
 
   const download = page.getByTestId('download-app');
