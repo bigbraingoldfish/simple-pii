@@ -19,7 +19,14 @@ import { parseCsv } from '../engine/csv.js';
 import { guessHeader, normalizeHeader } from '../engine/columns.js';
 import { fieldHeader } from '../engine/json.js';
 import { lineEndingOf, encodeText } from '../engine/text.js';
-import { createSession, assignPlaceholders, treatmentOf } from '../engine/treat.js';
+import {
+  createSession,
+  assignPlaceholders,
+  treatmentOf,
+  reserveFrom,
+  restoreEntries,
+} from '../engine/treat.js';
+import { restoreMapFromEntries } from '../engine/restore.js';
 import {
   summarize,
   countsByType,
@@ -173,6 +180,14 @@ export function activeEntry() {
   return datasetEntry(state.activeId);
 }
 
+export function restoreEntriesForTab() {
+  return restoreEntries(state.datasets.map((entry) => entry.detections));
+}
+
+export function sessionRestoreMap() {
+  return restoreMapFromEntries(restoreEntriesForTab());
+}
+
 const KIND_BADGE = {
   csv: 'CSV',
   tsv: 'TSV',
@@ -210,6 +225,8 @@ async function loadBytesInto(name, bytes, opts) {
   }
   if (loaded.error) return { error: loaded.error, text: loaded.text };
   const ds = loaded.dataset;
+  // CORE-E9: literals already in the input must never be issued as placeholders.
+  reserveFrom(state.session, ds.text, R);
   ds.sha256 = await sha256Hex(bytes);
   let scanned;
   try {

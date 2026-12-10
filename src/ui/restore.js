@@ -1,8 +1,13 @@
 // Restore screen: put original values back in place of placeholders, from pasted
 // text or from a file Simple PII cleaned earlier. Purely local.
 import { h, clear } from './dom.js';
-import { R, state } from './store.js';
-import { restoreText, restoreDocument } from '../engine/restore.js';
+import { R, state, sessionRestoreMap } from './store.js';
+import {
+  restoreText,
+  restoreDocument,
+  restoreMapFromEntries,
+  nextOriginal,
+} from '../engine/restore.js';
 import { decryptKey } from '../engine/keyfile.js';
 import { detectKind, decodeBytes, encodeText } from '../engine/text.js';
 import { baseName } from '../engine/report.js';
@@ -10,10 +15,12 @@ import { copyText, downloadBytes, mimeFor, showToast } from './export.js';
 
 let lastRestoreText = null;
 let keyEntries = null;
+let keyEntryCount = 0;
 let keyLabel = 'none';
 
 export function setRestoreKeyEntries(name, entries) {
-  keyEntries = entries ? (entries instanceof Map ? entries : new Map(entries)) : null;
+  keyEntries = entries ? restoreMapFromEntries(entries) : null;
+  keyEntryCount = entries && Array.isArray(entries) ? entries.length : 0;
   keyLabel = name || 'none';
   refreshRestore();
 }
@@ -21,7 +28,7 @@ export function setRestoreKeyEntries(name, entries) {
 function mapForRestore() {
   const keyRadio = document.getElementById('map-key-radio');
   if (keyRadio && keyRadio.checked && keyEntries) return keyEntries;
-  return state.session.byToken;
+  return sessionRestoreMap();
 }
 
 export function mountRestoreScreen(root) {
@@ -250,7 +257,7 @@ export function mountRestoreScreen(root) {
       const entries = await decryptKey(text, keyPass.value);
       setRestoreKeyEntries(file.name, entries);
       keyStatus.textContent =
-        'Unlocked ' + entries.length + ' placeholders from ' + file.name + '.';
+        'Unlocked ' + keyEntryCount + ' placeholders from ' + file.name + '.';
       const keyRadioEl = document.getElementById('map-key-radio');
       if (keyRadioEl) keyRadioEl.checked = true;
     } catch (err) {
@@ -274,16 +281,19 @@ export function mountRestoreScreen(root) {
     if (!hasRestoreSource() || !textarea.value.trim()) return;
     const map = mapForRestore();
     const text = textarea.value;
-    const result = restoreText(text, map, R);
+    const skip = state.session.reserved;
+    const result = restoreText(text, map, R, { skip });
 
     clear(output);
     const re = new RegExp(R.placeholderRe.source, 'g');
+    const cursors = new Map();
     let last = 0;
     for (const m of text.matchAll(re)) {
       const token = m[0];
       if (m.index > last) output.appendChild(document.createTextNode(text.slice(last, m.index)));
-      if (map.has(token)) {
-        output.appendChild(h('mark', { class: 'restore-hit', text: map.get(token) }));
+      const original = nextOriginal(cursors, map, token);
+      if (original !== null && !(skip && skip.has(token))) {
+        output.appendChild(h('mark', { class: 'restore-hit', text: original }));
       } else {
         output.appendChild(document.createTextNode(token));
       }
@@ -326,7 +336,9 @@ export function mountRestoreScreen(root) {
       const detected = detectKind(file.name, bytes);
       const kind = (detected && detected.kind) || 'text';
       const decoded = decodeBytes(bytes);
-      const result = restoreDocument(kind, decoded.text, mapForRestore(), R);
+      const result = restoreDocument(kind, decoded.text, mapForRestore(), R, {
+        skip: state.session.reserved,
+      });
       const { base, ext } = baseName(file.name);
       const name = base + '-restored.' + ext;
       downloadBytes(name, encodeText(result.text, false), mimeFor(kind));

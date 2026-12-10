@@ -23,6 +23,7 @@ import {
   canExportActive,
   exportCleaned as exportCleanedStore,
   buildReportFor,
+  sessionRestoreMap,
 } from './ui/store.js';
 import { openCheck, isCheckOpen } from './ui/check.js';
 import { openTermDialog } from './ui/terms.js';
@@ -371,7 +372,9 @@ Object.assign(window.__pii, {
     };
   },
   restore(text) {
-    return restoreText(String(text ?? ''), state.session.byToken, R);
+    return restoreText(String(text ?? ''), sessionRestoreMap(), R, {
+      skip: state.session.reserved,
+    });
   },
 });
 

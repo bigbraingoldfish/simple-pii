@@ -98,6 +98,40 @@ export function assignPlaceholders(session, detections, R) {
   return detections;
 }
 
+// Per-occurrence originals for restore, in document order. Pure: the session is
+// untouched. A token keeps its first-seen spelling; a later occurrence is kept
+// only when it differs by letter case alone (so each occurrence comes back with
+// the capitals it had, while formatting variants keep the first spelling).
+export function restoreEntries(detectionLists) {
+  const lists = Array.isArray(detectionLists) ? detectionLists : [];
+  const seenByToken = new Map();
+  const tokenOrder = [];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const d of list) {
+      if (!d || d.placeholder == null) continue;
+      const token = d.placeholder;
+      let values = seenByToken.get(token);
+      if (!values) {
+        values = [];
+        seenByToken.set(token, values);
+        tokenOrder.push(token);
+      }
+      const value = d.value == null ? '' : String(d.value);
+      if (values.includes(value)) continue;
+      const isCaseVariant = values.some(
+        (seen) => seen !== value && seen.toLowerCase() === value.toLowerCase()
+      );
+      if (values.length === 0 || isCaseVariant) values.push(value);
+    }
+  }
+  const entries = [];
+  for (const token of tokenOrder) {
+    for (const value of seenByToken.get(token)) entries.push([token, value]);
+  }
+  return entries;
+}
+
 // ---------- Masking ----------
 
 export function keepLast4(value) {
