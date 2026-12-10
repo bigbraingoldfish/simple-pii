@@ -25,6 +25,7 @@ import {
 import { renderReviewStep } from './review.js';
 import { mountCheckPanel, syncCheck } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
+import { maybeStartTour } from './tour.js';
 import { renderExportStep, mountToast } from './export.js';
 import {
   renderAddStep,
@@ -446,9 +447,11 @@ async function onSample(key) {
   const sample = SAMPLES[key];
   if (!sample) return;
   const size = new TextEncoder().encode(sample.text).length;
-  await runLoad(sample.name, size, (signal, onProgress) =>
+  const result = await runLoad(sample.name, size, (signal, onProgress) =>
     loadSample(key, { signal, onProgress })
   );
+  if (result && result.entry) maybeStartTour();
+  return result;
 }
 
 function onPaste(name, text) {
