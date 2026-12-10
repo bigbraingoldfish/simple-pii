@@ -16,7 +16,7 @@ import {
   decisionKey,
 } from '../engine/scan.js';
 import { parseCsv } from '../engine/csv.js';
-import { guessHeader, normalizeHeader } from '../engine/columns.js';
+import { headerGuess, normalizeHeader } from '../engine/columns.js';
 import { fieldHeader } from '../engine/json.js';
 import { lineEndingOf, encodeText } from '../engine/text.js';
 import {
@@ -504,7 +504,7 @@ export function reparseTable(entry, { delimiter, header } = {}) {
   } else if (state.headerOverride[ds.id] !== undefined) {
     ds.header = state.headerOverride[ds.id];
   } else {
-    ds.header = guessHeader(parsed.rows, R);
+    ds.header = headerGuess(parsed.rows, R);
   }
   rescanEntry(entry);
   return entry;

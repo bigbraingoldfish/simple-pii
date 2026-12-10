@@ -838,7 +838,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e11-roundtrip.spec.js`, expect exit code 0; the test cleans and restores ten files of every supported kind and compares the restored bytes with the originals.
   - **If this fails, the user sees:** A restored file loses its byte order mark, rewrites accented characters, or turns a number into text.
 
-- [ ] `CORE-E12` | MEDIUM | Safer reading: duplicate column names, header-only files, binary files with a text extension, strict restore-key checks, and a suite that leaves the build alone (branch: `phase/core-e12`)
+- [x] `CORE-E12` | MEDIUM | Safer reading: duplicate column names, header-only files, binary files with a text extension, strict restore-key checks, and a suite that leaves the build alone (branch: `phase/core-e12`)
 
   > Test: Load a CSV with two columns both called name and confirm the first row is treated as the header; open a damaged restore key and confirm it is refused as unreadable.
 

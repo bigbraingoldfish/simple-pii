@@ -41,7 +41,7 @@ async function decidePending(page, type, action) {
 
 test('the key engine: PBKDF2 + AES-GCM round trip and refusals', async () => {
   const text = await encryptKey([['[NAME_1]', 'Jane Doe']], PASSPHRASE, {
-    iterations: 1000,
+    iterations: 600000,
     now: '2026-03-02T09:00:00.000Z',
   });
   const doc = JSON.parse(text);
@@ -50,7 +50,7 @@ test('the key engine: PBKDF2 + AES-GCM round trip and refusals', async () => {
   expect(doc.createdAt).toBe('2026-03-02T09:00:00.000Z');
   expect(doc.kdf.name).toBe('PBKDF2');
   expect(doc.kdf.hash).toBe('SHA-256');
-  expect(doc.kdf.iterations).toBe(1000);
+  expect(doc.kdf.iterations).toBe(600000);
   expect(Buffer.from(doc.kdf.salt, 'base64').length).toBe(16);
   expect(doc.cipher.name).toBe('AES-GCM');
   expect(Buffer.from(doc.cipher.iv, 'base64').length).toBe(12);
@@ -80,7 +80,7 @@ test('the key engine: PBKDF2 + AES-GCM round trip and refusals', async () => {
 
   const again = JSON.parse(
     await encryptKey([['[NAME_1]', 'Jane Doe']], PASSPHRASE, {
-      iterations: 1000,
+      iterations: 600000,
       now: '2026-03-02T09:00:00.000Z',
     })
   );
@@ -189,7 +189,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await page2.getByTestId('key-pass').fill(PASSPHRASE);
   await page2.getByTestId('key-unlock').click();
   await expect(page2.getByTestId('key-status')).toHaveText(
-    "This isn't a Simple PII restore key."
+    "This isn't a restore key we can read."
   );
 
   expectClean(second.consoleErrors, second.pageErrors, second.requests);

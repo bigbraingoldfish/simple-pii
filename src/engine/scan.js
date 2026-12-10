@@ -6,7 +6,7 @@ import {
 import { detectDelimiter, parseCsv, parseCsvAsync } from './csv.js';
 import { parseJsonLiterals, fieldHeader } from './json.js';
 import { detectText, looksNonEnglish } from './detect.js';
-import { classifyColumn, isEmptyValue, isPlaceHeader, guessHeader as guessHeaderImpl } from './columns.js';
+import { classifyColumn, isEmptyValue, isPlaceHeader, headerGuess } from './columns.js';
 import { normalizeValue } from './treat.js';
 import { knownNameSets } from './names.js';
 
@@ -86,7 +86,7 @@ function buildDataset(name, data, R, forced, parsedIn, decodedIn) {
         ...base,
         rows: parsed.rows,
         delimiter,
-        header: guessHeaderImpl(parsed.rows, R),
+        header: headerGuess(parsed.rows, R),
         lineEnding: parsed.lineEnding || lineEndingOf(text),
         trailingNewline: parsed.trailingNewline,
         warnings: [...base.warnings, ...parsed.warnings],
@@ -185,9 +185,18 @@ export function tableShape(ds) {
   }
   const names = [];
   const headerRow = ds.header ? all[0] || [] : [];
+  const seen = new Map();
   for (let i = 0; i < width; i += 1) {
-    const cell = headerRow[i] == null ? '' : String(headerRow[i]).trim();
-    names.push(cell.length > 0 ? cell : 'Column ' + (i + 1));
+    const rawCell = headerRow[i];
+    const cell = rawCell == null ? '' : String(rawCell).trim();
+    if (cell.length === 0) {
+      names.push('Column ' + (i + 1));
+      continue;
+    }
+    const key = cell.toLowerCase();
+    const n = (seen.get(key) || 0) + 1;
+    seen.set(key, n);
+    names.push(n === 1 ? cell : cell + ' (' + n + ')');
   }
   return { rows, width, names };
 }
