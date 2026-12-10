@@ -1,0 +1,193 @@
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import { encryptKey, decryptKey } from '../src/engine/keyfile.js';
+
+const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
+const ORIGIN = 'http://localhost:4111/';
+const PASSPHRASE = 'correct horse battery';
+
+async function openTestPage(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const consoleErrors = [];
+  const pageErrors = [];
+  const requests = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+  page.on('request', (req) => requests.push(req.url()));
+  await page.goto(TEST_URL);
+  await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
+  return { context, page, consoleErrors, pageErrors, requests };
+}
+
+function expectClean(consoleErrors, pageErrors, requests) {
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
+}
+
+async function decidePending(page, type, action) {
+  return page.evaluate(
+    ({ type, action }) => {
+      const d = window.__pii.detections().find((x) => x.status === 'pending' && x.type === type);
+      if (!d) return null;
+      return window.__pii.decide(d.id, action);
+    },
+    { type, action }
+  );
+}
+
+test('the key engine: PBKDF2 + AES-GCM round trip and refusals', async () => {
+  const text = await encryptKey([['[NAME_1]', 'Jane Doe']], PASSPHRASE, {
+    iterations: 1000,
+    now: '2026-03-02T09:00:00.000Z',
+  });
+  const doc = JSON.parse(text);
+  expect(doc.format).toBe('simple-pii-restore-key');
+  expect(doc.version).toBe(1);
+  expect(doc.createdAt).toBe('2026-03-02T09:00:00.000Z');
+  expect(doc.kdf.name).toBe('PBKDF2');
+  expect(doc.kdf.hash).toBe('SHA-256');
+  expect(doc.kdf.iterations).toBe(1000);
+  expect(Buffer.from(doc.kdf.salt, 'base64').length).toBe(16);
+  expect(doc.cipher.name).toBe('AES-GCM');
+  expect(Buffer.from(doc.cipher.iv, 'base64').length).toBe(12);
+  expect(typeof doc.data).toBe('string');
+  expect(doc.data.length).toBeGreaterThan(0);
+  expect(text.includes('Jane Doe')).toBe(false);
+
+  expect(await decryptKey(text, PASSPHRASE)).toEqual([['[NAME_1]', 'Jane Doe']]);
+
+  let wrong = null;
+  try {
+    await decryptKey(text, 'wrong passphrase here');
+  } catch (err) {
+    wrong = err;
+  }
+  expect(wrong && wrong.code).toBe('BAD_PASSPHRASE');
+
+  for (const bad of ['{"x":1}', 'nope']) {
+    let err = null;
+    try {
+      await decryptKey(bad, PASSPHRASE);
+    } catch (e) {
+      err = e;
+    }
+    expect(err && err.code).toBe('NOT_A_KEY');
+  }
+
+  const again = JSON.parse(
+    await encryptKey([['[NAME_1]', 'Jane Doe']], PASSPHRASE, {
+      iterations: 1000,
+      now: '2026-03-02T09:00:00.000Z',
+    })
+  );
+  expect(again.data).not.toBe(doc.data);
+});
+
+test('saving a restore key and unlocking it in a later session', async ({ browser }, testInfo) => {
+  // ---------- (a) save a key from the Export step ----------
+  const first = await openTestPage(browser);
+  const page = first.page;
+
+  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await decidePending(page, 'CARD_NUMBER', 'apply');
+  await decidePending(page, 'NAME', 'ignore');
+  await decidePending(page, 'NAME', 'ignore');
+
+  await page.getByTestId('step-export').click();
+  await page.getByTestId('save-key-open').click();
+  await expect(page.getByTestId('key-dialog')).toBeVisible();
+
+  await page.getByTestId('key-pass-1').fill('short');
+  await expect(page.getByTestId('key-error')).toHaveText('Use at least 12 characters.');
+  await expect(page.getByTestId('key-save')).toBeDisabled();
+
+  await page.getByTestId('key-pass-1').fill(PASSPHRASE);
+  await page.getByTestId('key-pass-2').fill('different passphrase');
+  await expect(page.getByTestId('key-error')).toHaveText("The passphrases don't match.");
+  await expect(page.getByTestId('key-save')).toBeDisabled();
+
+  await page.getByTestId('key-pass-2').fill(PASSPHRASE);
+
+  const keyPath = testInfo.outputPath('simple-pii-restore-key.json');
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.getByTestId('key-save').click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('simple-pii-restore-key.json');
+  await download.saveAs(keyPath);
+
+  await expect(page.getByTestId('toast')).toHaveText('Restore key saved.');
+  await expect(page.getByTestId('key-dialog')).toBeHidden();
+
+  const placeholders = await page.evaluate(() => window.__pii.placeholders());
+  expect(placeholders.length).toBe(73);
+  for (const [token] of placeholders) {
+    expect(
+      /^\[(CARD_NUMBER|CARD_CVV|PIN|SSN|NINO|IBAN|BANK_ACCOUNT|BANK_CODE|GIFT_CARD|SECRET|CARD_EXPIRY)_/.test(
+        token
+      )
+    ).toBe(false);
+  }
+  const decrypted = await decryptKey(fs.readFileSync(keyPath, 'utf8'), PASSPHRASE);
+  expect(decrypted).toEqual(placeholders);
+
+  expect((await page.evaluate(() => window.__pii.report())).restoreKeySaved).toBe(true);
+
+  await expect(page.getByTestId('toast')).toHaveText('Restore key saved.');
+  expectClean(first.consoleErrors, first.pageErrors, first.requests);
+  await first.context.close();
+
+  // ---------- (b) a fresh context: unlock the key and restore ----------
+  const second = await openTestPage(browser);
+  const page2 = second.page;
+
+  await page2.getByTestId('nav-restore').click();
+  await expect(page2.getByTestId('screen-restore')).toBeVisible();
+  await expect(page2.getByTestId('map-key')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page2.locator('#map-key-radio')).toBeDisabled();
+
+  await page2.getByTestId('key-file').setInputFiles({
+    name: 'simple-pii-restore-key.json',
+    mimeType: 'application/json',
+    buffer: fs.readFileSync(keyPath),
+  });
+  await page2.getByTestId('key-pass').fill('wrong passphrase here');
+  await page2.getByTestId('key-unlock').click();
+  await expect(page2.getByTestId('key-status')).toHaveText(
+    "That passphrase doesn't unlock this key."
+  );
+  await expect(page2.locator('#map-key-radio')).toBeDisabled();
+
+  await page2.getByTestId('key-pass').fill(PASSPHRASE);
+  await page2.getByTestId('key-unlock').click();
+  await expect(page2.getByTestId('key-status')).toHaveText(
+    'Unlocked 73 placeholders from simple-pii-restore-key.json.'
+  );
+  await expect(page2.locator('#map-key-radio')).toBeChecked();
+  await expect(page2.getByTestId('map-key')).toHaveAttribute('aria-disabled', 'false');
+
+  await page2.getByTestId('restore-input').fill('Thanks [NAME_1]');
+  await page2.getByTestId('restore-run').click();
+  await expect(page2.getByTestId('restore-output')).toHaveText('Thanks Maria Gonzalez');
+  await expect(page2.getByTestId('restore-stats')).toHaveText('Restored 1 placeholder.');
+  await expect(page2.getByTestId('restore-unknown')).toBeHidden();
+
+  // A file that is not a key at all.
+  await page2.getByTestId('key-file').setInputFiles({
+    name: 'rules.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  });
+  await page2.getByTestId('key-pass').fill(PASSPHRASE);
+  await page2.getByTestId('key-unlock').click();
+  await expect(page2.getByTestId('key-status')).toHaveText(
+    "This isn't a Simple PII restore key."
+  );
+
+  expectClean(second.consoleErrors, second.pageErrors, second.requests);
+  await second.context.close();
+});

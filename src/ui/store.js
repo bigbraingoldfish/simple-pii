@@ -52,7 +52,12 @@ export const state = {
   filterChanged: false,
   page: 1,
   headerOverride: {},
+  restoreKeySaved: false,
 };
+
+export function markRestoreKeySaved() {
+  state.restoreKeySaved = true;
+}
 
 export function defaultTreatments() {
   return { ...defaults };
@@ -439,7 +444,7 @@ export async function buildReportFor(entry) {
     now: NOW,
     inputSha256: inputSha,
     output: { name: out.name, bytes: out.bytes.length, sha256: outputSha },
-    restoreKeySaved: false,
+    restoreKeySaved: state.restoreKeySaved,
     termsCount: state.terms.length,
     version: '1.0.0',
     R,
@@ -462,4 +467,5 @@ export function resetAll() {
   state.filterChanged = false;
   state.page = 1;
   state.headerOverride = {};
+  state.restoreKeySaved = false;
 }

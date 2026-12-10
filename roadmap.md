@@ -370,7 +370,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e6-restore.spec.js`, expect exit code 0; the test loads samples, restores pasted text and cleaned CSV and JSON Lines files on the Restore screen, and asserts the exact restored text, counts, unknown placeholders, and downloaded file contents.
   - **If this fails, the user sees:** Placeholders are not replaced, unknown placeholders are not reported, or a restored file is no longer valid CSV or JSON.
 
-- [ ] `AUTH-E1` | HIGH | Encrypted restore key: PBKDF2 and AES-GCM in the engine, the Save restore key dialog, and unlocking a key on the Restore screen (branch: `phase/auth-e1`)
+- [x] `AUTH-E1` | HIGH | Encrypted restore key: PBKDF2 and AES-GCM in the engine, the Save restore key dialog, and unlocking a key on the Restore screen (branch: `phase/auth-e1`)
 
   > Test: Load a sample, save a restore key with a 12-character passphrase, open a new private window, unlock the key on the Restore screen, and confirm a pasted `[NAME_1]` is restored.
 
