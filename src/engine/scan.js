@@ -34,6 +34,12 @@ export function decisionKey(d) {
   return [d.row ?? '', d.col ?? '', d.start, d.end, d.type].join(':');
 }
 
+// Append without spreading an array into a call: spreading a large item list
+// throws RangeError once a chunk or a row set produces more than ~65,000 args.
+function pushAll(target, items) {
+  for (let i = 0; i < items.length; i += 1) target.push(items[i]);
+}
+
 let datasetCounter = 0;
 
 export function resetDatasetIds() {
@@ -264,8 +270,8 @@ function typeLabel(R, type) {
   return entry ? entry.label : type;
 }
 
-// Widest row, computed once with a loop: `Math.max(...rows.map(...))` throws on
-// large tables and would be recomputed per slice.
+// Widest row, computed once with an index loop: spreading the mapped row
+// lengths into Math.max throws on large tables and would be recomputed per slice.
 function widthOf(rows) {
   let width = 0;
   for (let i = 0; i < rows.length; i += 1) {
@@ -348,7 +354,7 @@ function scanRowInto(hits, byIndex, labels, width, row, rowNo, R, ctx) {
     if (col.mode === 'SKIP') continue;
     if (isEmptyValue(cell, R)) continue;
     if (col.mode === 'TEXT') {
-      hits.push(...scanCellText(col, cell, rowNo, c, R, ctx));
+      pushAll(hits, scanCellText(col, cell, rowNo, c, R, ctx));
     } else {
       const trimmed = String(cell).trim();
       if (trimmed.length === 0) continue;
@@ -563,11 +569,20 @@ export async function classifyAsync(
   if (ds.kind === 'csv' || ds.kind === 'tsv') {
     const { rows, specs } = tableSpecs(ds);
     const out = [];
+    const sampleSize = (R && R.columns && R.columns.sampleSize) || 200;
     for (const spec of specs) {
+      // Only the first `sampleSize` non-empty values are ever read by
+      // classifyColumn, so a 200,000-row table must not build a full-length
+      // array per column.
       const values = [];
+      let kept = 0;
       for (let r = 0; r < rows.length; r += 1) {
-        const row = rows[r];
-        values.push(row && row[spec.index] != null ? row[spec.index] : '');
+        if (kept < sampleSize) {
+          const row = rows[r];
+          const value = row && row[spec.index] != null ? row[spec.index] : '';
+          values.push(value);
+          if (!isEmptyValue(String(value).trim())) kept += 1;
+        }
         if ((r & 2047) === 2047) await clock.maybeYield();
       }
       out.push(columnEntry(spec, values, modes, R));
@@ -644,7 +659,7 @@ export function scanDataset(ds, opts = {}, R) {
     );
   } else {
     for (const chunk of textChunks(ds.text)) {
-      detections.push(...scanTextChunk(ds, knownNames, knownSets, terms, chunk, R));
+      pushAll(detections, scanTextChunk(ds, knownNames, knownSets, terms, chunk, R));
     }
   }
   finalizeDetections(detections, opts, R);
@@ -719,7 +734,7 @@ export async function scanAsync(
   } else {
     const chunks = textChunks(ds.text);
     for (let i = 0; i < chunks.length; i += 1) {
-      detections.push(...scanTextChunk(ds, knownNames, knownSets, terms, chunks[i], R));
+      pushAll(detections, scanTextChunk(ds, knownNames, knownSets, terms, chunks[i], R));
       await clock.maybeYield(true);
       progress(i + 1, chunks.length);
     }

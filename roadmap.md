@@ -732,7 +732,7 @@
   - **How we'll check:** run `npx playwright test tests/int-e3-round.spec.js`, expect exit code 0; the test counts clicks on the tickets flow, runs all four samples end to end comparing downloads with the engine's output, logs every request, inspects storage, and checks names, focus, contrast and page width.
   - **If this fails, the user sees:** The new path breaks on one of the samples, a cleaned file differs from what the engine produces, or the page makes a network request or stores personal data.
 
-- [ ] `CORE-E8` | CRITICAL | Files up to 25 MB scan without crashing, and a scan that fails says so and recovers (branch: `phase/core-e8`)
+- [x] `CORE-E8` | CRITICAL | Files up to 25 MB scan without crashing, and a scan that fails says so and recovers (branch: `phase/core-e8`)
 
   > Test: Load a generated 200,000-row CSV of about 13 MB and confirm the scan finishes with findings; then force a scan error and confirm the page shows a plain message and accepts another file.
 

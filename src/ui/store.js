@@ -38,6 +38,14 @@ export const TEST_MODE = params().get('test') === '1';
 export const NOW = params().get('now') || new Date().toISOString();
 export const UNLOAD_GUARD = TEST_MODE ? params().get('unload') === '1' : true;
 
+// Test-only: the next load throws inside loadBytesInto so the page's failure
+// path can be exercised without a real corrupt file.
+let seededScanFailure = false;
+
+export function failNextScanOnce() {
+  seededScanFailure = true;
+}
+
 const defaults = Object.fromEntries(R.catalog.map((c) => [c.type, c.default]));
 
 const CHOICES_KEY = 'simple-pii:choices:v1';
@@ -185,6 +193,10 @@ export const SAMPLES = {
 };
 
 async function loadBytesInto(name, bytes, opts) {
+  if (seededScanFailure) {
+    seededScanFailure = false;
+    throw Object.assign(new Error('Seeded scan failure'), { code: 'SCAN_FAILED' });
+  }
   let loaded;
   try {
     loaded = await loadDatasetAsync(name, bytes, R, {

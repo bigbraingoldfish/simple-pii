@@ -12,6 +12,7 @@ import {
   resetAll,
   loadTextSource,
   loadSample as loadSampleStore,
+  failNextScanOnce,
   setTreatment as setTreatmentStore,
   setColumnMode as setColumnModeStore,
   decideOn,
@@ -373,6 +374,10 @@ Object.assign(window.__pii, {
     return restoreText(String(text ?? ''), state.session.byToken, R);
   },
 });
+
+if (TEST_MODE) {
+  window.__pii.failNextScan = () => failNextScanOnce();
+}
 
 mountCleanScreen(document.getElementById('clean-root'));
 mountRestoreScreen(document.getElementById('restore-root'));
