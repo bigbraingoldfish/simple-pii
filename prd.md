@@ -627,11 +627,34 @@ None outstanding. Decisions made in this revision:
 | CSP | Content Security Policy: rules in the page that tell the browser what it may load or connect to |
 | Test mode | `?test=1`: no notice or tour, and a fixed report time from `?now=` |
 
+## Enhancement Round 1: UI flow, feedback and large files
+
+Added 2026-12-10 after an independent UI audit of the finished build (33 findings, U-01 to U-33). The first build's engine and outputs are kept. This round changes how a first-time operations user moves through the page. Where this section and an earlier section disagree about a label, a layout or a button's behaviour, this section wins. Everything else in this document still holds: one offline page, the strict Content Security Policy, no network requests, no personal values at rest, the shipped `fixtures/` folder unchanged, and cleaned output and reports byte-identical to the first build's for the same input and settings.
+
+| ID | Requirement | Phase | Audit |
+|---|---|---|---|
+| ER1-1 | Scanning never blocks the page for more than a frame or two: every scan stage yields within 16 ms of work on the main thread (no Web Worker, CSP unchanged), a 6 MB CSV finishes in under 60 seconds, progress shows within 1 second, Cancel always works. | CORE-E7 | U-01 |
+| ER1-2 | One obvious path to the cleaned file: a working primary `Next: Export` button on Review, Download and Copy at the top of Export with the summary collapsed, and the reason beside every disabled control. | UI-E9 | U-02, U-03, U-12 |
+| ER1-3 | Check these tells the truth: items that must be decided are separate from optional ones, one must-decide number is used everywhere, the finished panel offers the download, focus stays in the panel, and the shortcuts are shown. | UI-E10 | U-04, U-05, U-28, U-30, U-31 |
+| ER1-4 | A readable Review table: full width, two-line rows, sticky header and first column, panels above the table with no inner scrolling, a text type tag on every highlight (display only, never in any output), and a visibly skipped column. | UI-E11 | U-08, U-20, U-21, U-22, U-24, U-32 |
+| ER1-5 | Feedback and undo: confirmation before clearing saved data, Undo toasts for removed files, treatment changes and skipped columns, match counts on custom terms, Mark as personal prefilled and added only on Add, a leave warning while a file is loaded. | UI-E12 | U-07, U-09, U-10, U-11, U-16, U-17, U-19 |
+| ER1-6 | Wayfinding: Restore explains itself and will not run with nothing to restore from, the active file is named on Review and Export, load errors appear under the drop zone in plain words, file pickers are styled, and rules export is off until there is something to export. | UI-E13 | U-06, U-13, U-15, U-18, U-29, U-33 |
+| ER1-7 | Plain language, labelled header icons with 4.5:1 contrast in both themes, and tour cards anchored to the controls they describe. | UI-E14 | U-14, U-23, U-25, U-26, U-27 |
+| ER1-8 | Round check: sample to cleaned file in four clicks with no scrolling, all samples end to end, outputs unchanged, zero network requests, both themes, README updated. | INT-E3 | all |
+
+Rules for every phase in this round:
+
+- The exact labels, `data-testid` names and messages are the ones in the phase's Exit Criteria in `roadmap.md`. A `data-testid` named there that does not exist yet is added; existing ones keep their names.
+- Light and dark themes are both in scope for every change, at 900, 1280 and 1440 pixels wide.
+- A spec from the first build that asserts a label, count or layout this round replaces is updated in the same phase. No spec is deleted or skipped to make the suite pass, and no assertion about detection, cleaned output, reports, restore, storage or network requests is weakened.
+- New icons are inline SVG. No new dependency, font or external file.
+- Test mode (`?test=1`) keeps hiding the first-visit notice and tour, and the leave warning is off in test mode unless the URL also has `unload=1`.
 ## Revision History
 
 | Turn | Date | Change |
 |---|---|---|
 | 1–6 | 2026-12-09 | Earlier draft: Tauri 2 desktop app with a Rust core, bundled ONNX name model, projects with an encrypted vault, retention cleanup, 100 MB files |
 | 7 | 2026-12-09 | Rework for a build that the pipeline can complete and verify: one offline HTML page with a strict CSP; deterministic detection driven by shipped rules and a public-domain name list; reference implementation and reference values for every rule; no stored data; placeholders with an optional encrypted restore key; four samples, guided tour, and an About & safety page; work-use notice in the first visit, export, About page, and every report; US SSN and UK NI numbers added; Excel and other binary files refused with guidance; 25 MB limit |
+| 8 | 2026-12-10 | Enhancement Round 1 added after an independent UI audit: UI flow, feedback and large files (CORE-E7, UI-E9 to UI-E14, INT-E3) |
 
 > ✅ PRD CONVERSION-READY

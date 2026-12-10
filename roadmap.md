@@ -507,3 +507,227 @@
   - **How we'll check:** run `npx playwright test tests/int-e2-e2e.spec.js`, expect exit code 0; the test runs all four samples through load, decisions, export, and restore using only the UI, logs every request and console message, reads `localStorage`, checks accessible names, dialog roles, contrast, keyboard access, and sideways scrolling, and reads the README.
   - **If this fails, the user sees:** A sample cannot be cleaned and restored end to end, the page makes a network request or stores personal data, or controls cannot be used with a keyboard or screen reader.
 
+- [ ] `CORE-E7` | CRITICAL | Scanning that never freezes the page: time-sliced classification and scanning, a 6 MB file done in under a minute, progress within one second, and a Cancel that always works (branch: `phase/core-e7`)
+
+  > Test: Load a generated 6 MB CSV and confirm the progress bar appears within one second, the page keeps responding, Cancel returns to an empty Add screen at once, and a second run finishes in under a minute.
+
+  **Entry Criteria:**
+  `INT-E2` complete
+
+  **Exit Criteria:**
+  Every stage of a scan in `src/engine/scan.js` and what it calls (column classification, known-name collection, row scanning) gives control back to the page after at most 16 ms of work, on the main thread, with no Web Worker and no change to the Content Security Policy. A seeded 6 MB, 8-column CSV scans to completion in under 60 seconds: find and remove the cause of the slowdown (work that grows with the square of the rows, patterns compiled per cell, per-cell DOM work) instead of only slicing it. `scan-progress` shows the file name and a percentage within 1000 ms of a file being added and changes at least every 1000 ms while scanning; `scan-cancel` answers a click within 1000 ms at any point and leaves no dataset behind. Findings for every shipped sample still match `fixtures/reference-values.json`. Any earlier spec that asserts replaced behaviour is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e7-responsive-scan.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. It builds a seeded synthetic CSV of at least 6 MB in the test (8 columns: name, email, phone, city, order id, date, amount, free-text note) and sets it on `file-input`. It asserts `scan-progress` is visible within 1000 ms, samples `requestAnimationFrame` gaps in the page during the scan and asserts none is longer than 250 ms, clicks `scan-cancel` with a 1000 ms timeout, and asserts `dropzone` is visible and `window.__pii.datasets().length === 0` within 2000 ms. It adds the same file again with the test timeout raised to 180 s, asserts the scan completes within 60 s, and asserts the email finding count equals the number of emails the generator planted. It then loads each of the four samples and asserts the finding counts by type equal those in `fixtures/reference-values.json`.
+
+  **Done Criteria:**
+  - [ ] Classification, known-name collection and row scanning all yield within 16 ms of work
+  - [ ] The 6 MB file scans in under 60 seconds, with the cause of the slowdown removed
+  - [ ] Progress within one second and steady updates
+  - [ ] Cancel works at any point and leaves nothing behind
+  - [ ] Sample findings unchanged against the reference values
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A normal-sized export file starts showing progress at once, the page stays usable while it is checked, and Cancel works the moment it is pressed.
+  - **How we'll check:** run `npx playwright test tests/core-e7-responsive-scan.spec.js`, expect exit code 0; the test loads a generated 6 MB CSV, measures time to the progress bar, the longest frame gap, the Cancel response and the time to finish, and compares sample findings with the reference values.
+  - **If this fails, the user sees:** A mid-sized file locks the whole tab for minutes with no progress, and Cancel cannot be clicked.
+
+- [ ] `UI-E9` | HIGH | One clear path to the download: a working Next: Export button, Download at the top of Export, and a reason beside every disabled control (branch: `phase/ui-e9`)
+
+  > Test: Open the tickets sample, decide the one required item, press Next: Export, and confirm Download cleaned file is on screen without scrolling.
+
+  **Entry Criteria:**
+  `CORE-E7` complete
+
+  **Exit Criteria:**
+  `go-export` is enabled whenever a file is loaded and is styled as the primary button. With nothing left that must be decided it reads `Next: Export` and opens the Export step; otherwise it reads `Decide on N items first` (`Decide on 1 item first` for one), where N is the must-decide count from `__pii.canExport()`, and opens the Check these panel. On Export, `download-clean` (primary) and `copy-clean` sit at the top of the step, above the summary. `export-headline` reads `We'll change X of Y items`, and the per-type summary is collapsed behind `export-details-toggle` (`Show details` / `Hide details`). When export is blocked, `export-blocked-reason` sits in the same container as `download-clean`, reads `Decide on N items first`, and holds a button `export-open-check` labelled `Open Check these`. Before any file is loaded, `#step-review` and `#step-export` carry `title` and `aria-description` `Add a file first`, and `stepper-hint` reads `Start by adding a file or trying a sample`. All of it holds in the light and dark themes and at 900, 1280 and 1440 pixels wide. Any earlier spec that asserts the replaced labels or layout is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e9-path.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1280x720, waits for `window.__pii.ready`, and fails on any console error. On the empty page it asserts `#step-review` and `#step-export` have `title` `Add a file first` and `stepper-hint` is visible. It clicks `sample-tickets` and asserts `go-export` is enabled and reads `Decide on 1 item first`; clicking it shows `check-panel`. It decides every must-decide item with the panel's own buttons, closes the panel, and asserts `go-export` reads `Next: Export`; clicking it shows the Export step with `download-clean` enabled and inside the viewport without scrolling, `export-headline` matching `We'll change \d+ of \d+ items`, and the per-type rows hidden until `export-details-toggle` is clicked. In a second fresh context it clicks `sample-tickets` and `#step-export` without deciding: `download-clean` is disabled, `export-blocked-reason` is in the same parent container and reads `Decide on 1 item first`, and `export-open-check` opens `check-panel`. It repeats the in-viewport assertion at 900 and 1440 wide and after switching theme with `theme-toggle`.
+
+  **Done Criteria:**
+  - [ ] Next: Export button with both labels and both destinations
+  - [ ] Download and Copy at the top of Export
+  - [ ] Headline with the summary collapsed behind Show details
+  - [ ] Reason and Open Check these beside the disabled Download
+  - [ ] Reason on the disabled steps and the stepper hint
+  - [ ] Light and dark, at 900, 1280 and 1440 wide
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** After choosing a file the person always sees one obvious next button, and on Export the Download button is the first thing on the page, with the reason next to it whenever it cannot be pressed yet.
+  - **How we'll check:** run `npx playwright test tests/ui-e9-path.spec.js`, expect exit code 0; the test walks the tickets sample from load to Export with and without the required decision, and asserts button labels, enabled states, destinations and that the Download button is inside the viewport at three widths in both themes.
+  - **If this fails, the user sees:** The most visible next button does nothing, and the Download button is far down the page or greyed out with no explanation beside it.
+
+- [ ] `UI-E10` | HIGH | Honest counts and a finished state for Check these: required and optional items split, one number everywhere, a download button when all is decided, focus kept in the panel, and visible key hints (branch: `phase/ui-e10`)
+
+  > Test: Open the tickets sample and confirm the badge and the Export step both say 1 item must be decided; decide it and confirm the panel offers Download cleaned file.
+
+  **Entry Criteria:**
+  `UI-E9` complete
+
+  **Exit Criteria:**
+  The queue separates items that must be decided before export (uncertain card and bank details) from optional ones. `check-open` shows `check-count-required` (the must-decide number, hidden at 0) and `check-count-optional` (`N worth a look`, hidden at 0); the stepper badge uses the must-decide number; that number equals `__pii.canExport().mustDecide` and the number in `export-blocked-reason` and on `go-export`. In the panel, must-decide `check-item`s come first and carry a `check-required` tag reading `Required`. On card and bank items the two decision buttons read `Remove it` and `Not a card - keep`, each on one line and at most 40 px tall. When no must-decide item remains, `check-empty` reads `All decided. Your file is ready.` with `check-done-download` (primary, `Download cleaned file`, starts the same download as `download-clean`) and `check-done-export` (`Go to Export`); optional items, if any, stay listed below it. While the panel is open, Tab and Shift+Tab stay inside it, and Escape closes it and returns focus to `check-open`. `check-keys` in the panel footer names the existing keyboard shortcuts and what each does. Light and dark themes. Any earlier spec that asserts the replaced labels or counts is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e10-check.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. After `sample-tickets` it reads `__pii.canExport().mustDecide` and asserts the same number in `check-count-required`, in the stepper badge and on `go-export`, and that `check-count-optional` shows the count of the remaining items followed by `worth a look`. It opens the panel and asserts the first `check-item` has a `check-required` tag, exactly `mustDecide` items have one, `check-keys` is visible, and both decision buttons on the card item are at most 40 px tall. It presses Tab 15 times and asserts `document.activeElement` is inside `check-panel` every time, presses Escape and asserts focus is on `check-open`. It reopens the panel, decides the required item, and asserts `check-empty` contains `All decided. Your file is ready.`, that the optional items are still listed, and that clicking `check-done-download` fires a download named `support-tickets-clean.csv` whose bytes equal a download from `download-clean`. In a second context `check-done-export` shows the Export step. The label and tag assertions are repeated in the dark theme.
+
+  **Done Criteria:**
+  - [ ] Required and optional counts split, with one must-decide number everywhere
+  - [ ] Required tag and required-first order
+  - [ ] Short one-line decision labels
+  - [ ] All-decided state with Download and Go to Export
+  - [ ] Focus stays in the panel and Escape returns it
+  - [ ] Key hints in the footer
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The number on the Check these button is the number of things that really block the export, and when the last one is decided the panel itself offers the cleaned file.
+  - **How we'll check:** run `npx playwright test tests/ui-e10-check.spec.js`, expect exit code 0; the test compares the must-decide number across the badge, the stepper, the Next button and Export, checks the Required tags and focus handling, and downloads the cleaned file from the finished panel.
+  - **If this fails, the user sees:** The badge says 3 while Export says 1, and after the last decision the panel just says there is nothing left, with no way forward.
+
+- [ ] `UI-E11` | HIGH | A readable Review table: full width, two-line rows, sticky header and first column, panels that do not scroll inside themselves, type tags on highlights, and a visible Skip (branch: `phase/ui-e11`)
+
+  > Test: Open the tickets sample at 1280 by 720 and confirm at least six table rows are visible, each highlight shows its type as text, and a skipped column is greyed with Not changed under its header.
+
+  **Entry Criteria:**
+  `UI-E10` complete
+
+  **Exit Criteria:**
+  The table uses the full content width: `findings-panel` and `columns-panel` move above it as collapsible sections with `panel-toggle-findings` and `panel-toggle-columns` (open by default at 1400 wide and above, closed below), and neither scrolls inside itself (`scrollHeight === clientHeight`). `grid` rows are at most 48 px tall with cells clamped to 2 lines; the full text of a clamped cell is reachable by hover and by keyboard focus. The header row and the first column stay in place while the table scrolls. `column-mode` option labels are short enough that none is cut off at 900, 1280 or 1440 wide, with the longer explanation in a `title`; their meaning does not change. Every `hl` shows a short type tag before the value (`NAME`, `EMAIL`, `PHONE`, `CARD` and so on, from the rule's type) at 10 px or larger with 4.5:1 contrast, so types are never told apart by colour alone. The tags are display only: they never appear in the cleaned file, the copied text, the reports or `__pii` results. `type-lock` reads `Always removed` at normal text size. A column set to Skip is greyed in `grid` and its header shows `Not changed`. In Review, `check-open` and `go-export` are reached within 3 Tab presses after the stepper, and `skip-to-table` (`Skip to table`) moves focus to `grid`. For plain text, `columns-panel` is hidden and `check-open` shows no `0`. The page never scrolls sideways at 900, 1280 or 1440 wide. Light and dark themes. Any earlier spec that asserts the replaced layout or labels is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e11-table.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1280x720, waits for `window.__pii.ready`, and fails on any console error. After `sample-tickets` it asserts at least 6 `grid` body rows are inside the viewport, the first row is at most 48 px tall, the header's top and the first column's left do not move after scrolling `grid` down and right, and `findings-panel` and `columns-panel` each have `scrollHeight === clientHeight` when open. It asserts every `hl` has a visible type tag whose text is one of the known type names, that `type-lock` reads `Always removed`, and that the cleaned download and `copy-clean` text contain none of the tag texts added by this phase next to a value (the bytes equal `__pii` export output). It selects Skip in the first `column-mode` and asserts that column's header contains `Not changed`. It focuses `#step-review`, presses Tab at most 3 times and asserts focus reaches `check-open` or `go-export`, and asserts `skip-to-table` moves focus into `grid`. It pastes plain text with `paste-submit` and asserts `columns-panel` is hidden and `check-open` does not contain `0`. It asserts `document.documentElement.scrollWidth <= clientWidth` at 900, 1280 and 1440 wide, and repeats the tag-contrast and row assertions in the dark theme.
+
+  **Done Criteria:**
+  - [ ] Full-width table with the two panels above it and no inner scrolling
+  - [ ] Two-line rows, sticky header and first column
+  - [ ] Short column option labels
+  - [ ] Type tags on highlights that never reach any output
+  - [ ] Always removed label and visible Skip
+  - [ ] Tab order, Skip to table, and the plain-text view
+  - [ ] No sideways page scroll at three widths, in both themes
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The person can read the table: many rows at once, headings that stay put, each highlight labelled with what it is, and a skipped column that looks skipped.
+  - **How we'll check:** run `npx playwright test tests/ui-e11-table.spec.js`, expect exit code 0; the test measures visible rows, row height, sticky positions and panel scrolling on the tickets sample, checks the type tags and that outputs are unchanged, sets a column to Skip, and checks tab order and page width in both themes.
+  - **If this fails, the user sees:** Only one row fits on screen in a narrow box that scrolls sideways, highlight types differ only by colour, and skipping a column changes nothing visible.
+
+- [ ] `UI-E12` | MEDIUM | Feedback and undo: confirm before clearing saved data, undo for removed files, treatments and skipped columns, match counts on custom terms, a prefilled Mark as personal, and a warning before work is lost (branch: `phase/ui-e12`)
+
+  > Test: Remove a file and bring it back with Undo, change a treatment and see how many items it affects, and confirm Clear saved data asks first and then says it is done.
+
+  **Entry Criteria:**
+  `UI-E11` complete
+
+  **Exit Criteria:**
+  `clear-saved` opens `confirm-dialog` reading `Forget your saved choices and terms on this computer?` with `confirm-cancel` (`Cancel`) and `confirm-ok` (`Forget`); after Forget, `rules-status` reads `Saved choices cleared.`, storage holds no Simple PII keys, and the Remember toggle shows the real state (off). `file-remove` has `aria-label` and `title` `Remove <file name>`, removes the file at once, and shows `toast` reading `Removed <file name>.` with `toast-undo` (`Undo`) for 8 seconds; Undo restores the file with its findings and decisions. Changing a `treatment-select` shows `toast` reading `N <type> items will now use <treatment>.` with `toast-undo` that restores the previous treatment. Setting a column to Skip shows `toast` reading `<column> will be left as is.` with `toast-undo`. Each term in `term-list` shows `Found N times in this file`, in the warning style when N is 0. `mark-selection` opens the terms dialog with `term-text` filled with the selection and the type picker focused, and adds nothing until `term-add` is pressed. While a file is loaded the page registers `beforeunload` so the browser asks before leaving; in test mode this is on only when the URL also has `unload=1`, so other specs can reload freely. Opening any modal dialog hides a showing `toast`. Light and dark themes. Any earlier spec that asserts the replaced behaviour is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e12-feedback.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. It turns Remember on, changes one treatment, opens `settings-open`, clicks `clear-saved`, asserts `confirm-dialog` with the exact question, clicks `confirm-cancel` and asserts storage is unchanged, then repeats with `confirm-ok` and asserts `rules-status` reads `Saved choices cleared.`, `localStorage` has no Simple PII keys and the Remember toggle is unchecked. After `sample-tickets` and one decision it clicks `file-remove`, asserts `toast` contains `Removed` and the file name, clicks `toast-undo`, and asserts the `file-item` count, the finding counts and the decision are back. It changes the Person name `treatment-select`, asserts `toast` matches `\d+ .+ items will now use .+\.`, clicks `toast-undo` and asserts the select holds its earlier value. It sets a column to Skip and asserts `toast` contains `will be left as is.`. It adds the term `Northwind` and asserts `term-list` contains `Found 0 times in this file`; it selects text in `grid`, clicks `mark-selection`, and asserts `term-text` holds the selection and `term-list` does not contain it until `term-add` is clicked. With `copy-clean` then `save-key-open` it asserts `toast` is hidden. In a context opened with `&unload=1` it loads a sample, calls `page.reload()` with a `dialog` listener and asserts a dialog of type `beforeunload` fired; without `unload=1` no dialog fires.
+
+  **Done Criteria:**
+  - [ ] Confirm, result message and true toggle state for Clear saved data
+  - [ ] Undo toast for a removed file, restoring decisions
+  - [ ] Toast with count and Undo for treatment changes and skipped columns
+  - [ ] Match count on every custom term
+  - [ ] Mark as personal prefilled and added only on Add
+  - [ ] Leave warning while a file is loaded, off in plain test mode
+  - [ ] Toasts hidden when a dialog opens
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Every action that changes or throws away work says what it did and can be undone, and nothing that wipes saved choices happens without asking.
+  - **How we'll check:** run `npx playwright test tests/ui-e12-feedback.spec.js`, expect exit code 0; the test clears saved data both ways, removes and restores a file, changes and undoes a treatment, skips a column, adds terms by typing and by selection, and checks the leave warning with and without the `unload=1` switch.
+  - **If this fails, the user sees:** Clearing saved data does nothing visible and leaves the switch wrong, a removed file is gone for good, and a custom term that matched nothing looks the same as one that worked.
+
+- [ ] `UI-E13` | MEDIUM | Restore that explains itself, a clear active file, errors where the file was dropped, and styled file pickers (branch: `phase/ui-e13`)
+
+  > Test: Open Restore in a fresh tab and confirm it explains what to do and its button is off; load two samples and confirm Review names the file being reviewed.
+
+  **Entry Criteria:**
+  `UI-E12` complete
+
+  **Exit Criteria:**
+  Restore has `restore-heading` reading `Put real values back` and one explainer line. With no placeholders from this tab and no unlocked key, `restore-run` is disabled and `restore-hint` reads `Clean a file in this tab, or open the restore key you saved.` with the key picker as the primary action. With more than one file loaded, Review shows `active-file` reading `Reviewing: <name> (i of n)` and Export shows `Exporting: <name> (i of n)`, each with `file-switcher` to change file; exactly one `file-item` has `aria-current="true"` and a visible left bar. `Your files` is hidden while empty; `add-another` reads `Add a file` with no files and `Add another file` otherwise. `load-error` renders directly under `dropzone` (its top within 120 px of the dropzone's bottom) with `role="alert"`, and `open-as-text` is a styled secondary button. The bad-JSON message reads `This file has a mistake on line N, so we can't read it as JSON. Open it as plain text instead?` and never contains the word `column`. No native file input is visible on Restore or in the settings dialog: each sits behind a styled button (`Open restore key`, `Choose a file`, `Choose rules file`). `rules-export` is disabled until a treatment, a column mode or a term differs from the defaults, with `rules-export-hint` reading `Change a treatment or add a term first`; importing an empty rules file reports `Nothing to load: this rules file is empty.` Light and dark themes. Any earlier spec that asserts the replaced labels or layout is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e13-wayfinding.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. On Restore in a fresh context it asserts `restore-heading` reads `Put real values back`, fills `restore-input` with `[NAME_1]`, and asserts `restore-run` is disabled and `restore-hint` contains `restore key you saved`; after cleaning a sample in the same tab `restore-run` is enabled. On the empty Add screen it asserts `add-another` is hidden or does not contain `another`. It clicks `sample-tickets` then `sample-chats` and asserts `active-file` contains `Reviewing:`, the chats file name and `(2 of 2)`, that exactly one `file-item` has `aria-current="true"`, and that `file-switcher` changes the table to the tickets file; on Export `active-file` starts with `Exporting:`. It uploads a malformed JSON file and asserts `load-error` has role `alert`, sits within 120 px under `dropzone`, contains `on line` and does not contain `column`, and that `open-as-text` has the secondary button class. It asserts no `input[type=file]` is visible on Restore or inside `settings-dialog`. In fresh settings it asserts `rules-export` is disabled with `rules-export-hint` visible, enabled after one treatment change, and that importing an empty rules file shows `Nothing to load: this rules file is empty.` The heading, hint and active-file assertions are repeated in the dark theme.
+
+  **Done Criteria:**
+  - [ ] Restore heading, explainer, hint and disabled Run
+  - [ ] Active file line and switcher on Review and Export
+  - [ ] File list hidden when empty, with the right Add label
+  - [ ] Load errors under the drop zone in plain words
+  - [ ] Styled file pickers everywhere
+  - [ ] Rules export off until there is something to export
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The person always knows which file they are working on, Restore says what it needs before it will run, and a file that cannot be read says so right where it was dropped.
+  - **How we'll check:** run `npx playwright test tests/ui-e13-wayfinding.spec.js`, expect exit code 0; the test opens Restore fresh and after a clean, loads two samples and switches between them, uploads a broken JSON file, and checks the file pickers and the rules export in settings.
+  - **If this fails, the user sees:** Restore runs with nothing to restore from and reports every placeholder as not found, and with several files open nothing says which one is on screen.
+
+- [ ] `UI-E14` | MEDIUM | Plain language, clear header icons with real contrast in both themes, and a tour that points at what it describes (branch: `phase/ui-e14`)
+
+  > Test: Click a highlighted name and confirm the reason reads as a sentence; switch to the dark theme and confirm the header controls are labelled and readable; start the tour and confirm each card sits beside its control.
+
+  **Entry Criteria:**
+  `UI-E13` complete
+
+  **Exit Criteria:**
+  `det-method` in the finding popover is a sentence starting `Found because` (for a column rule: `Found because the <column> column holds <type> values.`) and never contains `looks like:`. The Export kept line reads `N items left unchanged because you chose to keep them.` (`1 item left unchanged because you chose to keep it.` for one), never shows a clause with a zero count, and summary rows use the same treatment labels, with the same capitals, as `treatment-select`. The Add screen trust line reads `Your files never leave this computer and are gone when you close the tab. Only your settings are remembered if you turn that on.` and `Nothing is saved` appears nowhere in the page. `settings-open` shows a gear icon with `title` and `aria-label` `Settings`; `theme-toggle` shows a sun or moon icon with `title` and `aria-label` naming the theme it switches to (`Dark theme` or `Light theme`); icons are inline SVG at 20 px, with no external file. Every text and control in the header, the Original and Cleaned toggle, and every badge meets 4.5:1 contrast in both themes. Each tour card is placed within 40 px of the control it describes, that control gets a visible outline and is scrolled into view, and `tour-skip` (`Skip tour`) closes the tour. Any earlier spec that asserts the replaced copy is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e14-language.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. On the Add screen it asserts the new trust line is visible and the page text does not contain `Nothing is saved`. After `sample-tickets` it clicks the first `hl` and asserts `det-method` starts with `Found because` and does not contain `looks like:`. It keeps one optional item, decides the required one, opens Export and its details, and asserts the kept line reads `1 item left unchanged because you chose to keep it.`, that `export-summary` contains no `0 not sure`, and that each `export-type` row's treatment text equals an option label of `treatment-select` exactly. It asserts `settings-open` has `title` `Settings` and an `svg` child, and that `theme-toggle` has `title` `Dark theme` in light and `Light theme` after a click. In both themes it computes the contrast ratio of text against background for the header controls, the Original and Cleaned toggle and each badge, and asserts at least 4.5. In a context without `?test=1` it accepts the first-visit notice, starts the tour, and for each card asserts the described control has the outline class and that the card's box is within 40 px of it; `tour-skip` closes the tour.
+
+  **Done Criteria:**
+  - [ ] Popover reason as a sentence
+  - [ ] Kept line and summary labels on Export
+  - [ ] New trust line, with the old one gone
+  - [ ] Gear, sun and moon icons with titles
+  - [ ] Contrast of header controls, toggle and badges in both themes
+  - [ ] Tour cards anchored to their controls, with Skip tour
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The words on screen read like a person wrote them, the header buttons say what they are in both themes, and the tour points at the thing it is talking about.
+  - **How we'll check:** run `npx playwright test tests/ui-e14-language.spec.js`, expect exit code 0; the test reads the popover reason, the Export kept line and the trust line, checks the icon titles, computes contrast for the header controls in both themes, and measures each tour card's distance from its control.
+  - **If this fails, the user sees:** The reason for a finding reads like code, the page claims nothing is saved while offering to remember choices, and the dark theme's controls are hard to see.
+
+- [ ] `INT-E3` | HIGH | Round check: the main flow in four clicks on every sample, outputs unchanged, zero network requests, both themes, and the README brought up to date (branch: `phase/int-e3`)
+
+  > Test: From a fresh page, open the tickets sample, open Check these, decide the one required item, and download the cleaned file from the panel: four clicks, no scrolling, in both themes.
+
+  **Entry Criteria:**
+  `UI-E14` complete
+
+  **Exit Criteria:**
+  On the tickets sample, a cleaned file is downloaded in four clicks with no scrolling at 1280 by 720: `sample-tickets`, `check-open`, the decision, `check-done-download`. Every sample runs load, review, decisions, export and restore through the page alone using the controls added in this round. With default settings each sample's cleaned download is byte-identical to the engine's `exportCleaned` output for the same input, and restore returns the original bytes. No flow makes a network request, and no storage holds a personal value. Every control added in this round has an accessible name; every dialog and the Check these panel keep focus and close on Escape. Text contrast is at least 4.5:1 in both themes on Add, Review, Export, Restore and settings, and the page never scrolls sideways at 900, 1280 and 1440 wide. The README's steps for cleaning a file describe the new path. Any earlier spec that this round made out of date is updated, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/int-e3-round.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1280x720, waits for `window.__pii.ready`, records every request and every console message, and fails on any console error or any request other than the page itself. Counting its own clicks, it clicks `sample-tickets`, `check-open`, the required item's first decision button and `check-done-download`, and asserts a download named `support-tickets-clean.csv` arrived after exactly 4 clicks with `window.scrollY === 0` throughout. For each of the four samples it loads the sample, decides every must-decide item in the panel, downloads from `download-clean` at the top of Export, asserts the bytes equal the engine's `exportCleaned` result computed in Node from the same sample file with default settings, then pastes the cleaned text into Restore in the same tab and asserts the restored text equals the original. It reads `localStorage`, `sessionStorage` and IndexedDB and asserts none contains a value from `fixtures/reference-values.json`. It asserts every element with a `data-testid` added in this round that is a button, input or select has a non-empty accessible name, that the settings dialog, the key dialog, `confirm-dialog` and `check-panel` each keep focus inside for 10 Tab presses and close on Escape, that sampled text contrast on Add, Review, Export, Restore and settings is at least 4.5 in both themes, and that `document.documentElement.scrollWidth <= clientWidth` at 900, 1280 and 1440 wide. It asserts `README.md` contains `Next: Export` and `Check these`.
+
+  **Done Criteria:**
+  - [ ] Four-click flow on the tickets sample with no scrolling
+  - [ ] All four samples end to end through the new controls, outputs byte-identical
+  - [ ] Zero network requests and no personal values stored
+  - [ ] Accessible names, focus handling and Escape on the round's controls and dialogs
+  - [ ] Contrast in both themes and no sideways scroll at three widths
+  - [ ] README updated for the new path
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A first-time user gets from a sample to a cleaned file in four clicks without scrolling, in either theme, and everything the tool produced before this round is still produced byte for byte.
+  - **How we'll check:** run `npx playwright test tests/int-e3-round.spec.js`, expect exit code 0; the test counts clicks on the tickets flow, runs all four samples end to end comparing downloads with the engine's output, logs every request, inspects storage, and checks names, focus, contrast and page width.
+  - **If this fails, the user sees:** The new path breaks on one of the samples, a cleaned file differs from what the engine produces, or the page makes a network request or stores personal data.
