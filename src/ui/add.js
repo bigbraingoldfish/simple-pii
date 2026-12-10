@@ -159,6 +159,7 @@ export function renderAddStep(handlersIn) {
   const loadError = h('p', {
     id: 'load-error',
     'data-testid': 'load-error',
+    class: 'load-error',
     role: 'alert',
     hidden: true,
   });
@@ -168,6 +169,7 @@ export function renderAddStep(handlersIn) {
       id: 'open-as-text',
       'data-testid': 'open-as-text',
       type: 'button',
+      class: 'button-secondary',
       hidden: true,
       onclick: () => {
         if (handlers.onOpenAsText) handlers.onOpenAsText();
@@ -186,13 +188,13 @@ export function renderAddStep(handlersIn) {
     { id: 'add-step', 'data-testid': 'add-step' },
     [
       dropzone,
+      loadError,
+      openAsText,
       fileInput,
       pasteOpen,
       h('p', { text: 'No data handy? Try a sample:' }),
       sampleGrid,
       trustStrip,
-      loadError,
-      openAsText,
       loadNote,
     ]
   );

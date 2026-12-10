@@ -44,10 +44,9 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await expect(page.getByTestId('map-session')).toHaveText('This tab: 0 placeholders');
 
   await page.getByTestId('restore-input').fill('Hello [NAME_1]');
-  await page.getByTestId('restore-run').click();
-  await expect(page.getByTestId('restore-output')).toHaveText('Hello [NAME_1]');
-  await expect(page.getByTestId('restore-unknown')).toHaveText('Not found: [NAME_1]');
-  await expect(page.getByTestId('restore-stats')).toHaveText('Restored 0 placeholders.');
+  await expect(page.getByTestId('restore-run')).toBeDisabled();
+  await expect(page.getByTestId('restore-hint')).toContainText('open the restore key you saved');
+  await expect(page.getByTestId('restore-stats')).toBeHidden();
 
   // ---------- (b) email sample: pasted restore ----------
   await page.evaluate(() => window.__pii.loadSample('email'));

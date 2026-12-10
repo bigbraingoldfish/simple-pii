@@ -559,13 +559,9 @@ export function loadErrorMessage(error) {
   }
   if (code === 'BAD_JSON') {
     return (
-      "This JSON couldn't be read: " +
-      (error.message || 'it is not valid JSON') +
-      ' (line ' +
+      'This file has a mistake on line ' +
       (error.line == null ? '?' : error.line) +
-      ', column ' +
-      (error.column == null ? '?' : error.column) +
-      '). Fix the file, or open it as plain text instead.'
+      ", so we can't read it as JSON. Open it as plain text instead?"
     );
   }
   return LOAD_MESSAGES[code] || "Simple PII couldn't read that file.";

@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { downloadBytes } from './export.js';
 import { openConfirm, isConfirmOpen } from './confirm.js';
 import {
+  R,
   state,
   setRemember,
   rulesFilePayload,
@@ -16,6 +17,15 @@ let escapeHandler = null;
 
 function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
+}
+
+function hasSomethingToExport() {
+  for (const [type, value] of Object.entries(state.chosenTreatments)) {
+    const cat = R.byType.get(type);
+    const def = cat ? cat.default : null;
+    if (value !== def) return true;
+  }
+  return Object.keys(state.savedColumns).length > 0 || state.terms.length > 0;
 }
 
 function build() {
@@ -47,6 +57,7 @@ function build() {
       id: 'rules-export',
       'data-testid': 'rules-export',
       type: 'button',
+      disabled: true,
       onclick: () => {
         const payload = rulesFilePayload({ includeTerms: includeTerms.checked });
         downloadBytes(
@@ -59,11 +70,24 @@ function build() {
     ['Export rules']
   );
 
+  const exportHint = h('p', {
+    id: 'rules-export-hint',
+    'data-testid': 'rules-export-hint',
+    text: 'Change a treatment or add a term first',
+  });
+
+  const syncExportState = () => {
+    const on = hasSomethingToExport();
+    exportButton.disabled = !on;
+    exportHint.hidden = on;
+  };
+
   const importInput = h('input', {
     id: 'rules-import',
     'data-testid': 'rules-import',
     type: 'file',
     accept: '.json,application/json',
+    hidden: true,
     onchange: async (event) => {
       const input = event.target;
       const file = input.files && input.files[0];
@@ -76,18 +100,22 @@ function build() {
       }
       const result = await importRulesText(text);
       if (result && result.ok) {
+        const total = result.treatments + result.columns + result.terms;
         status.textContent =
-          'Loaded rules: ' +
-          plural(result.treatments, 'treatment', 'treatments') +
-          ', ' +
-          plural(result.columns, 'column', 'columns') +
-          ', ' +
-          plural(result.terms, 'term', 'terms') +
-          '.';
+          total === 0
+            ? 'Nothing to load: this rules file is empty.'
+            : 'Loaded rules: ' +
+              plural(result.treatments, 'treatment', 'treatments') +
+              ', ' +
+              plural(result.columns, 'column', 'columns') +
+              ', ' +
+              plural(result.terms, 'term', 'terms') +
+              '.';
       } else {
         status.textContent = "That file isn't a Simple PII rules file.";
       }
       input.value = '';
+      syncExportState();
       refreshHook();
     },
   });
@@ -163,7 +191,14 @@ function build() {
             'Include custom terms',
           ]),
         ]),
-        h('label', { class: 'field-row inline', for: 'rules-import', text: 'Import rules' }),
+        exportHint,
+        h('button', {
+          id: 'rules-pick',
+          'data-testid': 'rules-pick',
+          type: 'button',
+          class: 'button-secondary',
+          onclick: () => importInput.click(),
+        }, ['Choose rules file']),
         importInput,
         status,
         h('h3', { text: 'Saved data' }),
@@ -177,7 +212,8 @@ function build() {
     ]
   );
 
-  refs = { dialog, rememberToggle, includeTerms, status, importInput };
+  refs = { dialog, rememberToggle, includeTerms, status, importInput, exportHint };
+  syncExportState();
   return refs;
 }
 
@@ -192,6 +228,12 @@ export function openSettings() {
   if (!refs) mountSettings(refreshHook);
   refs.rememberToggle.checked = Boolean(state.remember);
   refs.dialog.hidden = false;
+  if (refs.exportHint) {
+    const on = hasSomethingToExport();
+    const btn = refs.dialog.querySelector('#rules-export');
+    if (btn) btn.disabled = !on;
+    refs.exportHint.hidden = on;
+  }
   refs.rememberToggle.focus();
   if (!escapeHandler) {
     escapeHandler = (event) => {

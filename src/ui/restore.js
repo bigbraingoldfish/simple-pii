@@ -27,9 +27,16 @@ function mapForRestore() {
 export function mountRestoreScreen(root) {
   if (!root) return;
 
-  const intro = h('p', { class: 'restore-intro' }, [
-    "Paste text that contains placeholders like [NAME_1], for example an AI's reply, and Simple PII puts the original values back.",
-  ]);
+  const heading = h('h2', {
+    id: 'restore-heading',
+    'data-testid': 'restore-heading',
+    text: 'Put real values back',
+  });
+  const explainer = h('p', {
+    class: 'restore-explainer',
+    text:
+      "Paste text that contains a placeholder like [NAME_1] \u2014 for example an AI's reply \u2014 and Simple PII puts the real values back. Placeholders come from a file you cleaned in this tab, or from a restore key you saved.",
+  });
 
   const warning = h('p', {
     id: 'restore-warning',
@@ -78,7 +85,19 @@ export function mountRestoreScreen(root) {
     'data-testid': 'key-file',
     type: 'file',
     accept: '.json,application/json',
+    hidden: true,
   });
+  const keyOpen = h(
+    'button',
+    {
+      id: 'key-open',
+      'data-testid': 'key-open',
+      type: 'button',
+      class: 'button-primary',
+      onclick: () => keyFile.click(),
+    },
+    ['Open restore key']
+  );
   const keyPass = h('input', {
     id: 'key-pass',
     'data-testid': 'key-pass',
@@ -103,7 +122,7 @@ export function mountRestoreScreen(root) {
       class: 'restore-file-hint',
       text: 'Open a key you saved earlier. Its passphrase is never stored.',
     }),
-    h('label', { for: 'key-file', text: 'Restore key file' }),
+    keyOpen,
     keyFile,
     h('label', { for: 'key-pass', text: 'Passphrase' }),
     keyPass,
@@ -126,6 +145,13 @@ export function mountRestoreScreen(root) {
   );
   const actions = h('div', { class: 'restore-actions' }, [runButton, copyButton]);
 
+  const hint = h('p', {
+    id: 'restore-hint',
+    'data-testid': 'restore-hint',
+    class: 'restore-hint',
+    text: 'Clean a file in this tab, or open the restore key you saved.',
+  });
+
   const output = h(
     'pre',
     { id: 'restore-output', 'data-testid': 'restore-output', class: 'restore-output' },
@@ -144,19 +170,32 @@ export function mountRestoreScreen(root) {
     hidden: true,
   });
 
+  const restoreFile = h('input', {
+    id: 'restore-file',
+    'data-testid': 'restore-file',
+    type: 'file',
+    accept: '.csv,.tsv,.json,.jsonl,.txt,text/plain,text/csv,application/json',
+    hidden: true,
+  });
+  const restorePick = h(
+    'button',
+    {
+      id: 'restore-pick',
+      'data-testid': 'restore-pick',
+      type: 'button',
+      class: 'button-secondary',
+      onclick: () => restoreFile.click(),
+    },
+    ['Choose a file']
+  );
   const fileCard = h('section', { class: 'restore-file-card' }, [
     h('h2', { text: 'Restore a cleaned file' }),
     h('p', {
       class: 'restore-file-hint',
       text: 'Choose a file Simple PII cleaned earlier (CSV, TSV, JSON, JSON Lines, or text).',
     }),
-    h('label', { for: 'restore-file', text: 'Cleaned file' }),
-    h('input', {
-      id: 'restore-file',
-      'data-testid': 'restore-file',
-      type: 'file',
-      accept: '.csv,.tsv,.json,.jsonl,.txt,text/plain,text/csv,application/json',
-    }),
+    restorePick,
+    restoreFile,
     h('p', {
       id: 'restore-file-status',
       'data-testid': 'restore-file-status',
@@ -165,17 +204,28 @@ export function mountRestoreScreen(root) {
     }),
   ]);
 
-  root.appendChild(intro);
+  root.appendChild(heading);
+  root.appendChild(explainer);
   root.appendChild(warning);
   root.appendChild(mapChoice);
   root.appendChild(keyCard);
   root.appendChild(inputLabel);
   root.appendChild(textarea);
   root.appendChild(actions);
+  root.appendChild(hint);
   root.appendChild(output);
   root.appendChild(stats);
   root.appendChild(unknown);
   root.appendChild(fileCard);
+
+  // ---------- Run-button availability ----------
+
+  const hasRestoreSource = () => state.session.byToken.size > 0 || Boolean(keyEntries);
+  const syncRunState = () => {
+    runButton.disabled = !hasRestoreSource() || textarea.value.trim().length === 0;
+    if (hint) hint.hidden = !runButton.disabled;
+  };
+  root.__piiSyncRunState = syncRunState;
 
   // ---------- Restore key unlock ----------
 
@@ -217,10 +267,11 @@ export function mountRestoreScreen(root) {
   // ---------- Pasted-text restore ----------
 
   textarea.addEventListener('input', () => {
-    runButton.disabled = textarea.value.trim().length === 0;
+    syncRunState();
   });
 
   runButton.addEventListener('click', () => {
+    if (!hasRestoreSource() || !textarea.value.trim()) return;
     const map = mapForRestore();
     const text = textarea.value;
     const result = restoreText(text, map, R);
@@ -297,6 +348,8 @@ export function mountRestoreScreen(root) {
       fileInput.value = '';
     }
   });
+
+  syncRunState();
 }
 
 export function refreshRestore() {
@@ -325,4 +378,7 @@ export function refreshRestore() {
       ? 'Restore key: ' + keyLabel + ' (' + keyEntries.size + ')'
       : 'Restore key: none';
   }
+
+  const root = document.getElementById('restore-root');
+  if (root && typeof root.__piiSyncRunState === 'function') root.__piiSyncRunState();
 }

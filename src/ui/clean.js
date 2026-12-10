@@ -56,6 +56,7 @@ const ENCODING_LABEL = {
 let controller = null;
 let busy = false;
 let pendingOpenAsText = null;
+let activeFile = null;
 
 function stepButton(id, label, extra = []) {
   return h('button', { id, 'data-testid': id, type: 'button' }, [label, ...extra]);
@@ -73,11 +74,11 @@ export function mountCleanScreen(root) {
     },
     ['Add another file']
   );
-  const sidebar = h('aside', { class: 'file-sidebar' }, [
-    h('h2', { text: 'Your files' }),
-    fileList,
-    addAnother,
-  ]);
+  const sidebar = h(
+    'aside',
+    { id: 'file-sidebar', 'data-testid': 'file-sidebar', class: 'file-sidebar' },
+    [h('h2', { id: 'file-list-heading', text: 'Your files' }), fileList, addAnother]
+  );
 
   const checkBadge = h('span', {
     id: 'check-badge',
@@ -151,6 +152,21 @@ export function mountCleanScreen(root) {
 
   const progress = renderProgress();
 
+  activeFile = h(
+    'div',
+    { id: 'active-file', 'data-testid': 'active-file', class: 'active-file', hidden: true },
+    [
+      h('span', { id: 'active-file-text' }),
+      h('button', {
+        id: 'file-switcher',
+        'data-testid': 'file-switcher',
+        type: 'button',
+        text: 'Switch file',
+        onclick: () => cycleActiveFile(),
+      }),
+    ]
+  );
+
   const exportStep = h('section', {
     id: 'export-step',
     'data-testid': 'export-step',
@@ -182,6 +198,13 @@ export function mountCleanScreen(root) {
 
 export function setStep(step) {
   state.step = step;
+  refresh();
+}
+
+function cycleActiveFile() {
+  if (state.datasets.length <= 1) return;
+  const i = state.datasets.findIndex((e) => e.ds.id === state.activeId);
+  state.activeId = state.datasets[(i + 1) % state.datasets.length].ds.id;
   refresh();
 }
 
@@ -235,8 +258,7 @@ export function refresh() {
   if (!list) return;
 
   clear(list);
-  for (const entry of state.datasets) {
-    const ds = entry.ds;
+  for (const entry of state.datasets) {    const ds = entry.ds;
     const remove = h(
       'button',
       {
@@ -278,6 +300,18 @@ export function refresh() {
       ]
     );
     list.appendChild(item);
+  }
+
+  const empty = state.datasets.length === 0;
+  const headingEl = document.getElementById('file-list-heading');
+  if (headingEl) headingEl.hidden = empty;
+  list.hidden = empty;
+  const sidebarEl = document.getElementById('file-sidebar');
+  if (sidebarEl) sidebarEl.classList.toggle('is-empty', empty);
+  const addAnotherEl = document.getElementById('add-another');
+  if (addAnotherEl) {
+    addAnotherEl.textContent = empty ? 'Add a file' : 'Add another file';
+    addAnotherEl.hidden = false;
   }
 
   const entry = activeEntry();
@@ -334,6 +368,35 @@ export function refresh() {
       const built = renderExportStep(entry);
       for (const child of Array.from(built.childNodes)) exportEl.appendChild(child);
     }
+  }
+
+  const activeIndex = entry
+    ? Math.max(0, state.datasets.findIndex((e) => e.ds.id === entry.ds.id)) + 1
+    : 0;
+  if ((showReview || showExport) && state.datasets.length > 1) {
+    const textEl = activeFile.querySelector('#active-file-text');
+    if (textEl) {
+      textEl.textContent =
+        (showExport ? 'Exporting: ' : 'Reviewing: ') +
+        entry.ds.name +
+        ' (' +
+        activeIndex +
+        ' of ' +
+        state.datasets.length +
+        ')';
+    }
+    const switcher = activeFile.querySelector('#file-switcher');
+    if (switcher) switcher.disabled = state.datasets.length <= 1;
+    activeFile.hidden = false;
+    if (showExport && exportEl) {
+      exportEl.insertBefore(activeFile, exportEl.firstChild);
+    } else if (showReview) {
+      const reviewStepEl = document.getElementById('review-step');
+      if (reviewStepEl) reviewStepEl.insertBefore(activeFile, document.getElementById('file-bar'));
+    }
+  } else {
+    activeFile.hidden = true;
+    activeFile.remove();
   }
 
   if (showReview) {

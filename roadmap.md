@@ -648,7 +648,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e12-feedback.spec.js`, expect exit code 0; the test clears saved data both ways, removes and restores a file, changes and undoes a treatment, skips a column, adds terms by typing and by selection, and checks the leave warning with and without the `unload=1` switch.
   - **If this fails, the user sees:** Clearing saved data does nothing visible and leaves the switch wrong, a removed file is gone for good, and a custom term that matched nothing looks the same as one that worked.
 
-- [ ] `UI-E13` | MEDIUM | Restore that explains itself, a clear active file, errors where the file was dropped, and styled file pickers (branch: `phase/ui-e13`)
+- [x] `UI-E13` | MEDIUM | Restore that explains itself, a clear active file, errors where the file was dropped, and styled file pickers (branch: `phase/ui-e13`)
 
   > Test: Open Restore in a fresh tab and confirm it explains what to do and its button is off; load two samples and confirm Review names the file being reviewed.
 
