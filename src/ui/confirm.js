@@ -10,6 +10,7 @@ let cancelBtn = null;
 let keyListener = null;
 let currentOk = null;
 let currentCancel = null;
+let returnFocus = null;
 
 function build() {
   titleEl = h('h2', { id: 'confirm-title', 'data-testid': 'confirm-title', text: 'Are you sure?' });
@@ -93,10 +94,13 @@ function closeConfirm(confirmed) {
   const cancel = currentCancel;
   currentOk = null;
   currentCancel = null;
+  const back = returnFocus;
+  returnFocus = null;
   if (confirmed) {
     if (ok) ok();
-  } else if (cancel) {
-    cancel();
+  } else {
+    if (back && back.isConnected && typeof back.focus === 'function') back.focus();
+    if (cancel) cancel();
   }
 }
 
@@ -114,6 +118,7 @@ export function openConfirm({
   okBtn.textContent = String(okLabel);
   currentOk = typeof onConfirm === 'function' ? onConfirm : null;
   currentCancel = typeof onCancel === 'function' ? onCancel : null;
+  returnFocus = document.activeElement;
   dialog.hidden = false;
   installKeyListener();
   cancelBtn.focus();

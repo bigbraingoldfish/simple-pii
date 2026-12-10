@@ -1,5 +1,5 @@
 // Settings dialog: remember choices on this computer, team rules, clear saved data.
-import { h } from './dom.js';
+import { h, trapFocusTab } from './dom.js';
 import { downloadBytes } from './export.js';
 import { openConfirm, isConfirmOpen } from './confirm.js';
 import {
@@ -241,6 +241,8 @@ export function openSettings() {
       if (event.key === 'Escape' && refs && !refs.dialog.hidden) {
         event.preventDefault();
         closeSettings();
+      } else if (event.key === 'Tab' && refs && !refs.dialog.hidden) {
+        trapFocusTab(refs.dialog, event);
       }
     };
     document.addEventListener('keydown', escapeHandler, true);
@@ -254,4 +256,6 @@ export function closeSettings() {
     document.removeEventListener('keydown', escapeHandler, true);
     escapeHandler = null;
   }
+  const opener = document.getElementById('settings-open');
+  if (opener && opener.isConnected) opener.focus();
 }

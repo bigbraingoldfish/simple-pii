@@ -45,6 +45,30 @@ export function h(tag, attrs = {}, children = []) {
   return node;
 }
 
+// Keep Tab focus inside a dialog or panel. Call from a keydown handler.
+export function trapFocusTab(container, event) {
+  if (!container) return;
+  const items = Array.from(
+    container.querySelectorAll(
+      'button:not([disabled]), [tabindex="0"], a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+    )
+  ).filter((el) => el.offsetParent !== null);
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  const inside = Boolean(active && container.contains(active));
+  if (event.shiftKey) {
+    if (!inside || active === first) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (!inside || active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 export function clear(node) {
   if (!node) return;
   while (node.firstChild) node.removeChild(node.firstChild);
