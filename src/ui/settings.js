@@ -1,6 +1,7 @@
 // Settings dialog: remember choices on this computer, team rules, clear saved data.
 import { h } from './dom.js';
 import { downloadBytes } from './export.js';
+import { openConfirm, isConfirmOpen } from './confirm.js';
 import {
   state,
   setRemember,
@@ -98,10 +99,18 @@ function build() {
       'data-testid': 'clear-saved',
       type: 'button',
       onclick: () => {
-        clearSavedData();
-        rememberToggle.checked = true;
-        status.textContent = '';
-        refreshHook();
+        openConfirm({
+          title: 'Clear saved data',
+          question: 'Forget your saved choices and terms on this computer?',
+          okLabel: 'Forget',
+          onConfirm: () => {
+            clearSavedData();
+            rememberToggle.checked = Boolean(state.remember);
+            status.textContent = 'Saved choices cleared.';
+            refreshHook();
+            document.getElementById('clear-saved')?.focus();
+          },
+        });
       },
     },
     ['Clear everything saved on this computer']
@@ -186,6 +195,7 @@ export function openSettings() {
   refs.rememberToggle.focus();
   if (!escapeHandler) {
     escapeHandler = (event) => {
+      if (isConfirmOpen()) return;
       if (event.key === 'Escape' && refs && !refs.dialog.hidden) {
         event.preventDefault();
         closeSettings();

@@ -13,6 +13,7 @@ import {
 import { fieldHeader } from '../engine/json.js';
 import { openTermDialog } from './terms.js';
 import { downloadBytes, mimeFor } from './download.js';
+import { hideToast } from './toast.js';
 
 let panel = null;
 let backdrop = null;
@@ -396,6 +397,7 @@ export function isCheckOpen() {
 }
 
 export function openCheck() {
+  hideToast();
   if (!panel) return;
   panel.hidden = false;
   backdrop.hidden = false;

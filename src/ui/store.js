@@ -36,6 +36,7 @@ export const R = compileRules(rulesJson, lexiconJson);
 const params = () => new URLSearchParams(location.search);
 export const TEST_MODE = params().get('test') === '1';
 export const NOW = params().get('now') || new Date().toISOString();
+export const UNLOAD_GUARD = TEST_MODE ? params().get('unload') === '1' : true;
 
 const defaults = Object.fromEntries(R.catalog.map((c) => [c.type, c.default]));
 
@@ -429,7 +430,7 @@ export function clearSavedData() {
   state.treatments = defaultTreatments();
   state.chosenTreatments = {};
   state.savedColumns = {};
-  state.remember = true;
+  state.remember = false;
   state.modes = {};
   for (const entry of state.datasets) {
     entry.savedColumnCount = 0;

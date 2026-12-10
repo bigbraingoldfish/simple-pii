@@ -19,12 +19,13 @@ import {
   SAMPLES,
   setDelimiter,
   setHeaderOverride,
+  UNLOAD_GUARD,
 } from './store.js';
 import { renderReviewStep, setReviewStepHandlers } from './review.js';
 import { mountCheckPanel, syncCheck, openCheck, syncCheckCounts, setCheckHandlers } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
 import { maybeStartTour } from './tour.js';
-import { renderExportStep, mountToast } from './export.js';
+import { renderExportStep, mountToast, showToast, hideToast } from './export.js';
 import {
   renderAddStep,
   renderPasteDialog,
@@ -194,15 +195,42 @@ export function selectFile(id) {
 export function removeFile(id) {
   const index = state.datasets.findIndex((entry) => entry.ds.id === id);
   if (index < 0) return;
+  const entry = state.datasets[index];
   state.datasets.splice(index, 1);
   if (state.activeId === id) {
     state.activeId = state.datasets.length ? state.datasets[state.datasets.length - 1].ds.id : null;
     state.step = state.datasets.length ? 'review' : 'add';
   }
   refresh();
+  showToast('Removed ' + entry.ds.name + '.', {
+    duration: 8000,
+    undo: () => {
+      state.datasets.splice(Math.min(index, state.datasets.length), 0, entry);
+      state.activeId = entry.ds.id;
+      state.step = 'review';
+      refresh();
+    },
+  });
+}
+
+let unloadHandler = null;
+
+function syncUnloadGuard() {
+  const should = state.datasets.length > 0 && UNLOAD_GUARD;
+  if (should && !unloadHandler) {
+    unloadHandler = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', unloadHandler);
+  } else if (!should && unloadHandler) {
+    window.removeEventListener('beforeunload', unloadHandler);
+    unloadHandler = null;
+  }
 }
 
 export function refresh() {
+  syncUnloadGuard();
   const list = document.getElementById('file-list');
   if (!list) return;
 
@@ -216,6 +244,7 @@ export function refresh() {
         'data-testid': 'file-remove',
         type: 'button',
         'aria-label': 'Remove ' + ds.name,
+        title: 'Remove ' + ds.name,
         text: '\u00d7',
         onclick: (e) => {
           e.stopPropagation();
@@ -563,6 +592,7 @@ function applyFirstVisitNotice() {
   };
 
   document.body.appendChild(modal);
+  hideToast();
   document.addEventListener('keydown', onKey, true);
   ack.focus();
 }

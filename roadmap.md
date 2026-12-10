@@ -619,7 +619,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e11-table.spec.js`, expect exit code 0; the test measures visible rows, row height, sticky positions and panel scrolling on the tickets sample, checks the type tags and that outputs are unchanged, sets a column to Skip, and checks tab order and page width in both themes.
   - **If this fails, the user sees:** Only one row fits on screen in a narrow box that scrolls sideways, highlight types differ only by colour, and skipping a column changes nothing visible.
 
-- [ ] `UI-E12` | MEDIUM | Feedback and undo: confirm before clearing saved data, undo for removed files, treatments and skipped columns, match counts on custom terms, a prefilled Mark as personal, and a warning before work is lost (branch: `phase/ui-e12`)
+- [x] `UI-E12` | MEDIUM | Feedback and undo: confirm before clearing saved data, undo for removed files, treatments and skipped columns, match counts on custom terms, a prefilled Mark as personal, and a warning before work is lost (branch: `phase/ui-e12`)
 
   > Test: Remove a file and bring it back with Undo, change a treatment and see how many items it affects, and confirm Clear saved data asks first and then says it is done.
 

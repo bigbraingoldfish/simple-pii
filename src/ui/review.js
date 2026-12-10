@@ -6,6 +6,7 @@ import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
 import { renderDocPane, docTruncated } from './doc.js';
 import { renderCheckBar } from './check.js';
+import { showToast } from './toast.js';
 
 export const PAGE_SIZE = 50;
 
@@ -172,8 +173,25 @@ export function renderFindingsPanel(entry) {
         'data-type': cat.type,
         'aria-label': 'How to change ' + cat.label,
         onchange: (e) => {
+          const previous = treatmentOf(cat.type, state.treatments, R);
+          const count = dets.length;
           setTreatment(cat.type, e.target.value);
           refreshHook();
+          showToast(
+            count +
+              ' ' +
+              cat.label.toLowerCase() +
+              ' items will now use ' +
+              (TREATMENT_LABELS[e.target.value] || e.target.value) +
+              '.',
+            {
+              duration: 8000,
+              undo: () => {
+                setTreatment(cat.type, previous);
+                refreshHook();
+              },
+            }
+          );
         },
       },
       cat.allowed.map((t) =>
@@ -256,8 +274,19 @@ export function renderColumnsPanel(entry) {
         'data-col': key,
         'aria-label': 'How to handle ' + c.name,
         onchange: (e) => {
+          const previousMode = selected;
+          const columnName = c.name;
           setColumnMode(entry, key, e.target.value);
           refreshHook();
+          if (e.target.value === 'SKIP') {
+            showToast(columnName + ' will be left as is.', {
+              duration: 8000,
+              undo: () => {
+                setColumnMode(entry, key, previousMode);
+                refreshHook();
+              },
+            });
+          }
         },
       },
       COLUMN_OPTIONS.map((opt) =>

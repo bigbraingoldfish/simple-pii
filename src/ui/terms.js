@@ -1,6 +1,7 @@
 // Custom terms dialog and the "Mark as personal" selection button.
 import { h, clear } from './dom.js';
-import { R, addTerm, removeTerm, termsSnapshot } from './store.js';
+import { R, addTerm, removeTerm, termsSnapshot, activeEntry } from './store.js';
+import { hideToast } from './toast.js';
 
 const TERM_TYPES = [
   ['Other', 'TERM'],
@@ -25,6 +26,18 @@ function typeLabel(type) {
   return entry && entry.label ? entry.label : String(type);
 }
 
+function termMatchCount(term) {
+  const entry = activeEntry();
+  if (!entry) return 0;
+  const wanted = String(term.text).trim().toLowerCase();
+  return (entry.detections || []).filter(
+    (d) =>
+      d.method === 'term' &&
+      d.type === term.type &&
+      String(d.value).trim().toLowerCase() === wanted
+  ).length;
+}
+
 export function isTermDialogOpen() {
   return Boolean(dialog && !dialog.hidden);
 }
@@ -33,6 +46,7 @@ export function syncTermList() {
   if (!listEl) return;
   clear(listEl);
   for (const term of termsSnapshot()) {
+    const count = termMatchCount(term);
     const item = h(
       'li',
       {
@@ -44,6 +58,11 @@ export function syncTermList() {
       [
         h('span', { class: 'term-text', text: term.text }),
         h('span', { class: 'term-type-label', text: typeLabel(term.type) }),
+        h('span', {
+          class: 'term-count' + (count === 0 ? ' is-zero' : ''),
+          'data-testid': 'term-count',
+          text: 'Found ' + count + ' times in this file',
+        }),
         h(
           'button',
           {
@@ -172,14 +191,14 @@ export function mountTermDialog(options = {}) {
 
 export function openTermDialog(prefill = '') {
   if (!dialog) return;
+  hideToast();
   textInput.value = prefill == null ? '' : String(prefill);
   typeSelect.value = 'TERM';
   addBtn.disabled = textInput.value.trim() === '';
   syncTermList();
   dialog.hidden = false;
   installTermKeyListener();
-  textInput.focus();
-  textInput.select();
+  typeSelect.focus();
 }
 
 export function closeTermDialog() {

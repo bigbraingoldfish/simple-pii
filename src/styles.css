@@ -1290,6 +1290,17 @@ body {
   color: var(--text-2);
 }
 
+.term-item .term-count {
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 8px;
+}
+
+.term-item .term-count.is-zero {
+  color: var(--warn);
+  font-weight: 600;
+}
+
 .term-item .term-remove {
   margin-left: auto;
   padding: 4px 10px;
@@ -1616,6 +1627,32 @@ body {
   padding: 10px 16px;
   font-size: 14px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 32px));
+}
+
+.toast-undo {
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+#confirm-dialog {
+  z-index: 120;
+}
+
+#confirm-ok {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 .toast[hidden] {
