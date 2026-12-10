@@ -343,7 +343,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e5-export.spec.js`, expect exit code 0; the test decides the pending tickets through `window.__pii`, reads the Export step's summary and notices, captures the cleaned-file and report downloads and the copied text, and asserts exact file names, contents, hashes, and the absence of personal values in the reports.
   - **If this fails, the user sees:** The cleaned file differs from what Review showed, the report includes personal data or wrong counts, or the Export buttons work while a decision is pending.
 
-- [ ] `UI-E6` | HIGH | Restore screen: placeholders from this tab, pasted text and files, unknown placeholders, warning, and copy (branch: `phase/ui-e6`)
+- [x] `UI-E6` | HIGH | Restore screen: placeholders from this tab, pasted text and files, unknown placeholders, warning, and copy (branch: `phase/ui-e6`)
 
   > Test: Load the Email thread sample, go to Restore, paste `Hi [NAME_2]`, and confirm it becomes `Hi Priya`.
 

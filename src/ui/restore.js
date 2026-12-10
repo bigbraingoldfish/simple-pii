@@ -1,0 +1,241 @@
+// Restore screen: put original values back in place of placeholders, from pasted
+// text or from a file Simple PII cleaned earlier. Purely local.
+import { h, clear } from './dom.js';
+import { R, state } from './store.js';
+import { restoreText, restoreDocument } from '../engine/restore.js';
+import { detectKind, decodeBytes, encodeText } from '../engine/text.js';
+import { baseName } from '../engine/report.js';
+import { copyText, downloadBytes, mimeFor, showToast } from './export.js';
+
+let lastRestoreText = null;
+let keyEntries = null;
+let keyLabel = 'none';
+
+export function setRestoreKeyEntries(name, entries) {
+  keyEntries = entries || null;
+  keyLabel = name || 'none';
+  refreshRestore();
+}
+
+function mapForRestore() {
+  const keyRadio = document.getElementById('map-key-radio');
+  if (keyRadio && keyRadio.checked && keyEntries) return keyEntries;
+  return state.session.byToken;
+}
+
+export function mountRestoreScreen(root) {
+  if (!root) return;
+
+  const intro = h('p', { class: 'restore-intro' }, [
+    "Paste text that contains placeholders like [NAME_1], for example an AI's reply, and Simple PII puts the original values back.",
+  ]);
+
+  const warning = h('p', {
+    id: 'restore-warning',
+    'data-testid': 'restore-warning',
+    class: 'restore-warning',
+    role: 'note',
+    text: R.notices.restoreWarning,
+  });
+
+  const sessionRadio = h('input', {
+    id: 'map-session-radio',
+    type: 'radio',
+    name: 'restore-map',
+    value: 'session',
+    checked: true,
+  });
+  const sessionLabel = h(
+    'label',
+    { id: 'map-session', 'data-testid': 'map-session', for: 'map-session-radio' },
+    [sessionRadio, h('span', { class: 'map-session-text', text: 'This tab: 0 placeholders' })]
+  );
+
+  const keyRadio = h('input', {
+    id: 'map-key-radio',
+    type: 'radio',
+    name: 'restore-map',
+    value: 'key',
+    disabled: true,
+  });
+  const keyLabelEl = h(
+    'label',
+    { id: 'map-key', 'data-testid': 'map-key', class: 'is-disabled', for: 'map-key-radio' },
+    [keyRadio, h('span', { class: 'map-key-text', text: 'Restore key: none' })]
+  );
+
+  const mapChoice = h('fieldset', { class: 'restore-map-choice' }, [
+    h('legend', { text: 'Use placeholders from' }),
+    sessionLabel,
+    keyLabelEl,
+  ]);
+
+  const inputLabel = h('label', { for: 'restore-input', text: 'Text with placeholders' });
+  const textarea = h('textarea', { id: 'restore-input', 'data-testid': 'restore-input' });
+
+  const runButton = h(
+    'button',
+    { id: 'restore-run', 'data-testid': 'restore-run', type: 'button', disabled: true },
+    ['Put the originals back']
+  );
+  const copyButton = h(
+    'button',
+    { id: 'restore-copy', 'data-testid': 'restore-copy', type: 'button', disabled: true },
+    ['Copy']
+  );
+  const actions = h('div', { class: 'restore-actions' }, [runButton, copyButton]);
+
+  const output = h(
+    'pre',
+    { id: 'restore-output', 'data-testid': 'restore-output', class: 'restore-output' },
+    [h('p', { class: 'restore-empty', text: 'Restored text appears here.' })]
+  );
+  const stats = h('p', {
+    id: 'restore-stats',
+    'data-testid': 'restore-stats',
+    class: 'restore-stats',
+    hidden: true,
+  });
+  const unknown = h('p', {
+    id: 'restore-unknown',
+    'data-testid': 'restore-unknown',
+    class: 'restore-unknown',
+    hidden: true,
+  });
+
+  const fileCard = h('section', { class: 'restore-file-card' }, [
+    h('h2', { text: 'Restore a cleaned file' }),
+    h('p', {
+      class: 'restore-file-hint',
+      text: 'Choose a file Simple PII cleaned earlier (CSV, TSV, JSON, JSON Lines, or text).',
+    }),
+    h('label', { for: 'restore-file', text: 'Cleaned file' }),
+    h('input', {
+      id: 'restore-file',
+      'data-testid': 'restore-file',
+      type: 'file',
+      accept: '.csv,.tsv,.json,.jsonl,.txt,text/plain,text/csv,application/json',
+    }),
+    h('p', {
+      id: 'restore-file-status',
+      'data-testid': 'restore-file-status',
+      class: 'restore-file-status',
+      role: 'status',
+    }),
+  ]);
+
+  root.appendChild(intro);
+  root.appendChild(warning);
+  root.appendChild(mapChoice);
+  root.appendChild(inputLabel);
+  root.appendChild(textarea);
+  root.appendChild(actions);
+  root.appendChild(output);
+  root.appendChild(stats);
+  root.appendChild(unknown);
+  root.appendChild(fileCard);
+
+  // ---------- Pasted-text restore ----------
+
+  textarea.addEventListener('input', () => {
+    runButton.disabled = textarea.value.trim().length === 0;
+  });
+
+  runButton.addEventListener('click', () => {
+    const map = mapForRestore();
+    const text = textarea.value;
+    const result = restoreText(text, map, R);
+
+    clear(output);
+    const re = new RegExp(R.placeholderRe.source, 'g');
+    let last = 0;
+    for (const m of text.matchAll(re)) {
+      const token = m[0];
+      if (m.index > last) output.appendChild(document.createTextNode(text.slice(last, m.index)));
+      if (map.has(token)) {
+        output.appendChild(h('mark', { class: 'restore-hit', text: map.get(token) }));
+      } else {
+        output.appendChild(document.createTextNode(token));
+      }
+      last = m.index + token.length;
+    }
+    if (last < text.length) output.appendChild(document.createTextNode(text.slice(last)));
+
+    stats.textContent =
+      'Restored ' + result.restored + (result.restored === 1 ? ' placeholder.' : ' placeholders.');
+    stats.hidden = false;
+
+    if (result.unknown.length > 0) {
+      unknown.textContent = 'Not found: ' + result.unknown.join(', ');
+      unknown.hidden = false;
+    } else {
+      unknown.textContent = '';
+      unknown.hidden = true;
+    }
+
+    lastRestoreText = result.text;
+    copyButton.disabled = false;
+  });
+
+  copyButton.addEventListener('click', async () => {
+    if (lastRestoreText == null) return;
+    await copyText(lastRestoreText);
+    showToast('Restored text copied.');
+  });
+
+  // ---------- Cleaned-file restore ----------
+
+  const fileInput = fileCard.querySelector('#restore-file');
+  const fileStatus = fileCard.querySelector('#restore-file-status');
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const detected = detectKind(file.name, bytes);
+      const kind = (detected && detected.kind) || 'text';
+      const decoded = decodeBytes(bytes);
+      const result = restoreDocument(kind, decoded.text, mapForRestore(), R);
+      const { base, ext } = baseName(file.name);
+      const name = base + '-restored.' + ext;
+      downloadBytes(name, encodeText(result.text, false), mimeFor(kind));
+      showToast('Downloaded ' + name);
+      fileStatus.textContent =
+        'Restored ' +
+        result.restored +
+        (result.restored === 1 ? ' placeholder' : ' placeholders') +
+        ' in ' +
+        name +
+        '.';
+      if (result.unknown.length > 0) {
+        unknown.textContent = 'Not found: ' + result.unknown.join(', ');
+        unknown.hidden = false;
+      }
+    } catch {
+      fileStatus.textContent = "That file couldn't be read.";
+    } finally {
+      fileInput.value = '';
+    }
+  });
+}
+
+export function refreshRestore() {
+  const label = document.getElementById('map-session');
+  if (!label) return;
+  const span = label.querySelector('.map-session-text');
+  if (!span) return;
+  const n = state.session.byToken.size;
+  span.textContent = 'This tab: ' + n + (n === 1 ? ' placeholder' : ' placeholders');
+
+  const keyLabelEl = document.getElementById('map-key');
+  const keyRadio = document.getElementById('map-key-radio');
+  const keyText = keyLabelEl && keyLabelEl.querySelector('.map-key-text');
+  const hasKey = Boolean(keyEntries);
+  if (keyRadio) {
+    keyRadio.disabled = !hasKey;
+    keyRadio.checked = hasKey ? keyRadio.checked : false;
+  }
+  if (keyLabelEl) keyLabelEl.classList.toggle('is-disabled', !hasKey);
+  if (keyText) keyText.textContent = 'Restore key: ' + (hasKey ? keyLabel : 'none');
+}

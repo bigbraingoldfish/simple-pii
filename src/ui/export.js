@@ -12,7 +12,7 @@ const TREATMENT_WORD = {
   keep: 'keep',
 };
 
-function mimeFor(kind) {
+export function mimeFor(kind) {
   if (kind === 'csv') return 'text/csv';
   if (kind === 'tsv') return 'text/tab-separated-values';
   if (kind === 'json') return 'application/json';
@@ -20,7 +20,7 @@ function mimeFor(kind) {
   return 'text/plain';
 }
 
-function downloadBytes(name, bytes, mime) {
+export function downloadBytes(name, bytes, mime) {
   const blob = new Blob([bytes], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = h('a', { href: url, download: name });
@@ -30,7 +30,7 @@ function downloadBytes(name, bytes, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function copyText(text) {
+export async function copyText(text) {
   let copied = false;
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {

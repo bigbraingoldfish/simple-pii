@@ -1384,3 +1384,156 @@ body {
 .toast[hidden] {
   display: none;
 }
+
+/* ---------- Restore screen ---------- */
+
+#screen-restore {
+  max-width: 760px;
+  padding: 24px;
+}
+
+.restore-intro {
+  color: var(--text-2);
+  margin: 0 0 8px;
+}
+
+.restore-warning {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--warn);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.restore-map-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.restore-map-choice legend {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 4px;
+}
+
+#map-key.is-disabled {
+  color: var(--muted);
+}
+
+#restore-input {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  margin: 4px 0 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.restore-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.restore-actions button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.restore-actions button[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#restore-run {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-text);
+}
+
+.restore-output {
+  min-height: 48px;
+  margin: 0 0 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.restore-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.restore-hit {
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  border-bottom: 2px solid var(--ok);
+  color: var(--text);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.restore-stats {
+  margin: 0 0 4px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.restore-unknown {
+  margin: 0 0 16px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.restore-file-card {
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.restore-file-card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.restore-file-hint {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+#restore-file {
+  display: block;
+  margin-top: 4px;
+  color: var(--text);
+  font: inherit;
+}
+
+.restore-file-status {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
