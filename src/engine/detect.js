@@ -338,10 +338,13 @@ export function resolveOverlaps(cands, R) {
   return kept;
 }
 
-export function detectText(text, { R, knownNames = [], terms = [], names = true }) {
+export function detectText(
+  text,
+  { R, knownNames = [], knownSets = null, terms = [], names = true }
+) {
   const cands = [
     ...detectPatterns(text, R),
-    ...(names ? detectNames(text, R, knownNames) : []),
+    ...(names ? detectNames(text, R, knownNames, knownSets) : []),
     ...detectTerms(text, terms),
   ];
   return resolveOverlaps(cands, R);

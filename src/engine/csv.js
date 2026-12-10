@@ -92,133 +92,181 @@ export function detectDelimiter(text) {
   return DELIMITER_CANDIDATES[best.index];
 }
 
-export function parseCsv(text, delimiter = ',') {
-  const s = String(text == null ? '' : text);
-  const rows = [];
-  const warnings = [];
-  let row = [];
-  let field = '';
-  let fieldStart = true;
-  let afterQuote = false;
-  let warnedAfterQuote = false;
-  let inQuotes = false;
-  let quotedFieldStartLine = 1;
-  let line = 1;
-  let firstTerminator = null;
-  let endedWithTerminator = false;
-  let i = 0;
+// A resumable RFC 4180 parser. `run` may return early at a deadline and be
+// called again with the same text: every byte is consumed at most once and the
+// output is identical to a single uninterrupted pass.
+export function createCsvParser(delimiter = ',') {
+  const state = {
+    delimiter,
+    text: '',
+    i: 0,
+    rows: [],
+    warnings: [],
+    row: [],
+    field: '',
+    fieldStart: true,
+    afterQuote: false,
+    warnedAfterQuote: false,
+    inQuotes: false,
+    quotedFieldStartLine: 1,
+    line: 1,
+    firstTerminator: null,
+    endedWithTerminator: false,
+    done: false,
+    checks: 0,
+  };
 
   const pushField = () => {
-    row.push(field);
-    field = '';
-    fieldStart = true;
-    afterQuote = false;
-    warnedAfterQuote = false;
+    state.row.push(state.field);
+    state.field = '';
+    state.fieldStart = true;
+    state.afterQuote = false;
+    state.warnedAfterQuote = false;
   };
   const pushRecord = () => {
     pushField();
-    rows.push(row);
-    row = [];
+    state.rows.push(state.row);
+    state.row = [];
   };
 
-  while (i < s.length) {
-    const ch = s[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (s[i + 1] === '"') {
-          field += '"';
-          i += 2;
+  function run(s, deadlineMs = Infinity, now = () => Date.now()) {
+    const text = String(s == null ? '' : s);
+    state.text = text;
+    const stopAt = deadlineMs === Infinity ? Infinity : deadlineMs;
+    while (state.i < text.length) {
+      // Deadline is checked only here, at the top of a token, so resumption
+      // never splits "" or \r\n.
+      if (stopAt !== Infinity) {
+        state.checks += 1;
+        if ((state.checks & 1023) === 0 && now() >= stopAt) {
+          return { done: false, index: state.i };
+        }
+      }
+      const i = state.i;
+      const ch = text[i];
+      if (state.inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            state.field += '"';
+            state.i += 2;
+            continue;
+          }
+          state.inQuotes = false;
+          state.afterQuote = true;
+          state.fieldStart = false;
+          state.i += 1;
           continue;
         }
-        inQuotes = false;
-        afterQuote = true;
-        fieldStart = false;
-        i += 1;
-        continue;
-      }
-      if (ch === '\n') {
-        field += '\n';
-        line += 1;
-        i += 1;
-        continue;
-      }
-      if (ch === '\r') {
-        if (s[i + 1] === '\n') {
-          field += '\r\n';
-          i += 2;
-        } else {
-          field += '\r';
-          i += 1;
+        if (ch === '\n') {
+          state.field += '\n';
+          state.line += 1;
+          state.i += 1;
+          continue;
         }
-        line += 1;
+        if (ch === '\r') {
+          if (text[i + 1] === '\n') {
+            state.field += '\r\n';
+            state.i += 2;
+          } else {
+            state.field += '\r';
+            state.i += 1;
+          }
+          state.line += 1;
+          continue;
+        }
+        state.field += ch;
+        state.i += 1;
         continue;
       }
-      field += ch;
-      i += 1;
-      continue;
-    }
 
-    if (ch === '"' && fieldStart) {
-      inQuotes = true;
-      quotedFieldStartLine = line;
-      fieldStart = false;
-      endedWithTerminator = false;
-      i += 1;
-      continue;
-    }
-
-    if (ch === '\r' || ch === '\n') {
-      const isCrLf = ch === '\r' && s[i + 1] === '\n';
-      if (firstTerminator === null) {
-        if (isCrLf) firstTerminator = '\r\n';
-        else if (ch === '\r') firstTerminator = '\r';
-        else firstTerminator = '\n';
+      if (ch === '"' && state.fieldStart) {
+        state.inQuotes = true;
+        state.quotedFieldStartLine = state.line;
+        state.fieldStart = false;
+        state.endedWithTerminator = false;
+        state.i += 1;
+        continue;
       }
+
+      if (ch === '\r' || ch === '\n') {
+        const isCrLf = ch === '\r' && text[i + 1] === '\n';
+        if (state.firstTerminator === null) {
+          if (isCrLf) state.firstTerminator = '\r\n';
+          else if (ch === '\r') state.firstTerminator = '\r';
+          else state.firstTerminator = '\n';
+        }
+        pushRecord();
+        state.endedWithTerminator = true;
+        state.line += 1;
+        state.i += isCrLf ? 2 : 1;
+        continue;
+      }
+
+      if (ch === state.delimiter) {
+        pushField();
+        state.endedWithTerminator = false;
+        state.i += 1;
+        continue;
+      }
+
+      if (state.afterQuote && !state.warnedAfterQuote) {
+        state.warnings.push({ code: 'TEXT_AFTER_QUOTE', row: state.rows.length + 1 });
+        state.warnedAfterQuote = true;
+      }
+      state.field += ch;
+      state.fieldStart = false;
+      state.endedWithTerminator = false;
+      state.i += 1;
+    }
+    state.done = true;
+    return { done: true, index: state.i };
+  }
+
+  function finish() {
+    const { rows, warnings } = state;
+    let error = null;
+    if (state.inQuotes) {
+      error = { code: 'UNCLOSED_QUOTE', line: state.quotedFieldStartLine };
+    } else if (state.field !== '' || state.row.length > 0) {
       pushRecord();
-      endedWithTerminator = true;
-      line += 1;
-      i += isCrLf ? 2 : 1;
-      continue;
     }
 
-    if (ch === delimiter) {
-      pushField();
-      endedWithTerminator = false;
-      i += 1;
-      continue;
+    if (!error) {
+      const width = rows.length > 0 ? rows[0].length : 0;
+      for (let r = 1; r < rows.length; r += 1) {
+        if (rows[r].length !== width) warnings.push({ code: 'RAGGED_ROW', row: r + 1 });
+      }
     }
 
-    if (afterQuote && !warnedAfterQuote) {
-      warnings.push({ code: 'TEXT_AFTER_QUOTE', row: rows.length + 1 });
-      warnedAfterQuote = true;
-    }
-    field += ch;
-    fieldStart = false;
-    endedWithTerminator = false;
-    i += 1;
+    return {
+      rows,
+      lineEnding: state.firstTerminator || lineEndingOf(state.text),
+      trailingNewline: error ? false : state.endedWithTerminator,
+      warnings,
+      error,
+    };
   }
 
-  let error = null;
-  if (inQuotes) {
-    error = { code: 'UNCLOSED_QUOTE', line: quotedFieldStartLine };
-  } else if (field !== '' || row.length > 0) {
-    pushRecord();
-  }
+  return { state, run, finish };
+}
 
-  if (!error) {
-    const width = rows.length > 0 ? rows[0].length : 0;
-    for (let r = 1; r < rows.length; r += 1) {
-      if (rows[r].length !== width) warnings.push({ code: 'RAGGED_ROW', row: r + 1 });
+export function parseCsv(text, delimiter = ',') {
+  const parser = createCsvParser(delimiter);
+  parser.run(text, Infinity);
+  return parser.finish();
+}
+
+export async function parseCsvAsync(text, delimiter = ',', { timeBudgetMs = 8, tick } = {}) {
+  const parser = createCsvParser(delimiter);
+  let done = false;
+  while (!done) {
+    const result = parser.run(text, Date.now() + timeBudgetMs);
+    done = result.done;
+    if (!done) {
+      await (tick ? tick() : new Promise((resolve) => setTimeout(resolve, 0)));
     }
   }
-
-  return {
-    rows,
-    lineEnding: firstTerminator || lineEndingOf(s),
-    trailingNewline: error ? false : endedWithTerminator,
-    warnings,
-    error,
-  };
+  return parser.finish();
 }
 
 export function needsQuotes(value, delimiter = ',') {

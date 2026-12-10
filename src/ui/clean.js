@@ -383,10 +383,18 @@ async function runLoad(name, size, job) {
   hideOpenAsText();
   pendingOpenAsText = null;
   showProgress({ name, bytes: size });
+  // Let the browser paint the progress bar before any parsing or scanning work
+  // begins: two frames (one to flush style/layout, one to paint).
+  await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  await new Promise((resolve) => requestAnimationFrame(() => resolve()));
   const ctrl = new AbortController();
   controller = ctrl;
+  const onProgress = (fraction) => {
+    if (ctrl.signal.aborted) return;
+    updateProgress(fraction);
+  };
   try {
-    const result = await job(ctrl.signal, updateProgress);
+    const result = await job(ctrl.signal, onProgress);
     if (result && result.cancelled) {
       hideProgress();
       showNote('Stopped. Nothing from that file was kept.');

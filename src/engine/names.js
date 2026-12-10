@@ -68,10 +68,39 @@ export function isTitle(t) {
   return typeof t === 'string' && t.length >= 2 && /^\p{Lu}/u.test(t) && /\p{Ll}/u.test(t);
 }
 
+// One shared empty array so the default `knownNames = []` path hits the memo
+// instead of keying a fresh array literal on every call.
+const EMPTY_KNOWN_NAMES = Object.freeze([]);
+
+// Memoized per identity of the knownNames array: a CSV scan hands the same
+// array to every cell, so the sets are built once instead of per cell (the
+// quadratic that made large files crawl).
+const KNOWN_SETS_CACHE = new WeakMap();
+let knownSetsBuilds = 0;
+
+// Test-only counters: how many times the sets were actually built.
+export function __knownSetsBuilds() {
+  return knownSetsBuilds;
+}
+
+export function __resetKnownSetsBuilds() {
+  knownSetsBuilds = 0;
+}
+
 export function knownNameSets(knownNames, minPartLength = 3) {
+  const arr = Array.isArray(knownNames) ? knownNames : EMPTY_KNOWN_NAMES;
+  const key = arr.length === 0 ? EMPTY_KNOWN_NAMES : arr;
+  let byMin = KNOWN_SETS_CACHE.get(key);
+  if (!byMin) {
+    byMin = new Map();
+    KNOWN_SETS_CACHE.set(key, byMin);
+  }
+  const cached = byMin.get(minPartLength);
+  if (cached) return cached;
+
   const full = new Set();
   const parts = new Set();
-  for (const raw of knownNames || []) {
+  for (const raw of arr) {
     const value = String(raw ?? '').trim();
     if (!value) continue;
     const toks = tokenize(value);
@@ -80,7 +109,10 @@ export function knownNameSets(knownNames, minPartLength = 3) {
       if (tok.key.length >= minPartLength) parts.add(tok.key);
     }
   }
-  return { full, parts };
+  const sets = Object.freeze({ full, parts });
+  byMin.set(minPartLength, sets);
+  knownSetsBuilds += 1;
+  return sets;
 }
 
 function escapeRegExp(s) {
@@ -134,13 +166,17 @@ function sentenceInitial(text, pos) {
   return '.!?:;\n\r'.includes(text[i]);
 }
 
-export function detectNames(text, R, knownNames = []) {
+export function detectNames(text, R, knownNames = [], knownSets = null) {
   if (typeof text !== 'string' || text.length === 0) return [];
   const N = R.names;
   const lex = R.lex;
   const maxTokens = N.maxTokens || 3;
   const minPart = N.minPartLength ?? 3;
-  const { full, parts } = knownNameSets(knownNames, minPart);
+  const sets =
+    knownSets && knownSets.full instanceof Set && knownSets.parts instanceof Set
+      ? knownSets
+      : knownNameSets(knownNames, minPart);
+  const { full, parts } = sets;
   const tokens = tokenize(text);
   if (tokens.length === 0) return [];
   const byStart = new Map();

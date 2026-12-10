@@ -507,7 +507,7 @@
   - **How we'll check:** run `npx playwright test tests/int-e2-e2e.spec.js`, expect exit code 0; the test runs all four samples through load, decisions, export, and restore using only the UI, logs every request and console message, reads `localStorage`, checks accessible names, dialog roles, contrast, keyboard access, and sideways scrolling, and reads the README.
   - **If this fails, the user sees:** A sample cannot be cleaned and restored end to end, the page makes a network request or stores personal data, or controls cannot be used with a keyboard or screen reader.
 
-- [ ] `CORE-E7` | CRITICAL | Scanning that never freezes the page: time-sliced classification and scanning, a 6 MB file done in under a minute, progress within one second, and a Cancel that always works (branch: `phase/core-e7`)
+- [x] `CORE-E7` | CRITICAL | Scanning that never freezes the page: time-sliced classification and scanning, a 6 MB file done in under a minute, progress within one second, and a Cancel that always works (branch: `phase/core-e7`)
 
   > Test: Load a generated 6 MB CSV and confirm the progress bar appears within one second, the page keeps responding, Cancel returns to an empty Add screen at once, and a second run finishes in under a minute.
 
