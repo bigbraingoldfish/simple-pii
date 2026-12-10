@@ -759,7 +759,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e8-large.spec.js`, expect exit code 0; the test scans generated 13 MB and 25 MB files in the engine and on the page, cancels and rescans, and forces a scan error to check the message and recovery.
   - **If this fails, the user sees:** Files over about 125,000 rows hang at 0% with no message, and Cancel and a second try do not recover.
 
-- [ ] `CORE-E9` | CRITICAL | Placeholders already in the input are never reissued, and restore gives every occurrence back exactly as it was (branch: `phase/core-e9`)
+- [x] `CORE-E9` | CRITICAL | Placeholders already in the input are never reissued, and restore gives every occurrence back exactly as it was (branch: `phase/core-e9`)
 
   > Test: Paste text that already contains [EMAIL_1] next to two real emails, clean it and restore it, and confirm the result equals the original text.
 

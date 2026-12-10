@@ -8,6 +8,7 @@ import {
   buildReportFor,
   NOW,
   markRestoreKeySaved,
+  restoreEntriesForTab,
 } from './store.js';
 import { encryptKey } from '../engine/keyfile.js';
 import { canExport, countsByType, summarize, reportName, reportMarkdown } from '../engine/report.js';
@@ -497,7 +498,7 @@ function buildKeyDialog() {
     if (!(p1.length >= 12 && pass2.value === p1)) return;
     save.disabled = true;
     try {
-      const text = await encryptKey(Array.from(state.session.byToken.entries()), p1, {
+      const text = await encryptKey(restoreEntriesForTab(), p1, {
         iterations: 600000,
         now: NOW,
       });
