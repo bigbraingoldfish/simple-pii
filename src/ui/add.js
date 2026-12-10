@@ -151,7 +151,9 @@ export function renderAddStep(handlersIn) {
     { id: 'trust-strip', 'data-testid': 'trust-strip' },
     [
       h('li', { text: 'Runs in this browser tab. Nothing is uploaded.' }),
-      h('li', { text: "Nothing is saved. Close the tab and it's gone." }),
+      h('li', {
+        text: 'Your files never leave this computer and are gone when you close the tab. Only your settings are remembered if you turn that on.',
+      }),
       h('li', { text: 'You review every change before you export.' }),
     ]
   );

@@ -37,6 +37,33 @@ function becomesText(det) {
   return 'Stays as it is';
 }
 
+function columnNameFor(det, entry) {
+  const columns = entry && Array.isArray(entry.columns) ? entry.columns : [];
+  if (det.col == null || det.col === '') return null;
+  const match = columns.find((c) =>
+    typeof det.col === 'number' ? c.index === det.col : c.path === det.col
+  );
+  return match && match.name ? match.name : null;
+}
+
+function reasonSentence(det, entry) {
+  const method = det.method || '';
+  if (method === 'column') {
+    const name = columnNameFor(det, entry);
+    const type = typeLabel(det.type).toLowerCase();
+    return name
+      ? 'Found because the ' + name + ' column holds ' + type + ' values.'
+      : 'Found because this column holds ' + type + ' values.';
+  }
+  if (method.startsWith('names:')) {
+    return 'Found because it looks like a person name (' + (det.label || 'name rule') + ').';
+  }
+  if (method === 'term') {
+    return 'Found because you added it as a term to hide.';
+  }
+  return 'Found because it matches the ' + (det.label || 'rule') + '.';
+}
+
 function removeListeners() {
   if (!listeners) return;
   document.removeEventListener('keydown', listeners.keydown, true);
@@ -81,7 +108,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
     }),
   ]));
   el.appendChild(h('div', { class: 'det-row' }, [
-    h('span', { 'data-testid': 'det-method', text: 'Found by: ' + (det.label || '') }),
+    h('span', { 'data-testid': 'det-method', text: reasonSentence(det, entry) }),
   ]));
   el.appendChild(h('div', { class: 'det-row' }, [
     h('span', {

@@ -93,7 +93,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
     "We'll change 117 of 119 items"
   );
   await expect(page.getByTestId('export-kept')).toHaveText(
-    'Kept as they are: 2 (0 not sure, 2 you chose to keep).'
+    '2 items left unchanged because you chose to keep them.'
   );
   await page.getByTestId('export-details-toggle').click();
   await expect(page.getByTestId('export-details-toggle')).toHaveText('Hide details');

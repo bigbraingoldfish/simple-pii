@@ -103,7 +103,7 @@ test('the details popover explains a finding and decisions update the statuses',
   await expect(popover).toBeVisible();
   await expect(page.getByTestId('det-type')).toHaveText('Person name');
   await expect(page.getByTestId('det-method')).toHaveText(
-    'Found by: common first name that is also an ordinary word'
+    'Found because it looks like a person name (common first name that is also an ordinary word).'
   );
   await expect(page.getByTestId('det-confidence')).toHaveText('Confidence: Low');
   await expect(page.getByTestId('det-becomes')).toHaveText(
