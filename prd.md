@@ -668,6 +668,18 @@ Made 2026-12-10 by the owner, from the independent review's leak test (558 plant
 | A 15-digit reference number column was read as phone numbers | A bare run of digits is a phone value only with 10 digits, or 11 starting with 1 or 0. A card value must also pass Luhn |
 
 `classify` adds `place: true|false` to each column. `notices.notChecked` gains one line about links and disguised emails that are still not found. Email addresses used as JSON field names are covered by CORE-E10.
+## Cleanup Round 2: findings from the independent review
+
+Added 2026-12-10 from the independent review of the finished build (`R-01` to `R-16`). The detection gaps it found (`R-05`, `R-07`, `R-11`) were closed in the fixtures by rules 2026.12.2 (see Rules Update 2026.12.2). This round fixes the rest in the engine and the page. Everything in Enhancement Round 1's rules for every phase still holds.
+
+| ID | Requirement | Phase | Review |
+|---|---|---|---|
+| CR2-1 | Files up to 25 MB scan to completion (no spread of row arrays into a call); a failed scan says so in plain words and the page recovers; Cancel then rescan works on a large file. | CORE-E8 | R-01 |
+| CR2-2 | A placeholder already present in the input is never issued again, so Restore never puts another person's value into it; Restore gives back each occurrence's original letter case, in the tab and through a restore key. | CORE-E9 | R-02, R-12 |
+| CR2-3 | A JSON field name holding a detection is cleaned in the output and restored; field names holding personal values are redacted in the reports and kept out of saved choices and the rules file; `__pii.output()` applies the export gate; the API accepts a dataset id. | CORE-E10 | R-03, R-04, R-06, R-14, R-07 (email as a field name) |
+| CR2-4 | Restore is byte-identical: byte order marks, JSON escapes and JSON number types survive. | CORE-E11 | R-09, R-10 |
+| CR2-5 | Columns that share a name are labelled apart; header-only files load as empty; non-text bytes are refused whatever the extension; restore keys are validated before key derivation; the build check no longer rewrites `dist/`. | CORE-E12 | R-08, R-13, R-15, R-16 |
+| CR2-6 | Round check: a seeded leak test across every kind of file finds no planted value of a covered type in any output, report, storage or rules file, changes no decoy, and restores every file byte for byte. | INT-E4 | all |
 ## Revision History
 
 | Turn | Date | Change |
@@ -676,5 +688,6 @@ Made 2026-12-10 by the owner, from the independent review's leak test (558 plant
 | 7 | 2026-12-09 | Rework for a build that the pipeline can complete and verify: one offline HTML page with a strict CSP; deterministic detection driven by shipped rules and a public-domain name list; reference implementation and reference values for every rule; no stored data; placeholders with an optional encrypted restore key; four samples, guided tour, and an About & safety page; work-use notice in the first visit, export, About page, and every report; US SSN and UK NI numbers added; Excel and other binary files refused with guidance; 25 MB limit |
 | 8 | 2026-12-10 | Enhancement Round 1 added after an independent UI audit: UI flow, feedback and large files (CORE-E7, UI-E9 to UI-E14, INT-E3) |
 | 9 | 2026-12-10 | Rules 2026.12.2 and lexicon 2026.12.2: personal web links, disguised emails, split phone numbers, distant date-of-birth cues, accented names, "Thanks Name", place columns, long reference numbers |
+| 10 | 2026-12-10 | Cleanup Round 2 added from the independent review: large files, placeholders already in the input, JSON field names, byte-identical restore, safer reading (CORE-E8 to CORE-E12, INT-E4) |
 
 > ✅ PRD CONVERSION-READY

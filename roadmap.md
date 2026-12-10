@@ -731,3 +731,163 @@
   - **User-observable:** A first-time user gets from a sample to a cleaned file in four clicks without scrolling, in either theme, and everything the tool produced before this round is still produced byte for byte.
   - **How we'll check:** run `npx playwright test tests/int-e3-round.spec.js`, expect exit code 0; the test counts clicks on the tickets flow, runs all four samples end to end comparing downloads with the engine's output, logs every request, inspects storage, and checks names, focus, contrast and page width.
   - **If this fails, the user sees:** The new path breaks on one of the samples, a cleaned file differs from what the engine produces, or the page makes a network request or stores personal data.
+
+- [ ] `CORE-E8` | CRITICAL | Files up to 25 MB scan without crashing, and a scan that fails says so and recovers (branch: `phase/core-e8`)
+
+  > Test: Load a generated 200,000-row CSV of about 13 MB and confirm the scan finishes with findings; then force a scan error and confirm the page shows a plain message and accepts another file.
+
+  **Entry Criteria:**
+  `INT-E3` complete
+
+  **Exit Criteria:**
+  No scan path spreads a row array into a function call: the row-width calculations in `src/engine/scan.js` (the `Math.max(...dataRows.map(...))` forms) are replaced by one loop that runs once per dataset, not once per slice. A seeded 200,000-row CSV of about 13 MB and a 25 MB CSV both scan to completion in the engine and on the page, with progress above 0% within 2 seconds. `runLoad` in `src/ui/clean.js` catches any error from reading or scanning: progress is hidden, `load-error` reads `We couldn't finish checking this file. Nothing was changed. Try again, or open it as plain text.`, no half-loaded dataset remains, and the next file loads normally. Cancel during a large scan returns to the Add screen within 1000 ms and a rescan of the same file completes. A file just over 25 MB is still refused with the existing message. A test-only hook `__pii.failNextScan()` exists only with `?test=1`. Sample findings still match `fixtures/reference-values.json`, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e8-large.spec.js`: Engine part (Node import of `src/engine/*.js`): builds a seeded 200,000-row CSV in memory, runs the scan to completion without throwing, and asserts the email finding count equals the planted count. Page part: opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context with the test timeout raised to 300 s, waits for `window.__pii.ready`, and fails on any page error. It sets the 13 MB CSV on `file-input`, asserts `scan-progress` shows a percentage above 0 within 2000 ms and `__pii.datasets().length === 1` when it finishes, and repeats with a 25 MB CSV. It starts a third load, clicks `scan-cancel` after 300 ms, asserts `dropzone` is visible within 1000 ms, loads the file again and asserts it completes. It calls `__pii.failNextScan()`, loads a sample, and asserts `load-error` contains `We couldn't finish checking this file`, `scan-progress` is hidden and the dataset count is unchanged; `sample-tickets` then loads normally.
+
+  **Done Criteria:**
+  - [ ] Row widths computed once with a loop, with no spread of row arrays
+  - [ ] 13 MB and 25 MB files scan to completion in the engine and on the page
+  - [ ] Scan errors caught, shown in plain words, and recovered from
+  - [ ] Cancel then rescan works on a large file
+  - [ ] Sample findings unchanged
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A big export file is checked to the end instead of sitting at 0% forever, and if something does go wrong the page says so and carries on.
+  - **How we'll check:** run `npx playwright test tests/core-e8-large.spec.js`, expect exit code 0; the test scans generated 13 MB and 25 MB files in the engine and on the page, cancels and rescans, and forces a scan error to check the message and recovery.
+  - **If this fails, the user sees:** Files over about 125,000 rows hang at 0% with no message, and Cancel and a second try do not recover.
+
+- [ ] `CORE-E9` | CRITICAL | Placeholders already in the input are never reissued, and restore gives every occurrence back exactly as it was (branch: `phase/core-e9`)
+
+  > Test: Paste text that already contains [EMAIL_1] next to two real emails, clean it and restore it, and confirm the result equals the original text.
+
+  **Entry Criteria:**
+  `CORE-E8` complete
+
+  **Exit Criteria:**
+  Before placeholders are assigned, every source text of every loaded file is passed through `reserveFrom` in `src/engine/treat.js` (defined today but never called), so a literal such as `[EMAIL_1]` or `[NAME_3]` already present in the input is never issued to a detected value. A literal placeholder in the input is left unchanged by cleaning and by restore. Values that differ only by letter case still share one placeholder, and restore puts each occurrence back in its original case: the session map and the encrypted payload of the restore key keep per-occurrence originals in document order, and the key file's outer format and fields do not change. Cleaned output for inputs with no literal placeholders is byte-identical to before. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e9-reserve.spec.js`: Engine part: cleans text containing a literal `[EMAIL_1]` and two synthetic emails and asserts the detected emails receive `[EMAIL_2]` and `[EMAIL_3]`, the literal is unchanged, and restoring the cleaned text returns the original exactly; cleans a CSV holding `MAREN.QUILL@EXAMPLE.TEST` and `maren.quill@example.test` and asserts one placeholder and a byte-identical restore; cleans each shipped sample and asserts the output equals the output recorded before this phase. Page part: opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, fails on any console error, pastes the same texts with `paste-submit`, copies the cleaned text, restores it in the same tab and again in a new context through a saved and reopened restore key, and asserts each restored text equals its original.
+
+  **Done Criteria:**
+  - [ ] Literal placeholders in the input reserved before numbering
+  - [ ] Literal placeholders left unchanged by clean and restore
+  - [ ] Original letter case restored per occurrence, in the tab and through a key
+  - [ ] Output unchanged for inputs with no literal placeholders
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Restoring a cleaned file never drops one person's details into a spot where the original file had something else, and names and emails come back with the capitals they had.
+  - **How we'll check:** run `npx playwright test tests/core-e9-reserve.spec.js`, expect exit code 0; the test cleans and restores text with a literal placeholder and with case variants, in the engine, in the same tab and through a restore key, and compares the result with the original.
+  - **If this fails, the user sees:** Text that already contained [EMAIL_1] comes back with another person's email in it.
+
+- [ ] `CORE-E10` | HIGH | No detected value in a JSON field name, the report, the saved choices, the rules file or the test output (branch: `phase/core-e10`)
+
+  > Test: Load a JSON file that uses an email as a field name, download the cleaned file, the reports and the rules file, and confirm the email appears in none of them while Restore puts it back.
+
+  **Entry Criteria:**
+  `CORE-E9` complete
+
+  **Exit Criteria:**
+  JSON field names are scanned with the shipped patterns (not person names and not column modes): the JSON and JSON Lines tokenizer records each field name as a key span on the dataset, separately from `literals`, so `parseJsonLiterals` results, column paths and the `json` reference cases do not change. A field name holding a detection is changed in the cleaned file by its type's treatment and stays valid JSON, is counted in the findings and the reports like any other finding, and Restore puts the original field name back byte for byte. A column name or JSON path segment that contains a detection or matches a detection pattern (for example an email used as a JSON key) is written as `[redacted field N]` in the JSON report, the Markdown report and `report-preview`. Such columns are never written to `localStorage` by Remember and never appear in an exported rules file; the chosen mode still applies for the session. `__pii.output()` applies the export gate: while a restricted item is undecided it returns the same blocked result as `exportCleaned` and no text. `__pii.canExport`, `__pii.exportCleaned` and `__pii.setColumnMode` accept a dataset `id` and default to the active file. No detection result and no cleaned byte changes. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e10-no-values.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. It loads a synthetic JSON file whose keys include an email (`{"owners": {"wren.penhaligon76@example.net": {"role": "admin"}}, "note": "ok"}`), downloads the cleaned file and asserts it parses as JSON, holds `[EMAIL_1]` as a field name and does not contain the email, restores that file through Restore in the same tab and asserts the bytes equal the input, turns Remember on, sets that field to Skip, downloads both reports and exports the rules file, and asserts neither the email nor `wren penhaligon76 example net` appears in the JSON report, the Markdown report, `report-preview`, any `localStorage` value or the rules file, and that `[redacted field 1]` appears in both reports. It pastes `card 4732 1839 4347 1922` and asserts `__pii.output()` returns the blocked result and nothing containing `4732183943471922` or the spaced form; after deciding the item, output returns text. With two samples loaded it asserts `__pii.canExport(id)` and `__pii.exportCleaned(id)` answer for the named file and default to the active one.
+
+  **Done Criteria:**
+  - [ ] Field names holding a detection cleaned in the output and restored by Restore
+  - [ ] Field names holding personal values redacted in both reports and the preview
+  - [ ] Such fields kept out of saved choices and the rules file
+  - [ ] Export gate applied to `__pii.output()`
+  - [ ] Dataset id accepted by the three API calls
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The report you hand to a colleague or a security team never carries a personal value, even when the file used one as a field name.
+  - **How we'll check:** run `npx playwright test tests/core-e10-no-values.spec.js`, expect exit code 0; the test loads JSON with an email as a key, reads both reports, storage and the rules file for that email, and checks that blocked output returns no text.
+  - **If this fails, the user sees:** An email address used as a field name survives in the cleaned file, shows up in the downloaded report, and is saved on the computer by the Remember setting.
+
+- [ ] `CORE-E11` | HIGH | Restore returns the original bytes: byte order marks, JSON escapes and JSON number types survive a clean and restore (branch: `phase/core-e11`)
+
+  > Test: Clean and restore a CSV that starts with a byte order mark and a JSON file with a phone stored as a number, and confirm both come back identical to the originals.
+
+  **Entry Criteria:**
+  `CORE-E10` complete
+
+  **Exit Criteria:**
+  Restoring a file keeps the byte order mark the original had (`src/ui/restore.js` passes the decoded `bom` on to `encodeText`). JSON and JSON Lines restore splices original values into the original literal spans, so bytes outside changed values are untouched (a `\u00e9` escape stays an escape) and a value that was a JSON number comes back as a number. For every shipped sample and every case in the test, clean then restore, in the same tab and through a restore key, is byte-identical to the input. Cleaned output does not change. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e11-roundtrip.spec.js`: Engine part and page part (page opened at `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waiting for `window.__pii.ready`, failing on any console error). For a UTF-8 CSV with a byte order mark, a JSON file with a `\u00e9` escape beside a synthetic name, a JSON file with a phone stored as the number `8033241548`, a JSON Lines file, a TSV, a plain-text thread, and each of the four samples, the test cleans with default settings (deciding any required items), restores the cleaned file through the Restore screen in the same tab and again through a saved and reopened restore key, and asserts the restored bytes equal the input bytes. It also asserts each cleaned download equals the one produced before this phase.
+
+  **Done Criteria:**
+  - [ ] Byte order mark kept on restore
+  - [ ] JSON escapes and untouched bytes preserved
+  - [ ] JSON numbers restored as numbers
+  - [ ] Byte-identical round trip for every sample and listed case, in the tab and through a key
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A cleaned file that is restored is the original file again, byte for byte, so it still opens and compares cleanly in whatever system it came from.
+  - **How we'll check:** run `npx playwright test tests/core-e11-roundtrip.spec.js`, expect exit code 0; the test cleans and restores ten files of every supported kind and compares the restored bytes with the originals.
+  - **If this fails, the user sees:** A restored file loses its byte order mark, rewrites accented characters, or turns a number into text.
+
+- [ ] `CORE-E12` | MEDIUM | Safer reading: duplicate column names, header-only files, binary files with a text extension, strict restore-key checks, and a suite that leaves the build alone (branch: `phase/core-e12`)
+
+  > Test: Load a CSV with two columns both called name and confirm the first row is treated as the header; open a damaged restore key and confirm it is refused as unreadable.
+
+  **Entry Criteria:**
+  `CORE-E11` complete
+
+  **Exit Criteria:**
+  Rules 2026.12.2 already treat a first row with a repeated column name as the header when one of its cells is a known column name; when two columns share a name they are labelled `name` and `name (2)` in the page, the column modes, saved choices and the reports, and the file's own header bytes are unchanged on export. A CSV with only a header row loads with 0 data rows and the message `This file has column names but no rows.` Bytes that are not text (for example a zip renamed `.csv`) are refused with the existing unreadable-file message whatever the extension. Opening a restore key requires `kdf` `PBKDF2`, `iterations` exactly 600000 and valid base64 fields; anything else reports `This isn't a restore key we can read.` without starting key derivation, and a wrong passphrase on a valid key still reports the existing message. The suite no longer rewrites `dist/`: the build check builds into a temporary folder and compares. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e12-reading.spec.js`: The test opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. It loads `name,name,email` with three synthetic rows and asserts the first row is the header, the name in the first data row is treated, the columns panel shows `name` and `name (2)`, and the exported header line is `name,name,email`. It loads a header-only CSV and asserts 0 data rows and the message. It loads zip bytes named `x.csv` and asserts `load-error` shows the unreadable-file message and no dataset is added. It saves a restore key, then opens copies with `iterations` set to 4000000000, with `kdf` changed, and with a base64 field corrupted, and asserts each reports `This isn't a restore key we can read.` within 2000 ms, while the untouched key with a wrong passphrase reports the wrong-passphrase message. It records the modified time of `dist/index.html`, and a final check in the suite's own build spec asserts that time is unchanged after the build check runs.
+
+  **Done Criteria:**
+  - [ ] Duplicate column names accepted as a header and labelled apart
+  - [ ] Header-only files load as empty with a clear message
+  - [ ] Non-text bytes refused whatever the extension
+  - [ ] Restore keys validated before any key derivation
+  - [ ] Build check uses a temporary folder
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Files with repeated column names are read properly, a file that is not really text is turned away, and a damaged key file is refused at once instead of hanging the tab.
+  - **How we'll check:** run `npx playwright test tests/core-e12-reading.spec.js`, expect exit code 0; the test loads a duplicate-header CSV, a header-only CSV and a renamed zip, opens three damaged restore keys, and checks that the suite leaves `dist/index.html` untouched.
+  - **If this fails, the user sees:** A name in the first row slips through untreated because the header was not recognised, and a crafted key file freezes the page.
+
+- [ ] `INT-E4` | HIGH | Round check: a seeded leak test with known planted values across every kind of file, with nothing surviving in any output (branch: `phase/int-e4`)
+
+  > Test: Run the seeded leak test and confirm that none of the planted values of the types the rules cover is left in any cleaned file, report, saved setting or rules file.
+
+  **Entry Criteria:**
+  `CORE-E12` complete
+
+  **Exit Criteria:**
+  A seeded generator in the test plants at least 200 synthetic values of the types the shipped rules cover (emails in plain form and written as "name [at] example [dot] com" and "name at example dot com", US phones on one line and split across a line break, dates of birth after a cue and a few words after it, names in name columns and after cues including accented names, profile links and links with a person's name, card numbers, IBANs, IP addresses, street addresses, national insurance and social security numbers) with at least 50 clean decoys, including given names that are also city names in a City column, across CSV, TSV, JSON, JSON Lines and plain text. With default settings, after the required decisions, no planted value of those types survives in any cleaned download, copied text, JSON or Markdown report, storage, rules file or `__pii.output()`, and no decoy is changed. Every file restores byte-identical. Names written in lowercase or all capitals, and uncommon names with no cue, are listed as not checked and are not asserted. No flow makes a network request. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/int-e4-leak.spec.js`: The test builds its files from a fixed seed, keeping a list of every planted value and decoy. Engine part: runs clean on each file and asserts no planted value occurs in the cleaned text or in the report objects, and every decoy is still present unchanged. Page part: opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, records every request, and fails on any console error or any request other than the page itself; for each file it loads it, decides the required items, downloads the cleaned file and both reports, copies the cleaned text, exports the rules file with Remember on, reads `localStorage`, `sessionStorage` and IndexedDB and calls `__pii.output()`, asserting none contains a planted value; then it restores the cleaned file and asserts the bytes equal the input.
+
+  **Done Criteria:**
+  - [ ] Seeded generator with a ground-truth list of planted values and decoys
+  - [ ] No planted value of a covered type in any output, report, storage or rules file
+  - [ ] No decoy changed
+  - [ ] Byte-identical restore for every generated file
+  - [ ] Zero network requests
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Whatever kind of file goes in, the personal details the tool says it removes are gone from everything it hands back, and nothing innocent was touched.
+  - **How we'll check:** run `npx playwright test tests/int-e4-leak.spec.js`, expect exit code 0; the test generates five files with a known list of planted values, cleans them in the engine and on the page, searches every output and store for those values, and restores each file.
+  - **If this fails, the user sees:** A value the tool claims to remove is still in a cleaned file or a report.
