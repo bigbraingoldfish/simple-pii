@@ -3,6 +3,7 @@
 import { h, clear } from './dom.js';
 import { R, state } from './store.js';
 import { restoreText, restoreDocument } from '../engine/restore.js';
+import { decryptKey } from '../engine/keyfile.js';
 import { detectKind, decodeBytes, encodeText } from '../engine/text.js';
 import { baseName } from '../engine/report.js';
 import { copyText, downloadBytes, mimeFor, showToast } from './export.js';
@@ -12,7 +13,7 @@ let keyEntries = null;
 let keyLabel = 'none';
 
 export function setRestoreKeyEntries(name, entries) {
-  keyEntries = entries || null;
+  keyEntries = entries ? (entries instanceof Map ? entries : new Map(entries)) : null;
   keyLabel = name || 'none';
   refreshRestore();
 }
@@ -68,6 +69,46 @@ export function mountRestoreScreen(root) {
     h('legend', { text: 'Use placeholders from' }),
     sessionLabel,
     keyLabelEl,
+  ]);
+
+  // ---------- Restore key area ----------
+
+  const keyFile = h('input', {
+    id: 'key-file',
+    'data-testid': 'key-file',
+    type: 'file',
+    accept: '.json,application/json',
+  });
+  const keyPass = h('input', {
+    id: 'key-pass',
+    'data-testid': 'key-pass',
+    type: 'password',
+    autocomplete: 'current-password',
+  });
+  const keyUnlock = h(
+    'button',
+    { id: 'key-unlock', 'data-testid': 'key-unlock', type: 'button', disabled: true },
+    ['Unlock']
+  );
+  const keyStatus = h('p', {
+    id: 'key-status',
+    'data-testid': 'key-status',
+    class: 'restore-file-status',
+    role: 'status',
+  });
+
+  const keyCard = h('section', { class: 'restore-file-card' }, [
+    h('h2', { text: 'Use a restore key' }),
+    h('p', {
+      class: 'restore-file-hint',
+      text: 'Open a key you saved earlier. Its passphrase is never stored.',
+    }),
+    h('label', { for: 'key-file', text: 'Restore key file' }),
+    keyFile,
+    h('label', { for: 'key-pass', text: 'Passphrase' }),
+    keyPass,
+    keyUnlock,
+    keyStatus,
   ]);
 
   const inputLabel = h('label', { for: 'restore-input', text: 'Text with placeholders' });
@@ -127,6 +168,7 @@ export function mountRestoreScreen(root) {
   root.appendChild(intro);
   root.appendChild(warning);
   root.appendChild(mapChoice);
+  root.appendChild(keyCard);
   root.appendChild(inputLabel);
   root.appendChild(textarea);
   root.appendChild(actions);
@@ -134,6 +176,43 @@ export function mountRestoreScreen(root) {
   root.appendChild(stats);
   root.appendChild(unknown);
   root.appendChild(fileCard);
+
+  // ---------- Restore key unlock ----------
+
+  const refreshUnlockState = () => {
+    const hasFile = Boolean(keyFile.files && keyFile.files[0]);
+    keyUnlock.disabled = !(hasFile && keyPass.value.length > 0);
+  };
+  keyFile.addEventListener('change', refreshUnlockState);
+  keyPass.addEventListener('input', refreshUnlockState);
+
+  keyUnlock.addEventListener('click', async () => {
+    const file = keyFile.files && keyFile.files[0];
+    if (!file) return;
+    let text;
+    try {
+      text = await file.text();
+    } catch {
+      keyStatus.textContent = "That file couldn't be read.";
+      return;
+    }
+    try {
+      const entries = await decryptKey(text, keyPass.value);
+      setRestoreKeyEntries(file.name, entries);
+      keyStatus.textContent =
+        'Unlocked ' + entries.length + ' placeholders from ' + file.name + '.';
+      const keyRadioEl = document.getElementById('map-key-radio');
+      if (keyRadioEl) keyRadioEl.checked = true;
+    } catch (err) {
+      if (err && err.code === 'NOT_A_KEY') {
+        keyStatus.textContent = "This isn't a Simple PII restore key.";
+      } else {
+        keyStatus.textContent = "That passphrase doesn't unlock this key.";
+      }
+    } finally {
+      keyUnlock.disabled = false;
+    }
+  });
 
   // ---------- Pasted-text restore ----------
 
@@ -236,6 +315,14 @@ export function refreshRestore() {
     keyRadio.disabled = !hasKey;
     keyRadio.checked = hasKey ? keyRadio.checked : false;
   }
-  if (keyLabelEl) keyLabelEl.classList.toggle('is-disabled', !hasKey);
-  if (keyText) keyText.textContent = 'Restore key: ' + (hasKey ? keyLabel : 'none');
+  if (keyLabelEl) {
+    keyLabelEl.classList.toggle('is-disabled', !hasKey);
+    keyLabelEl.setAttribute('aria-disabled', hasKey ? 'false' : 'true');
+    keyLabelEl.setAttribute('data-disabled', hasKey ? 'false' : 'true');
+  }
+  if (keyText) {
+    keyText.textContent = hasKey
+      ? 'Restore key: ' + keyLabel + ' (' + keyEntries.size + ')'
+      : 'Restore key: none';
+  }
 }

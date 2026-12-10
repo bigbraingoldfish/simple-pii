@@ -1,7 +1,15 @@
 // Export step: summary of what will change, what stays, the before-you-share
 // box, the work reminder, the cleaned-file and report actions, and the toast.
 import { h, fmt } from './dom.js';
-import { R, state, exportCleaned, buildReportFor } from './store.js';
+import {
+  R,
+  state,
+  exportCleaned,
+  buildReportFor,
+  NOW,
+  markRestoreKeySaved,
+} from './store.js';
+import { encryptKey } from '../engine/keyfile.js';
 import { canExport, countsByType, summarize, reportName, reportMarkdown } from '../engine/report.js';
 import { openCheck } from './check.js';
 
@@ -314,6 +322,20 @@ export function renderExportStep(entry) {
   actions.appendChild(copyClean);
   actions.appendChild(reportJson);
   actions.appendChild(reportMd);
+  if (state.session.byToken.size > 0) {
+    actions.appendChild(
+      h(
+        'button',
+        {
+          id: 'save-key-open',
+          'data-testid': 'save-key-open',
+          type: 'button',
+          onclick: openKeyDialog,
+        },
+        ['Save restore key\u2026']
+      )
+    );
+  }
   section.appendChild(actions);
 
   // Report preview: counts and the by-type table, text only.
@@ -362,4 +384,144 @@ export function renderExportStep(entry) {
   section.appendChild(preview);
 
   return section;
+}
+
+// ---------- Save restore key dialog ----------
+
+let keyDialog = null;
+let keyRefs = null;
+let keyEscapeHandler = null;
+
+function buildKeyDialog() {
+  const pass1 = h('input', {
+    id: 'key-pass-1',
+    'data-testid': 'key-pass-1',
+    type: 'password',
+    autocomplete: 'new-password',
+  });
+  const pass2 = h('input', {
+    id: 'key-pass-2',
+    'data-testid': 'key-pass-2',
+    type: 'password',
+    autocomplete: 'new-password',
+  });
+  const error = h('p', {
+    id: 'key-error',
+    'data-testid': 'key-error',
+    role: 'alert',
+    hidden: true,
+  });
+  const cancel = h(
+    'button',
+    { id: 'key-cancel', 'data-testid': 'key-cancel', type: 'button', onclick: closeKeyDialog },
+    ['Cancel']
+  );
+  const save = h(
+    'button',
+    { id: 'key-save', 'data-testid': 'key-save', type: 'button', disabled: true },
+    ['Save key']
+  );
+
+  const dialog = h(
+    'div',
+    {
+      id: 'key-dialog',
+      'data-testid': 'key-dialog',
+      class: 'overlay',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'key-title',
+      hidden: true,
+    },
+    [
+      h('div', { class: 'dialog' }, [
+        h('h2', { id: 'key-title', text: 'Save a restore key' }),
+        h('p', {
+          class: 'key-hint',
+          text: 'There is no way to recover a forgotten passphrase.',
+        }),
+        h('label', { for: 'key-pass-1', text: 'Passphrase' }),
+        pass1,
+        h('label', { for: 'key-pass-2', text: 'Enter it again' }),
+        pass2,
+        error,
+        h('div', { class: 'dialog-actions' }, [cancel, save]),
+      ]),
+    ]
+  );
+
+  const refs = { dialog, pass1, pass2, error, cancel, save };
+  const validate = () => {
+    const p1 = pass1.value;
+    const p2 = pass2.value;
+    let message = '';
+    if (p1.length === 0) message = '';
+    else if (p1.length < 12) message = 'Use at least 12 characters.';
+    else if (p2.length > 0 && p1 !== p2) message = "The passphrases don't match.";
+    error.textContent = message;
+    error.hidden = message === '';
+    save.disabled = !(p1.length >= 12 && p2 === p1);
+  };
+  pass1.addEventListener('input', validate);
+  pass2.addEventListener('input', validate);
+
+  save.addEventListener('click', async () => {
+    const p1 = pass1.value;
+    if (!(p1.length >= 12 && pass2.value === p1)) return;
+    save.disabled = true;
+    try {
+      const text = await encryptKey(Array.from(state.session.byToken.entries()), p1, {
+        iterations: 600000,
+        now: NOW,
+      });
+      downloadBytes(
+        'simple-pii-restore-key.json',
+        new TextEncoder().encode(text),
+        'application/json'
+      );
+      markRestoreKeySaved();
+      closeKeyDialog();
+      showToast('Restore key saved.');
+    } catch {
+      save.disabled = false;
+      showToast("Sorry, that didn't work.");
+    }
+  });
+
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) event.stopPropagation();
+  });
+
+  return refs;
+}
+
+export function openKeyDialog() {
+  if (!keyDialog) {
+    keyRefs = buildKeyDialog();
+    keyDialog = keyRefs.dialog;
+    document.body.appendChild(keyDialog);
+  }
+  keyRefs.pass1.value = '';
+  keyRefs.pass2.value = '';
+  keyRefs.error.textContent = '';
+  keyRefs.error.hidden = true;
+  keyRefs.save.disabled = true;
+  keyDialog.hidden = false;
+  keyRefs.pass1.focus();
+  if (!keyEscapeHandler) {
+    keyEscapeHandler = (event) => {
+      if (event.key === 'Escape' && keyDialog && !keyDialog.hidden) {
+        event.preventDefault();
+        closeKeyDialog();
+      }
+    };
+    document.addEventListener('keydown', keyEscapeHandler, true);
+  }
+}
+
+export function closeKeyDialog() {
+  if (!keyDialog) return;
+  keyDialog.hidden = true;
+  keyRefs.pass1.value = '';
+  keyRefs.pass2.value = '';
 }

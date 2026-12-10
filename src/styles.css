@@ -1525,11 +1525,76 @@ body {
   font-size: 13px;
 }
 
-#restore-file {
+#restore-file,
+#key-file,
+#key-pass {
   display: block;
   margin-top: 4px;
   color: var(--text);
   font: inherit;
+}
+
+#key-file,
+#key-pass {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+#key-dialog label {
+  display: block;
+  margin: 12px 0 4px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+#key-dialog input {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.key-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#key-error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+#key-unlock {
+  margin-top: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+#key-unlock[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#key-status {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
 }
 
 .restore-file-status {
