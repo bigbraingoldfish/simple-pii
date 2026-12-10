@@ -1213,3 +1213,174 @@ body {
 #export-ready-note {
   color: var(--ok);
 }
+
+/* ---------- Export step (UI-E5) ---------- */
+
+#export-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+}
+
+#export-summary {
+  font-size: 15px;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+
+.export-types {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.export-type {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 96px;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.export-type-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: right;
+  color: var(--text-2);
+}
+
+.export-type-treatment {
+  color: var(--muted);
+}
+
+#export-kept {
+  color: var(--text-2);
+  margin: 0;
+}
+
+#residual-risk {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--warn);
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 12px 16px;
+}
+
+#residual-risk h3,
+#report-preview h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+#residual-risk ul {
+  margin: 0 0 8px 18px;
+  padding: 0;
+  color: var(--text-2);
+}
+
+.residual-reminder {
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 6px;
+}
+
+#residual-language {
+  color: var(--warn);
+  margin: 0;
+}
+
+#work-reminder {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 12px 16px;
+}
+
+#work-reminder a {
+  color: var(--accent);
+}
+
+#report-preview {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 12px 16px;
+}
+
+.report-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.report-summary dt {
+  color: var(--muted);
+}
+
+.report-summary dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+#report-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+#report-preview th,
+#report-preview td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.export-actions button {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+#download-clean {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.export-actions button[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+.toast[hidden] {
+  display: none;
+}

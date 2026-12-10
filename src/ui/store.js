@@ -17,9 +17,16 @@ import {
 } from '../engine/scan.js';
 import { parseCsv } from '../engine/csv.js';
 import { guessHeader } from '../engine/columns.js';
-import { lineEndingOf } from '../engine/text.js';
+import { lineEndingOf, encodeText } from '../engine/text.js';
 import { createSession, assignPlaceholders, treatmentOf } from '../engine/treat.js';
-import { summarize, countsByType, canExport, cleanName } from '../engine/report.js';
+import {
+  summarize,
+  countsByType,
+  canExport,
+  cleanName,
+  sha256Hex,
+  buildReport,
+} from '../engine/report.js';
 import { renderDataset } from '../engine/treat.js';
 import { fmt } from './dom.js';
 
@@ -82,6 +89,7 @@ async function loadBytesInto(name, bytes, opts) {
   const loaded = loadDataset(name, bytes, R, { forceKind: opts.forceKind });
   if (loaded.error) return { error: loaded.error, text: loaded.text };
   const ds = loaded.dataset;
+  ds.sha256 = await sha256Hex(bytes);
   let scanned;
   try {
     scanned = await scanAsync(
@@ -395,8 +403,7 @@ export function canExportActive() {
   return e ? canExport(e.detections, R) : { ok: false, mustDecide: 0 };
 }
 
-export async function exportCleaned() {
-  const entry = activeEntry();
+async function exportEntry(entry) {
   const gate = entry ? canExport(entry.detections, R) : { ok: false, mustDecide: 0 };
   if (!gate.ok) {
     const n = gate.mustDecide || 0;
@@ -410,8 +417,34 @@ export async function exportCleaned() {
   return {
     name: cleanName(entry.ds.name),
     text,
-    bytes: new TextEncoder().encode(text).length,
+    bytes: encodeText(text, entry.ds.bom),
   };
+}
+
+export async function exportCleaned() {
+  return exportEntry(activeEntry());
+}
+
+export async function buildReportFor(entry) {
+  if (!entry) return null;
+  const out = await exportEntry(entry);
+  const outputSha = await sha256Hex(out.bytes);
+  const inputSha = entry.ds.sha256 || (await sha256Hex(entry.ds.text));
+  const report = buildReport({
+    ds: entry.ds,
+    detections: entry.detections,
+    columns: entry.columns,
+    treatments: state.treatments,
+    nonEnglish: entry.nonEnglish,
+    now: NOW,
+    inputSha256: inputSha,
+    output: { name: out.name, bytes: out.bytes.length, sha256: outputSha },
+    restoreKeySaved: false,
+    termsCount: state.terms.length,
+    version: '1.0.0',
+    R,
+  });
+  return { report, text: out.text, bytes: out.bytes };
 }
 
 export function resetAll() {

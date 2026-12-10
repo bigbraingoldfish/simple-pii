@@ -314,7 +314,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e4-check.spec.js`, expect exit code 0; the test loads the tickets and email samples, works the Check these drawer with keyboard keys, asserts the export gate through `window.__pii` and the Export step message, adds and removes terms, and selects text to start a term, checking exact counts, texts, and placeholders.
   - **If this fails, the user sees:** Uncertain card numbers can be exported without a decision, the Check these list ignores the keyboard, or added terms are not hidden.
 
-- [ ] `UI-E5` | HIGH | Export: summary, kept items, before-you-share box, work reminder, cleaned download and copy, JSON and Markdown reports, and toasts (branch: `phase/ui-e5`)
+- [x] `UI-E5` | HIGH | Export: summary, kept items, before-you-share box, work reminder, cleaned download and copy, JSON and Markdown reports, and toasts (branch: `phase/ui-e5`)
 
   > Test: Load the Customer list sample, open Export, download the cleaned file, and confirm it is named `customer-list-clean.csv` and the report downloads next to it.
 
