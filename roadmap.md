@@ -785,7 +785,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e9-reserve.spec.js`, expect exit code 0; the test cleans and restores text with a literal placeholder and with case variants, in the engine, in the same tab and through a restore key, and compares the result with the original.
   - **If this fails, the user sees:** Text that already contained [EMAIL_1] comes back with another person's email in it.
 
-- [ ] `CORE-E10` | HIGH | No detected value in a JSON field name, the report, the saved choices, the rules file or the test output (branch: `phase/core-e10`)
+- [x] `CORE-E10` | HIGH | No detected value in a JSON field name, the report, the saved choices, the rules file or the test output (branch: `phase/core-e10`)
 
   > Test: Load a JSON file that uses an email as a field name, download the cleaned file, the reports and the rules file, and confirm the email appears in none of them while Restore puts it back.
 

@@ -106,6 +106,27 @@ test('the Review step lists findings, shows highlights, and follows treatments',
     .selectOption('placeholder');
   expect(await cellText(page, 1, 4)).toBe('[EMAIL_1]');
 
+  // The export API now applies the export gate: resolve the uncertain card
+  // number the tickets sample ships with before reading the cleaned text.
+  await page.evaluate(() => {
+    const restricted = [
+      'SECRET',
+      'GIFT_CARD',
+      'CARD_NUMBER',
+      'CARD_CVV',
+      'PIN',
+      'IBAN',
+      'BANK_ACCOUNT',
+      'SSN',
+      'NINO',
+    ];
+    for (const d of window.__pii.detections()) {
+      if (d.status === 'pending' && restricted.includes(d.type)) {
+        window.__pii.decide(d.id, 'apply');
+      }
+    }
+  });
+
   expect(await page.evaluate(() => window.__pii.output().text)).toContain('[EMAIL_1]');
   expect(await page.evaluate(() => window.__pii.output().name)).toBe('support-tickets-clean.csv');
 

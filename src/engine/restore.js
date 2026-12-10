@@ -125,7 +125,7 @@ export function restoreDocument(kind, text, map, R, options = {}) {
   }
   if (kind === 'json' || kind === 'jsonl') {
     const s = text == null ? '' : String(text);
-    const parsed = parseJsonLiterals(s, kind);
+    const parsed = parseJsonLiterals(s, kind, { keys: true });
     if (parsed.error) return restoreText(s, map, R, opts);
     let restored = 0;
     const unknown = [];
@@ -145,8 +145,23 @@ export function restoreDocument(kind, text, map, R, options = {}) {
       }
       if (r.text !== original) replacements.set(i, r.text);
     }
+    const keys = parsed.keys || [];
+    const keyReplacements = new Map();
+    for (let k = 0; k < keys.length; k += 1) {
+      const key = keys[k];
+      const original = String(key.value);
+      const r = restoreText(original, map, R, opts);
+      restored += r.restored;
+      for (const u of r.unknown) {
+        if (!seen.has(u)) {
+          seen.add(u);
+          unknown.push(u);
+        }
+      }
+      if (r.text !== original) keyReplacements.set(k, r.text);
+    }
     return {
-      text: writeJson(s, parsed.literals, replacements),
+      text: writeJson(s, parsed.literals, replacements, keys, keyReplacements),
       restored,
       unknown,
     };

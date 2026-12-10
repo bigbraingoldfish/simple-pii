@@ -21,6 +21,7 @@ import {
   removeTerm as removeTermStore,
   termsSnapshot,
   canExportActive,
+  canExportFor,
   exportCleaned as exportCleanedStore,
   buildReportFor,
   sessionRestoreMap,
@@ -29,7 +30,7 @@ import { openCheck, isCheckOpen } from './ui/check.js';
 import { openTermDialog } from './ui/terms.js';
 import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
 import { renderDataset } from './engine/treat.js';
-import { cleanName } from './engine/report.js';
+import { cleanName, canExport } from './engine/report.js';
 import { restoreText } from './engine/restore.js';
 import { mountSettings, openSettings } from './ui/settings.js';
 import { mountAboutScreen, scrollToAboutSection } from './ui/about.js';
@@ -303,8 +304,8 @@ Object.assign(window.__pii, {
     refresh();
     return effective;
   },
-  setColumnMode(col, mode) {
-    const entry = activeEntry();
+  setColumnMode(col, mode, id = state.activeId) {
+    const entry = datasetEntry(id);
     if (!entry) return null;
     const result = setColumnModeStore(entry, col, mode);
     refresh();
@@ -337,11 +338,11 @@ Object.assign(window.__pii, {
   terms() {
     return termsSnapshot();
   },
-  canExport() {
-    return canExportActive();
+  canExport(id = state.activeId) {
+    return canExportFor(id);
   },
-  exportCleaned() {
-    return exportCleanedStore();
+  exportCleaned(id = state.activeId) {
+    return exportCleanedStore(id);
   },
   async report(id = state.activeId) {
     const entry = datasetEntry(id);
@@ -364,8 +365,22 @@ Object.assign(window.__pii, {
     const entry = datasetEntry(id);
     if (!entry) return null;
     const ds = entry.ds;
+    const gate = canExport(entry.detections, R);
+    if (!gate.ok) {
+      return {
+        ok: false,
+        code: 'EXPORT_BLOCKED',
+        mustDecide: gate.mustDecide,
+        name: null,
+        text: null,
+        bytes: 0,
+      };
+    }
     const text = renderDataset(ds, entry.detections, state.treatments, R);
     return {
+      ok: true,
+      code: null,
+      mustDecide: 0,
       name: cleanName(ds.name),
       text,
       bytes: new TextEncoder().encode(text).length,

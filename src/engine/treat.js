@@ -338,7 +338,23 @@ export function renderDataset(ds, detections, treatments, R) {
       const rendered = renderString(original, groupDets, treatments, R);
       if (rendered !== original) replacements.set(litIndex, rendered);
     }
-    return writeJson(ds.text, literals, replacements);
+    // Field names are rendered against their own key span, never a literal.
+    const keys = ds.keys || [];
+    const keyGroups = new Map();
+    for (const d of detections) {
+      if (d.keyIndex == null) continue;
+      if (!keyGroups.has(d.keyIndex)) keyGroups.set(d.keyIndex, []);
+      keyGroups.get(d.keyIndex).push(d);
+    }
+    const keyReplacements = new Map();
+    for (const [keyIndex, groupDets] of keyGroups.entries()) {
+      const key = keys[keyIndex];
+      if (!key) continue;
+      const original = String(key.value);
+      const rendered = renderString(original, groupDets, treatments, R);
+      if (rendered !== original) keyReplacements.set(keyIndex, rendered);
+    }
+    return writeJson(ds.text, literals, replacements, keys, keyReplacements);
   }
   return renderString(ds.text, detections, treatments, R);
 }
