@@ -1159,9 +1159,105 @@ body {
   padding: 0;
 }
 
-#export-blocked {
+#export-blocked-reason {
   color: var(--danger);
   font-weight: 600;
+}
+
+.button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-primary[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#go-export.button-primary,
+.export-primary-actions .button-primary {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  font: inherit;
+}
+
+.export-primary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.export-primary-actions button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.export-primary-actions .button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.export-blocked-reason {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--danger);
+  font-weight: 600;
+  margin: 0;
+}
+
+.export-blocked-reason[hidden] {
+  display: none;
+}
+
+#export-headline {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.export-details {
+  display: grid;
+  gap: 8px;
+}
+
+.export-details[hidden] {
+  display: none;
+}
+
+#export-details-toggle {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.stepper-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stepper-hint[hidden] {
+  display: none;
 }
 
 /* Add-a-term dialog layout */
@@ -1223,9 +1319,9 @@ body {
   max-width: 760px;
 }
 
-#export-summary {
-  font-size: 15px;
-  color: var(--text);
+#export-headline {
+  font-size: 16px;
+  font-weight: 600;
   margin: 0 0 8px;
 }
 
@@ -1354,12 +1450,6 @@ body {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-}
-
-#download-clean {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
 }
 
 .export-actions button[disabled] {

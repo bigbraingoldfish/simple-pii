@@ -391,7 +391,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
 
     // ---------- Part B: export the tickets ----------
     await page.getByTestId('step-export').click();
-    await expect(page.getByTestId('export-blocked')).toBeHidden();
+    await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
     await expect(page.getByTestId('download-clean')).toBeEnabled();
     await expect(page.getByTestId('download-report-json')).toBeEnabled();
     await page.setViewportSize({ width: 900, height: 800 });
@@ -433,7 +433,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
       const reportName = sample.file.replace(/\.[^.]+$/, '-report.json');
       await loadSampleThroughUi(page, sample.key, sample.file);
       await page.getByTestId('step-export').click();
-      await expect(page.getByTestId('export-blocked')).toBeHidden();
+      await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
       const clean = await downloadTo(
         page,
         'download-clean',

@@ -69,8 +69,8 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
   await expect(page.getByTestId('copy-clean')).toBeDisabled();
   await expect(page.getByTestId('download-report-json')).toBeDisabled();
   await expect(page.getByTestId('download-report-md')).toBeDisabled();
-  await expect(page.getByTestId('export-blocked')).toHaveText(
-    'Decide on 1 item before exporting.'
+  await expect(page.getByTestId('export-blocked-reason')).toContainText(
+    'Decide on 1 item first'
   );
 
   // ---------- 2. Decide: apply the near-miss card, ignore the two names ----------
@@ -82,19 +82,21 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
     ok: true,
     mustDecide: 0,
   });
-  await expect(page.getByTestId('export-blocked')).toBeHidden();
+  await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
   await expect(page.getByTestId('download-clean')).toBeEnabled();
   await expect(page.getByTestId('copy-clean')).toBeEnabled();
   await expect(page.getByTestId('download-report-json')).toBeEnabled();
   await expect(page.getByTestId('download-report-md')).toBeEnabled();
 
   // ---------- 3. Summary and kept line ----------
-  await expect(page.getByTestId('export-summary')).toHaveText(
-    "We'll change 117 of 119 items in support-tickets.csv."
+  await expect(page.getByTestId('export-headline')).toHaveText(
+    "We'll change 117 of 119 items"
   );
   await expect(page.getByTestId('export-kept')).toHaveText(
     'Kept as they are: 2 (0 not sure, 2 you chose to keep).'
   );
+  await page.getByTestId('export-details-toggle').click();
+  await expect(page.getByTestId('export-details-toggle')).toHaveText('Hide details');
   const types = await page
     .locator('[data-testid="export-type"]')
     .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-type')));
@@ -114,7 +116,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
     'href',
     '#/about'
   );
-  const previewText = await page.getByTestId('report-preview').innerText();
+  const previewText = await page.getByTestId('export-details').innerText();
   expect(previewText).toContain('By type');
 
   // ---------- 5. Clean download ----------

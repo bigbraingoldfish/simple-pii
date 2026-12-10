@@ -22,8 +22,8 @@ import {
   setDelimiter,
   setHeaderOverride,
 } from './store.js';
-import { renderReviewStep } from './review.js';
-import { mountCheckPanel, syncCheck } from './check.js';
+import { renderReviewStep, setReviewStepHandlers } from './review.js';
+import { mountCheckPanel, syncCheck, openCheck } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
 import { maybeStartTour } from './tour.js';
 import { renderExportStep, mountToast } from './export.js';
@@ -97,6 +97,13 @@ export function mountCleanScreen(root) {
     stepExport,
   ]);
 
+  const stepperHint = h('p', {
+    id: 'stepper-hint',
+    'data-testid': 'stepper-hint',
+    class: 'stepper-hint',
+    text: 'Start by adding a file or trying a sample',
+  });
+
   stepAdd.addEventListener('click', () => setStep('add'));
   stepReview.addEventListener('click', () => {
     if (!stepReview.disabled) setStep('review');
@@ -153,7 +160,7 @@ export function mountCleanScreen(root) {
 
   const layout = h('div', { class: 'clean-layout' }, [
     sidebar,
-    h('div', { class: 'clean-main' }, [stepper, addStep, reviewStep, exportStep, progress]),
+    h('div', { class: 'clean-main' }, [stepperHint, stepper, addStep, reviewStep, exportStep, progress]),
   ]);
 
   root.appendChild(layout);
@@ -161,6 +168,8 @@ export function mountCleanScreen(root) {
   document.body.appendChild(renderPasteDialog());
 
   setupHandlers({ pickFile, onFiles, onSample, onPaste, onOpenAsText, onCancel });
+
+  setReviewStepHandlers({ onExport: () => setStep('export'), onOpenCheck: () => openCheck() });
 
   mountCheckPanel();
   mountTermDialog({ refresh });
@@ -255,14 +264,31 @@ export function refresh() {
   }
   if (stepReview) {
     stepReview.disabled = state.datasets.length === 0;
+    if (state.datasets.length === 0) {
+      stepReview.setAttribute('title', 'Add a file first');
+      stepReview.setAttribute('aria-description', 'Add a file first');
+    } else {
+      stepReview.removeAttribute('title');
+      stepReview.removeAttribute('aria-description');
+    }
     if (state.step === 'review' && entry) stepReview.setAttribute('aria-current', 'step');
     else stepReview.removeAttribute('aria-current');
   }
   if (stepExport) {
     stepExport.disabled = !entry;
+    if (!entry) {
+      stepExport.setAttribute('title', 'Add a file first');
+      stepExport.setAttribute('aria-description', 'Add a file first');
+    } else {
+      stepExport.removeAttribute('title');
+      stepExport.removeAttribute('aria-description');
+    }
     if (state.step === 'export' && entry) stepExport.setAttribute('aria-current', 'step');
     else stepExport.removeAttribute('aria-current');
   }
+
+  const hint = document.getElementById('stepper-hint');
+  if (hint) hint.hidden = state.datasets.length > 0;
   if (badge) {
     const pending = pendingCount(entry);
     badge.textContent = String(pending);
