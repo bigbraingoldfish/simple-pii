@@ -1602,3 +1602,32 @@ body {
   color: var(--text-2);
   font-size: 13px;
 }
+
+/* Settings dialog */
+.dialog .field-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 16px;
+}
+
+.dialog .field-row.inline {
+  display: inline-flex;
+  margin: 0 0 8px;
+}
+
+.dialog h3 {
+  font-size: 15px;
+  margin: 16px 0 8px;
+}
+
+.dialog .dialog-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#saved-choices-note {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+}

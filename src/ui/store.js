@@ -16,7 +16,8 @@ import {
   decisionKey,
 } from '../engine/scan.js';
 import { parseCsv } from '../engine/csv.js';
-import { guessHeader } from '../engine/columns.js';
+import { guessHeader, normalizeHeader } from '../engine/columns.js';
+import { fieldHeader } from '../engine/json.js';
 import { lineEndingOf, encodeText } from '../engine/text.js';
 import { createSession, assignPlaceholders, treatmentOf } from '../engine/treat.js';
 import {
@@ -38,9 +39,59 @@ export const NOW = params().get('now') || new Date().toISOString();
 
 const defaults = Object.fromEntries(R.catalog.map((c) => [c.type, c.default]));
 
+const CHOICES_KEY = 'simple-pii:choices:v1';
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validColumnMode(mode) {
+  return mode === 'TEXT' || mode === 'SKIP' || R.byType.has(mode);
+}
+
+function readStoredChoices() {
+  const empty = { treatments: {}, columns: {} };
+  let raw;
+  try {
+    raw = localStorage.getItem(CHOICES_KEY);
+  } catch {
+    return empty;
+  }
+  if (!raw) return empty;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return empty;
+  }
+  if (!isPlainObject(parsed)) return empty;
+
+  const treatments = {};
+  if (isPlainObject(parsed.treatments)) {
+    for (const [type, value] of Object.entries(parsed.treatments)) {
+      const cat = R.byType.get(type);
+      if (cat && Array.isArray(cat.allowed) && cat.allowed.includes(value)) {
+        treatments[type] = value;
+      }
+    }
+  }
+
+  const columns = {};
+  if (isPlainObject(parsed.columns)) {
+    for (const [key, value] of Object.entries(parsed.columns)) {
+      if (typeof value === 'string' && validColumnMode(value)) columns[key] = value;
+    }
+  }
+
+  return { treatments, columns };
+}
+
 export const state = {
   session: createSession(),
   treatments: { ...defaults },
+  remember: true,
+  chosenTreatments: {},
+  savedColumns: {},
   datasets: [],
   activeId: null,
   decisions: {},
@@ -54,6 +105,48 @@ export const state = {
   headerOverride: {},
   restoreKeySaved: false,
 };
+
+// Re-apply the choices stored on this computer to the current state. Used at
+// module init and whenever the session is reset without clearing saved data.
+function applyStoredChoices() {
+  const stored = readStoredChoices();
+  state.chosenTreatments = { ...stored.treatments };
+  state.savedColumns = { ...stored.columns };
+  state.treatments = defaultTreatments();
+  for (const [type, treatment] of Object.entries(stored.treatments)) {
+    state.treatments[type] = treatment;
+  }
+}
+
+// Apply the choices stored on this computer before the first render.
+applyStoredChoices();
+
+function persistChoices() {
+  if (!state.remember) return;
+  try {
+    localStorage.setItem(
+      CHOICES_KEY,
+      JSON.stringify({
+        treatments: { ...state.chosenTreatments },
+        columns: { ...state.savedColumns },
+      })
+    );
+  } catch {
+    /* storage unavailable: choices still apply to this tab */
+  }
+}
+
+export function setRemember(on) {
+  state.remember = Boolean(on);
+  return state.remember;
+}
+
+export function choicesSnapshot() {
+  return {
+    treatments: { ...state.chosenTreatments },
+    columns: { ...state.savedColumns },
+  };
+}
 
 export function markRestoreKeySaved() {
   state.restoreKeySaved = true;
@@ -118,7 +211,9 @@ async function loadBytesInto(name, bytes, opts) {
     detections: scanned.detections,
     columns: scanned.columns,
     nonEnglish: scanned.nonEnglish,
+    savedColumnCount: 0,
   };
+  applySavedColumns(entry);
   state.datasets.push(entry);
   state.activeId = ds.id;
   state.step = 'review';
@@ -136,6 +231,8 @@ export function setTreatment(type, treatment) {
     return treatmentOf(type, state.treatments, R);
   }
   state.treatments[type] = treatment;
+  state.chosenTreatments[type] = treatment;
+  persistChoices();
   return treatment;
 }
 
@@ -186,6 +283,14 @@ export function ignoreEverywhereOn(entry, detId) {
   return summaryOf(entry);
 }
 
+function choiceKeyForColumn(entry, column) {
+  const ds = entry.ds;
+  if (ds.kind === 'json' || ds.kind === 'jsonl') {
+    return normalizeHeader(fieldHeader(column.path == null ? '' : column.path));
+  }
+  return normalizeHeader(column.name == null ? '' : column.name);
+}
+
 export function setColumnMode(entry, key, mode) {
   if (!entry) return null;
   const ds = entry.ds;
@@ -195,7 +300,131 @@ export function setColumnMode(entry, key, mode) {
   if (mode === 'auto') delete state.modes[ds.id][modeKey];
   else state.modes[ds.id][modeKey] = mode;
   rescanEntry(entry);
+
+  const column = (entry.columns || []).find((c) =>
+    isTable ? c.index === modeKey : c.path === modeKey
+  );
+  if (column) {
+    const k = choiceKeyForColumn(entry, column);
+    if (mode === 'auto') delete state.savedColumns[k];
+    else state.savedColumns[k] = mode;
+    persistChoices();
+  }
   return summaryOf(entry);
+}
+
+export function applySavedColumns(entry) {
+  if (!entry || !Array.isArray(entry.columns)) {
+    if (entry) entry.savedColumnCount = 0;
+    return 0;
+  }
+  const matches = [];
+  for (const column of entry.columns) {
+    const key = choiceKeyForColumn(entry, column);
+    if (Object.prototype.hasOwnProperty.call(state.savedColumns, key)) {
+      matches.push({ column, mode: state.savedColumns[key] });
+    }
+  }
+  if (!matches.length) {
+    entry.savedColumnCount = 0;
+    return 0;
+  }
+  if (!state.modes[entry.ds.id]) state.modes[entry.ds.id] = {};
+  for (const { column, mode } of matches) {
+    state.modes[entry.ds.id][column.index ?? column.path] = mode;
+  }
+  rescanEntry(entry);
+  entry.savedColumnCount = matches.length;
+  return matches.length;
+}
+
+export function rulesFilePayload({ includeTerms = false } = {}) {
+  const payload = {
+    format: 'simple-pii-team-rules',
+    version: 1,
+    treatments: { ...state.chosenTreatments },
+    columns: { ...state.savedColumns },
+  };
+  if (includeTerms) {
+    payload.terms = state.terms.map((t) => ({ text: t.text, type: t.type }));
+  }
+  return payload;
+}
+
+export async function importRulesText(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(text == null ? '' : text));
+  } catch {
+    return { ok: false };
+  }
+  if (!isPlainObject(parsed)) return { ok: false };
+  if (parsed.format !== 'simple-pii-team-rules' || parsed.version !== 1) {
+    return { ok: false };
+  }
+
+  let treatments = 0;
+  let columns = 0;
+  let terms = 0;
+
+  if (isPlainObject(parsed.treatments)) {
+    for (const [type, value] of Object.entries(parsed.treatments)) {
+      const cat = R.byType.get(type);
+      if (!cat || !Array.isArray(cat.allowed) || !cat.allowed.includes(value)) continue;
+      state.treatments[type] = value;
+      state.chosenTreatments[type] = value;
+      treatments += 1;
+    }
+  }
+
+  if (isPlainObject(parsed.columns)) {
+    for (const [key, value] of Object.entries(parsed.columns)) {
+      if (typeof value !== 'string' || !validColumnMode(value)) continue;
+      state.savedColumns[key] = value;
+      columns += 1;
+    }
+  }
+
+  if (Array.isArray(parsed.terms)) {
+    for (const item of parsed.terms) {
+      if (!item || typeof item !== 'object') continue;
+      const trimmed = String(item.text == null ? '' : item.text).trim();
+      if (!trimmed) continue;
+      const type = R.byType.has(item.type) ? item.type : 'TERM';
+      const lower = trimmed.toLowerCase();
+      const existing = state.terms.find((t) => t.text.toLowerCase() === lower);
+      if (existing) existing.type = type;
+      else state.terms.push({ text: trimmed, type });
+      terms += 1;
+    }
+  }
+
+  for (const entry of state.datasets) {
+    applySavedColumns(entry);
+    rescanEntry(entry);
+  }
+  persistChoices();
+
+  return { ok: true, treatments, columns, terms };
+}
+
+export function clearSavedData() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (String(key).startsWith('simple-pii:')) localStorage.removeItem(key);
+    }
+  } catch {
+    /* storage unavailable: nothing to clear */
+  }
+  state.treatments = defaultTreatments();
+  state.chosenTreatments = {};
+  state.savedColumns = {};
+  state.remember = true;
+  state.modes = {};
+  for (const entry of state.datasets) {
+    entry.savedColumnCount = 0;
+    rescanEntry(entry);
+  }
 }
 
 export function reparseTable(entry, { delimiter, header } = {}) {
@@ -462,10 +691,12 @@ export function resetAll() {
   state.terms = [];
   state.modes = {};
   state.step = 'add';
-  state.treatments = defaultTreatments();
   state.view = 'original';
   state.filterChanged = false;
   state.page = 1;
   state.headerOverride = {};
   state.restoreKeySaved = false;
+  // Saved settings survive a reset: re-apply the stored choices and leave the
+  // person's remember-off choice alone.
+  applyStoredChoices();
 }
