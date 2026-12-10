@@ -29,6 +29,7 @@ import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js
 import { renderDataset } from './engine/treat.js';
 import { cleanName } from './engine/report.js';
 import { restoreText } from './engine/restore.js';
+import { mountSettings, openSettings } from './ui/settings.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -80,6 +81,10 @@ const SUN_SVG =
 const MOON_SVG =
   '<svg class="icon-moon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">' +
   '<path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+
+const GEAR_SVG =
+  '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">' +
+  '<path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9 3.5-1.9-.6a7.2 7.2 0 0 0-.6-1.5l1-1.7-2.2-2.2-1.7 1a7.2 7.2 0 0 0-1.5-.6L13.5 4h-3l-.6 1.9c-.5.1-1 .3-1.5.6l-1.7-1-2.2 2.2 1 1.7c-.3.5-.5 1-.6 1.5L2 12v3l1.9.6c.1.5.3 1 .6 1.5l-1 1.7 2.2 2.2 1.7-1c.5.3 1 .5 1.5.6l.6 1.9h3l.6-1.9c.5-.1 1-.3 1.5-.6l1.7 1 2.2-2.2-1-1.7c.3-.5.5-1 .6-1.5L22 15z"/></svg>';
 
 const ROUTES = new Map([
   ['', 'screen-clean'],
@@ -143,6 +148,9 @@ function mount() {
     '"/></svg>' +
     '<span>Offline \u00b7 nothing leaves this tab</span>' +
     '</button>' +
+    '<button id="settings-open" data-testid="settings-open" type="button" aria-label="Settings">' +
+    GEAR_SVG +
+    '</button>' +
     '<button id="theme-toggle" data-testid="theme-toggle" type="button" aria-label="Switch to dark theme">' +
     SUN_SVG +
     MOON_SVG +
@@ -182,6 +190,10 @@ function mount() {
     location.hash = '#/about';
     route();
   });
+
+  mountSettings(refresh);
+  const settingsOpen = document.getElementById('settings-open');
+  settingsOpen.addEventListener('click', () => openSettings());
 
   window.addEventListener('hashchange', route);
   route();

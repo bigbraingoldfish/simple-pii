@@ -397,7 +397,7 @@
   - **How we'll check:** run `npx playwright test tests/auth-e1-key.spec.js`, expect exit code 0; the test round trips keys in Node with right and wrong passphrases, saves a key through the dialog after checking its validation messages, decrypts the downloaded file, and unlocks it in a fresh browser context to restore a placeholder.
   - **If this fails, the user sees:** A restore key cannot be saved, a saved key does not unlock with the right passphrase, or a key opens with a wrong one.
 
-- [ ] `UI-E7` | MEDIUM | Remembered choices and team rules: settings dialog, saved treatments and column modes, rules file export and import, and clearing saved data (branch: `phase/ui-e7`)
+- [x] `UI-E7` | MEDIUM | Remembered choices and team rules: settings dialog, saved treatments and column modes, rules file export and import, and clearing saved data (branch: `phase/ui-e7`)
 
   > Test: Change the Email address treatment to Mask, reload the page, and confirm Email address is still set to Mask.
 

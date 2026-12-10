@@ -132,6 +132,12 @@ export function mountCleanScreen(root) {
         'data-testid': 'language-warning',
         hidden: true,
       }),
+      h('p', {
+        id: 'saved-choices-note',
+        'data-testid': 'saved-choices-note',
+        class: 'saved-choices-note',
+        hidden: true,
+      }),
       reviewBody,
     ]
   );
@@ -303,6 +309,14 @@ export function refresh() {
     if (languageWarning) {
       languageWarning.textContent = R.notices.languageWarning;
       languageWarning.hidden = !entry.nonEnglish;
+    }
+
+    const savedNote = document.getElementById('saved-choices-note');
+    if (savedNote) {
+      const count = entry.savedColumnCount || 0;
+      savedNote.textContent =
+        'Used your saved choices for ' + count + ' ' + (count === 1 ? 'column' : 'columns') + '.';
+      savedNote.hidden = !(count > 0);
     }
 
     const body = document.getElementById('review-body');
