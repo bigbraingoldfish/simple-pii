@@ -704,7 +704,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e14-language.spec.js`, expect exit code 0; the test reads the popover reason, the Export kept line and the trust line, checks the icon titles, computes contrast for the header controls in both themes, and measures each tour card's distance from its control.
   - **If this fails, the user sees:** The reason for a finding reads like code, the page claims nothing is saved while offering to remember choices, and the dark theme's controls are hard to see.
 
-- [ ] `INT-E3` | HIGH | Round check: the main flow in four clicks on every sample, outputs unchanged, zero network requests, both themes, and the README brought up to date (branch: `phase/int-e3`)
+- [x] `INT-E3` | HIGH | Round check: the main flow in four clicks on every sample, outputs unchanged, zero network requests, both themes, and the README brought up to date (branch: `phase/int-e3`)
 
   > Test: From a fresh page, open the tickets sample, open Check these, decide the one required item, and download the cleaned file from the panel: four clicks, no scrolling, in both themes.
 

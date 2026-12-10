@@ -1,6 +1,6 @@
 // Export step: summary of what will change, what stays, the before-you-share
 // box, the work reminder, the cleaned-file and report actions, and the toast.
-import { h, fmt } from './dom.js';
+import { h, fmt, trapFocusTab } from './dom.js';
 import {
   R,
   state,
@@ -541,6 +541,8 @@ export function openKeyDialog() {
       if (event.key === 'Escape' && keyDialog && !keyDialog.hidden) {
         event.preventDefault();
         closeKeyDialog();
+      } else if (event.key === 'Tab' && keyDialog && !keyDialog.hidden) {
+        trapFocusTab(keyDialog, event);
       }
     };
     document.addEventListener('keydown', keyEscapeHandler, true);
@@ -552,4 +554,6 @@ export function closeKeyDialog() {
   keyDialog.hidden = true;
   keyRefs.pass1.value = '';
   keyRefs.pass2.value = '';
+  const opener = document.getElementById('save-key-open');
+  if (opener && opener.isConnected) opener.focus();
 }

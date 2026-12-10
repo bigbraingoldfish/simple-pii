@@ -13,6 +13,13 @@ npm start
 
 The built `dist/index.html` can also be opened directly from disk (`file://`): all JavaScript, CSS, rules, the name lexicon, and the samples are inlined, and the page makes no network requests.
 
+## Clean a file
+
+1. Open http://localhost:4111/ and drop in a file, paste text, or choose one of the four samples.
+2. Review the findings; choose how each type is changed.
+3. Press **Check these** to decide anything uncertain, then **Download cleaned file** in that panel (or press **Next: Export**).
+4. On Export, download the cleaned file, copy the cleaned text, or download a JSON or Markdown report.
+
 ## Before you use it at work
 
 ### Before you start
@@ -47,6 +54,7 @@ Open the **About & safety** page (`#/about`), find the **Check it yourself** sec
 ```
 npm test
 npx playwright test tests/int-e2-e2e.spec.js
+npx playwright test tests/int-e3-round.spec.js
 ```
 
 The suite uses `@playwright/test` and expects the Chromium build it installs. Tests run against the local server started by `npm start`.
