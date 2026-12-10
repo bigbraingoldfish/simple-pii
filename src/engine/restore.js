@@ -2,6 +2,14 @@ import { detectDelimiter, parseCsv, serializeCsv } from './csv.js';
 import { parseJsonLiterals, writeJson } from './json.js';
 
 const PLACEHOLDER_SOURCE = '\\[([A-Z]+)_(\\d+)\\]';
+const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+
+function wholePlaceholder(value, R) {
+  const source = R && R.placeholderRe ? R.placeholderRe.source : PLACEHOLDER_SOURCE;
+  const re = new RegExp('^(?:' + source + ')$');
+  const match = re.exec(String(value == null ? '' : value));
+  return match ? match[0] : null;
+}
 
 function placeholderRegex(R) {
   if (R && R.placeholderRe) {
@@ -131,6 +139,7 @@ export function restoreDocument(kind, text, map, R, options = {}) {
     const unknown = [];
     const seen = new Set();
     const replacements = new Map();
+    const rawReplacements = new Map();
     for (let i = 0; i < parsed.literals.length; i += 1) {
       const lit = parsed.literals[i];
       if (lit.kind !== 'string') continue;
@@ -143,7 +152,15 @@ export function restoreDocument(kind, text, map, R, options = {}) {
           unknown.push(u);
         }
       }
-      if (r.text !== original) replacements.set(i, r.text);
+      if (r.text !== original) {
+        const isWhole =
+          wholePlaceholder(lit.value, R) !== null &&
+          r.restored === 1 &&
+          r.unknown.length === 0 &&
+          JSON_NUMBER.test(r.text);
+        if (isWhole) rawReplacements.set(i, r.text);
+        else replacements.set(i, r.text);
+      }
     }
     const keys = parsed.keys || [];
     const keyReplacements = new Map();
@@ -161,7 +178,14 @@ export function restoreDocument(kind, text, map, R, options = {}) {
       if (r.text !== original) keyReplacements.set(k, r.text);
     }
     return {
-      text: writeJson(s, parsed.literals, replacements, keys, keyReplacements),
+      text: writeJson(
+        s,
+        parsed.literals,
+        replacements,
+        keys,
+        keyReplacements,
+        rawReplacements
+      ),
       restored,
       unknown,
     };

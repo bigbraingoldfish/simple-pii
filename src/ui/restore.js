@@ -20,7 +20,10 @@ let keyLabel = 'none';
 
 export function setRestoreKeyEntries(name, entries) {
   keyEntries = entries ? restoreMapFromEntries(entries) : null;
-  keyEntryCount = entries && Array.isArray(entries) ? entries.length : 0;
+  keyEntryCount =
+    entries && Array.isArray(entries)
+      ? new Set(entries.map((e) => String(e[0]))).size
+      : 0;
   keyLabel = name || 'none';
   refreshRestore();
 }
@@ -341,7 +344,7 @@ export function mountRestoreScreen(root) {
       });
       const { base, ext } = baseName(file.name);
       const name = base + '-restored.' + ext;
-      downloadBytes(name, encodeText(result.text, false), mimeFor(kind));
+      downloadBytes(name, encodeText(result.text, decoded.bom), mimeFor(kind));
       showToast('Downloaded ' + name);
       fileStatus.textContent =
         'Restored ' +

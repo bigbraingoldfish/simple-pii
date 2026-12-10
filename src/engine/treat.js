@@ -99,9 +99,9 @@ export function assignPlaceholders(session, detections, R) {
 }
 
 // Per-occurrence originals for restore, in document order. Pure: the session is
-// untouched. A token keeps its first-seen spelling; a later occurrence is kept
-// only when it differs by letter case alone (so each occurrence comes back with
-// the capitals it had, while formatting variants keep the first spelling).
+// untouched. A token keeps every distinct original value in first-seen order, so
+// formatting variants (e.g. "+44 7700 900123" vs "07700 900123") each come back
+// with their exact spelling. Only exact duplicates are collapsed.
 export function restoreEntries(detectionLists) {
   const lists = Array.isArray(detectionLists) ? detectionLists : [];
   const seenByToken = new Map();
@@ -119,10 +119,7 @@ export function restoreEntries(detectionLists) {
       }
       const value = d.value == null ? '' : String(d.value);
       if (values.includes(value)) continue;
-      const isCaseVariant = values.some(
-        (seen) => seen !== value && seen.toLowerCase() === value.toLowerCase()
-      );
-      if (values.length === 0 || isCaseVariant) values.push(value);
+      values.push(value);
     }
   }
   const entries = [];

@@ -133,7 +133,11 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
     ).toBe(false);
   }
   const decrypted = await decryptKey(fs.readFileSync(keyPath, 'utf8'), PASSPHRASE);
-  expect(decrypted).toEqual(placeholders);
+  const keyTokens = [...new Set(decrypted.map((e) => e[0]))];
+  expect(keyTokens).toEqual(placeholders.map(([token]) => token));
+  for (const [token, value] of placeholders) {
+    expect(decrypted.find((e) => e[0] === token)[1]).toBe(value);
+  }
 
   expect((await page.evaluate(() => window.__pii.report())).restoreKeySaved).toBe(true);
 

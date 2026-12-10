@@ -812,7 +812,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e10-no-values.spec.js`, expect exit code 0; the test loads JSON with an email as a key, reads both reports, storage and the rules file for that email, and checks that blocked output returns no text.
   - **If this fails, the user sees:** An email address used as a field name survives in the cleaned file, shows up in the downloaded report, and is saved on the computer by the Remember setting.
 
-- [ ] `CORE-E11` | HIGH | Restore returns the original bytes: byte order marks, JSON escapes and JSON number types survive a clean and restore (branch: `phase/core-e11`)
+- [x] `CORE-E11` | HIGH | Restore returns the original bytes: byte order marks, JSON escapes and JSON number types survive a clean and restore (branch: `phase/core-e11`)
 
   > Test: Clean and restore a CSV that starts with a byte order mark and a JSON file with a phone stored as a number, and confirm both come back identical to the originals.
 
