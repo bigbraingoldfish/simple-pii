@@ -6,10 +6,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileRules } from '../src/engine/rules.js';
 import { loadDataset, scanDataset, decisionKey } from '../src/engine/scan.js';
-import { createSession, assignPlaceholders, renderDataset } from '../src/engine/treat.js';
+import {
+  createSession,
+  assignPlaceholders,
+  renderDataset,
+  restoreEntries,
+} from '../src/engine/treat.js';
 import { encodeText } from '../src/engine/text.js';
 import { cleanName } from '../src/engine/report.js';
-import { restoreDocument } from '../src/engine/restore.js';
+import { restoreDocument, restoreMapFromEntries } from '../src/engine/restore.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -88,7 +93,10 @@ function engineCleaned(fileName) {
   // can never come back (PRD, "Reversible on the person's terms"). The
   // round-trip oracle is therefore restoreDocument over the cleaned text.
   const map = new Map(session.byToken);
-  const restored = restoreDocument(ds.kind, text, map, R);
+  // Per-occurrence originals (formatting variants included) are what the Restore
+  // screen now uses, so the oracle must use the same map.
+  const restoreMap = restoreMapFromEntries(restoreEntries([detections]));
+  const restored = restoreDocument(ds.kind, text, restoreMap, R);
   return {
     name: cleanName(fileName),
     text,

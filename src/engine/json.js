@@ -281,20 +281,32 @@ export function parseJsonLiterals(text, kind, opts = {}) {
   }
 }
 
-export function writeJson(text, literals, replacements, keys = [], keyReplacements = new Map()) {
+export function writeJson(
+  text,
+  literals,
+  replacements,
+  keys = [],
+  keyReplacements = new Map(),
+  rawReplacements = new Map()
+) {
   const src = String(text == null ? '' : text);
   const map = replacements instanceof Map ? replacements : new Map();
   const keyMap = keyReplacements instanceof Map ? keyReplacements : new Map();
+  const rawMap = rawReplacements instanceof Map ? rawReplacements : new Map();
   const list = Array.isArray(literals) ? literals : [];
   const keyList = Array.isArray(keys) ? keys : [];
   const spans = [];
   for (let i = 0; i < list.length; i += 1) {
     const lit = list[i];
-    spans.push({
-      start: lit.start,
-      end: lit.end,
-      next: map.has(i) ? JSON.stringify(map.get(i)) : src.slice(lit.start, lit.end),
-    });
+    let next;
+    if (rawMap.has(i)) {
+      next = String(rawMap.get(i));
+    } else if (map.has(i)) {
+      next = JSON.stringify(map.get(i));
+    } else {
+      next = src.slice(lit.start, lit.end);
+    }
+    spans.push({ start: lit.start, end: lit.end, next });
   }
   for (let k = 0; k < keyList.length; k += 1) {
     const key = keyList[k];
