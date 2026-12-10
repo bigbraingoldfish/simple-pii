@@ -37,6 +37,71 @@ const CONFIDENCE_LABELS = {
   manual: 'Your term',
 };
 
+// Short, display-only type tags. They are rendered through CSS ::before, so the
+// highlight text, the cleaned file, the copied text and __pii results all stay
+// byte-identical.
+export const SHORT_TYPE_TAG = {
+  SECRET: 'SECRET',
+  GIFT_CARD: 'GIFT',
+  CARD_NUMBER: 'CARD',
+  CARD_CVV: 'CVV',
+  PIN: 'PIN',
+  IBAN: 'IBAN',
+  BANK_ACCOUNT: 'BANK',
+  SSN: 'SSN',
+  NINO: 'NI',
+  CARD_EXPIRY: 'EXPIRY',
+  BANK_CODE: 'ROUTING',
+  EMAIL: 'EMAIL',
+  PHONE: 'PHONE',
+  ADDRESS: 'ADDRESS',
+  POSTCODE: 'POSTCODE',
+  DOB: 'DOB',
+  IP: 'IP',
+  URL: 'LINK',
+  NAME: 'NAME',
+  ID: 'ID',
+  TERM: 'TERM',
+};
+
+const COLUMN_LABELS = {
+  SECRET: 'Secret',
+  GIFT_CARD: 'Gift card',
+  CARD_NUMBER: 'Card',
+  CARD_CVV: 'CVV',
+  PIN: 'PIN',
+  IBAN: 'IBAN',
+  BANK_ACCOUNT: 'Bank acct',
+  SSN: 'SSN',
+  NINO: 'NI number',
+  CARD_EXPIRY: 'Expiry',
+  BANK_CODE: 'Routing',
+  EMAIL: 'Email',
+  PHONE: 'Phone',
+  ADDRESS: 'Address',
+  POSTCODE: 'Postcode',
+  DOB: 'DOB',
+  IP: 'IP',
+  URL: 'Link',
+  NAME: 'Name',
+  ID: 'ID',
+  TERM: 'Term',
+};
+
+export const COLUMN_OPTIONS = [
+  { value: 'auto', label: 'Auto', title: 'Automatic \u2014 use the column name and its values' },
+  { value: 'TEXT', label: 'Scan text', title: 'Scan every value in this column as free text' },
+  {
+    value: 'SKIP',
+    label: 'Skip',
+    title: 'Skip this column \u2014 nothing in it is checked or changed',
+  },
+  ...R.catalog.map((cat) => {
+    const short = COLUMN_LABELS[cat.type] || cat.label;
+    return { value: cat.type, label: short, title: short + ' \u2014 ' + cat.label };
+  }),
+];
+
 function confidenceLabel(confidence) {
   return CONFIDENCE_LABELS[confidence] || String(confidence || '');
 }
@@ -67,7 +132,9 @@ export function renderFindingsPanel(entry) {
   });
 
   panel.appendChild(h('h2', { text: 'What we found' }));
-  panel.appendChild(
+  const body = h('div', { class: 'panel-body', id: 'findings-panel-body' });
+  panel.appendChild(body);
+  body.appendChild(
     h('p', {
       id: 'findings-summary',
       'data-testid': 'findings-summary',
@@ -81,14 +148,14 @@ export function renderFindingsPanel(entry) {
   );
 
   if (total === 0) {
-    panel.appendChild(
+    body.appendChild(
       h('p', {
         id: 'no-findings',
         'data-testid': 'no-findings',
         text: "We didn't find anything we check for.",
       })
     );
-    panel.appendChild(h('p', { class: 'no-findings-warning', text: R.notices.noFindingsWarning }));
+    body.appendChild(h('p', { class: 'no-findings-warning', text: R.notices.noFindingsWarning }));
     return panel;
   }
 
@@ -140,7 +207,7 @@ export function renderFindingsPanel(entry) {
               class: 'type-lock',
               'data-testid': 'type-lock',
               title: 'Card, bank, password, and government ID values can only be masked or removed.',
-              text: 'locked',
+              text: 'Always removed',
             })
           : null,
         h('code', {
@@ -150,7 +217,7 @@ export function renderFindingsPanel(entry) {
         }),
       ]
     );
-    panel.appendChild(row);
+    body.appendChild(row);
   }
 
   return panel;
@@ -173,6 +240,8 @@ export function renderColumnsPanel(entry) {
     'aria-label': 'Columns',
   });
   panel.appendChild(h('h2', { text: ds.kind === 'csv' || ds.kind === 'tsv' ? 'Columns' : 'Fields' }));
+  const body = h('div', { class: 'panel-body', id: 'columns-panel-body' });
+  panel.appendChild(body);
 
   for (const c of entry.columns) {
     const key = columnKey(c);
@@ -191,19 +260,24 @@ export function renderColumnsPanel(entry) {
           refreshHook();
         },
       },
-      [
+      COLUMN_OPTIONS.map((opt) =>
         h('option', {
-          value: 'auto',
-          text: 'Automatic (' + chipText(c.auto) + ')',
-        }),
-        ...R.catalog.map((cat) => h('option', { value: cat.type, text: cat.label })),
-        h('option', { value: 'TEXT', text: 'Scan as text' }),
-        h('option', { value: 'SKIP', text: 'Skip' }),
-      ]
+          value: opt.value,
+          text: opt.label,
+          title: opt.title,
+          selected: opt.value === selected,
+        })
+      )
     );
     select.value = selected;
+    const selectedOpt = COLUMN_OPTIONS.find((opt) => opt.value === selected);
+    if (selectedOpt) select.title = selectedOpt.title;
+    select.addEventListener('change', () => {
+      const next = COLUMN_OPTIONS.find((opt) => opt.value === select.value);
+      if (next) select.title = next.title;
+    });
 
-    panel.appendChild(
+    body.appendChild(
       h('div', { class: 'column-row', 'data-testid': 'column-row', 'data-col': key }, [
         h('span', { class: 'column-name', text: c.name }),
         h('span', { class: 'column-chip', 'data-testid': 'column-chip', text: chipText(c.mode) }),
@@ -217,7 +291,7 @@ export function renderColumnsPanel(entry) {
     {},
     (R.notices.notChecked || []).map((line) => h('li', { text: line }))
   );
-  panel.appendChild(
+  body.appendChild(
     h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
       h('summary', { text: "What Simple PII doesn't check" }),
       noticeList,
@@ -318,7 +392,26 @@ function renderToolbar(entry) {
     [goLabel]
   );
 
+  const skipToTable = h(
+    'button',
+    {
+      id: 'skip-to-table',
+      'data-testid': 'skip-to-table',
+      type: 'button',
+      class: 'skip-to-table',
+      hidden: !isTable,
+      onclick: () => {
+        const grid = document.getElementById('grid');
+        if (!grid) return;
+        grid.setAttribute('tabindex', '-1');
+        grid.focus();
+      },
+    },
+    ['Skip to table']
+  );
+
   return h('div', { id: 'review-toolbar', 'data-testid': 'review-toolbar', class: 'review-toolbar' }, [
+    skipToTable,
     h('div', { class: 'view-group', role: 'group', 'aria-label': 'View' }, [
       original,
       clean,
@@ -434,6 +527,7 @@ export function makeMark(det, { text = null, onOpen = null } = {}) {
       'data-type': det.type,
       'data-conf': det.confidence,
       'data-status': det.status,
+      'data-tag': SHORT_TYPE_TAG[det.type] || String(det.type),
       'data-detection': det.id,
       tabindex: '0',
       role: 'button',
@@ -477,23 +571,62 @@ function renderTable(entry) {
   const pager = renderPager(rows.length);
   const visible = rows.slice((pager.page - 1) * PAGE_SIZE, pager.page * PAGE_SIZE);
 
-  const table = h('table', { id: 'grid', 'data-testid': 'grid', class: 'grid' });
-  const thead = h('thead', {}, [
-    h(
-      'tr',
-      {},
-      shape.names.map((name) => h('th', { scope: 'col', text: name }))
-    ),
-  ]);
+  const modeFor = (col) => {
+    const c = entry.columns.find((x) => x.index === col);
+    return c ? c.mode : null;
+  };
+
+  const table = h('table', {
+    id: 'grid',
+    'data-testid': 'grid',
+    class: 'grid',
+    'aria-label': 'Table of rows',
+  });
+
+  const headCells = shape.names.map((name, col) => {
+    const skipped = modeFor(col) === 'SKIP';
+    const children = [document.createTextNode(name)];
+    if (skipped) {
+      children.push(
+        h('span', {
+          class: 'col-mode-note',
+          'data-testid': 'col-not-changed',
+          text: 'Not changed',
+        })
+      );
+    }
+    return h(
+      'th',
+      {
+        scope: 'col',
+        class: 'grid-head' + (col === 0 ? ' grid-first' : '') + (skipped ? ' is-skipped' : ''),
+      },
+      children
+    );
+  });
+  const thead = h('thead', {}, [h('tr', {}, headCells)]);
   const tbody = h('tbody', {});
 
   for (const rowNo of visible) {
     const row = shape.rows[rowNo - 1] || [];
     const tr = h('tr', { 'data-row': String(rowNo) });
     for (let col = 0; col < shape.width; col += 1) {
-      const td = h('td', { 'data-row': String(rowNo), 'data-col': String(col) });
+      const mode = modeFor(col);
+      const td = h('td', {
+        'data-row': String(rowNo),
+        'data-col': String(col),
+        'data-col-mode': mode == null ? '' : String(mode),
+        class: (col === 0 ? 'grid-first' : '') + (mode === 'SKIP' ? ' is-skipped' : ''),
+      });
+      const full = row[col] == null ? '' : String(row[col]);
+      if (full.length > 40 || full.includes('\n')) {
+        td.setAttribute('title', full);
+        td.setAttribute('tabindex', '0');
+      }
+      const clamp = h('div', { class: 'cell-clamp' });
       const dets = detectionsForCell(entry, rowNo, col);
-      appendSegments(td, row[col], dets, clean);
+      appendSegments(clamp, row[col], dets, clean);
+      td.appendChild(clamp);
       tr.appendChild(td);
     }
     tbody.appendChild(tr);
@@ -503,7 +636,7 @@ function renderTable(entry) {
   table.appendChild(tbody);
 
   return h('div', { class: 'grid-block' }, [
-    h('div', { class: 'grid-wrap' }, [table]),
+    h('div', { class: 'grid-wrap grid-wrap--table' }, [table]),
     pager.element,
   ]);
 }
@@ -562,11 +695,89 @@ export function setReviewStepHandlers(handlers) {
 let openHandler = null;
 let pendingFocusId = null;
 
+let panelOpen = { findings: null, columns: null };
+let panelResizeHandler = null;
+let panelApply = null;
+
+function panelDefault(width) {
+  return width >= 1400;
+}
+
+function togglePanel(key) {
+  const current = panelOpen[key] == null ? panelDefault(window.innerWidth) : panelOpen[key];
+  panelOpen[key] = !current;
+  if (panelApply) panelApply();
+}
+
 export function renderReviewStep(entry, refresh) {
   if (typeof refresh === 'function') refreshHook = refresh;
+  const isText = entry.ds.kind === 'text';
+  const isTable = entry.ds.kind === 'csv' || entry.ds.kind === 'tsv';
   const body = h('div', { class: 'review-body' });
-  const main = h('div', { class: 'review-main' });
-  main.appendChild(renderCheckBar(entry, refresh));
+  body.appendChild(renderCheckBar(entry, refresh));
+
+  const findingsPanel = renderFindingsPanel(entry);
+  const columnsPanel = isText ? null : renderColumnsPanel(entry);
+
+  const findingsToggle = h(
+    'button',
+    {
+      id: 'panel-toggle-findings',
+      'data-testid': 'panel-toggle-findings',
+      type: 'button',
+      class: 'panel-toggle',
+      'aria-expanded': 'false',
+      'aria-controls': 'findings-panel-body',
+      onclick: () => togglePanel('findings'),
+    },
+    ['What we found']
+  );
+  const columnsToggle = isText
+    ? null
+    : h(
+        'button',
+        {
+          id: 'panel-toggle-columns',
+          'data-testid': 'panel-toggle-columns',
+          type: 'button',
+          class: 'panel-toggle',
+          'aria-expanded': 'false',
+          'aria-controls': 'columns-panel-body',
+          onclick: () => togglePanel('columns'),
+        },
+        [isTable ? 'Columns' : 'Fields']
+      );
+  const panelsBar = h('div', { class: 'panels-bar', 'data-testid': 'panels-bar' }, [
+    findingsToggle,
+    columnsToggle,
+  ]);
+  body.appendChild(panelsBar);
+  body.appendChild(findingsPanel);
+  if (columnsPanel) body.appendChild(columnsPanel);
+
+  const panels = { findings: findingsPanel, columns: columnsPanel };
+  const toggles = { findings: findingsToggle, columns: columnsToggle };
+  panelApply = () => {
+    for (const key of ['findings', 'columns']) {
+      const panel = panels[key];
+      if (!panel) continue;
+      const panelBody = panel.querySelector('.panel-body');
+      const btn = toggles[key];
+      const open = panelOpen[key] == null ? panelDefault(window.innerWidth) : panelOpen[key];
+      if (panelBody) panelBody.hidden = !open;
+      // A collapsed panel shows nothing at all: the toggle above it is the only
+      // affordance, so no empty bordered box is left behind.
+      panel.hidden = !open;
+      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  };
+  panelApply();
+
+  if (panelResizeHandler) window.removeEventListener('resize', panelResizeHandler);
+  panelResizeHandler = () => {
+    if (panelApply) panelApply();
+  };
+  window.addEventListener('resize', panelResizeHandler);
 
   const onOpen = (det, el) =>
     openDetectionPopover(det, el, {
@@ -578,12 +789,9 @@ export function renderReviewStep(entry, refresh) {
     });
   openHandler = onOpen;
 
-  body.appendChild(renderFindingsPanel(entry));
-  main.appendChild(renderColumnsPanel(entry));
-  main.appendChild(renderToolbar(entry));
-  if (entry.ds.kind === 'csv' || entry.ds.kind === 'tsv') main.appendChild(renderTable(entry));
-  else main.appendChild(renderDocument(entry, onOpen));
-  body.appendChild(main);
+  body.appendChild(renderToolbar(entry));
+  if (isTable) body.appendChild(renderTable(entry));
+  else body.appendChild(renderDocument(entry, onOpen));
 
   const fragment = document.createDocumentFragment();
   fragment.appendChild(body);
