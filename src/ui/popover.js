@@ -68,11 +68,17 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
     'data-testid': 'det-popover',
     class: 'det-popover',
     role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': 'det-popover-title',
     tabindex: '-1',
   });
 
   el.appendChild(h('div', { class: 'det-row' }, [
-    h('strong', { 'data-testid': 'det-type', text: typeLabel(det.type) }),
+    h('strong', {
+      id: 'det-popover-title',
+      'data-testid': 'det-type',
+      text: typeLabel(det.type),
+    }),
   ]));
   el.appendChild(h('div', { class: 'det-row' }, [
     h('span', { 'data-testid': 'det-method', text: 'Found by: ' + (det.label || '') }),
