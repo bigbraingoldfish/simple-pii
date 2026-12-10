@@ -30,6 +30,7 @@ import { renderDataset } from './engine/treat.js';
 import { cleanName } from './engine/report.js';
 import { restoreText } from './engine/restore.js';
 import { mountSettings, openSettings } from './ui/settings.js';
+import { mountAboutScreen, scrollToAboutSection } from './ui/about.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -122,6 +123,12 @@ function route() {
   if (target === 'screen-restore') refreshRestore();
 }
 
+function openAboutSection(id) {
+  location.hash = '#/about';
+  route();
+  scrollToAboutSection(id);
+}
+
 function syncThemeLabel() {
   const button = document.getElementById('theme-toggle');
   if (!button) return;
@@ -159,7 +166,7 @@ function mount() {
     '<main>' +
     '<section id="screen-clean" data-testid="screen-clean" class="screen"><h1 class="visually-hidden">Clean data</h1><div id="clean-root"></div></section>' +
     '<section id="screen-restore" data-testid="screen-restore" class="screen" hidden><h1 class="visually-hidden">Restore</h1><div id="restore-root"></div></section>' +
-    '<section id="screen-about" data-testid="screen-about" class="screen" hidden><h1>About &amp; safety</h1></section>' +
+    '<section id="screen-about" data-testid="screen-about" class="screen" hidden></section>' +
     '</main>' +
     '<footer id="app-footer" data-testid="app-footer" class="app-footer">' +
     'Simple PII ' +
@@ -167,7 +174,7 @@ function mount() {
     ' \u00b7 rules ' +
     RULES_VERSION +
     " \u00b7 Runs in your browser. Not legal advice." +
-    '<a id="footer-work-link" href="#/about">Using it at work?</a>' +
+    '<a id="footer-work-link" data-testid="footer-work-link" href="#/about">Using it at work?</a>' +
     '</footer>';
 
   const themeToggle = document.getElementById('theme-toggle');
@@ -187,9 +194,16 @@ function mount() {
 
   const privacyBadge = document.getElementById('privacy-badge');
   privacyBadge.addEventListener('click', () => {
-    location.hash = '#/about';
-    route();
+    openAboutSection('privacy');
   });
+
+  const footerWorkLink = document.getElementById('footer-work-link');
+  if (footerWorkLink) {
+    footerWorkLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      openAboutSection('work');
+    });
+  }
 
   mountSettings(refresh);
   const settingsOpen = document.getElementById('settings-open');
@@ -362,5 +376,10 @@ Object.assign(window.__pii, {
 
 mountCleanScreen(document.getElementById('clean-root'));
 mountRestoreScreen(document.getElementById('restore-root'));
+mountAboutScreen(document.getElementById('screen-about'), {
+  version: VERSION,
+  rulesVersion: RULES_VERSION,
+  lexiconVersion: lexicon.version,
+});
 
 window.__pii.ready = true;

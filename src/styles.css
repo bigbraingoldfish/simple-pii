@@ -1631,3 +1631,132 @@ body {
   color: var(--text-2);
   font-size: 13px;
 }
+
+/* About & safety */
+.about {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 8px 0 32px;
+}
+
+.about-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 24px;
+  margin: 0 0 16px;
+  scroll-margin-top: 16px;
+}
+
+.about-section h2 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+
+.about-section h3 {
+  font-size: 15px;
+  margin: 16px 0 8px;
+}
+
+.about-section ul,
+.about-section ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.about-section li {
+  margin: 0 0 4px;
+}
+
+.about-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#csp-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+#privacy-result[data-state="blocked"] {
+  color: var(--ok);
+}
+
+#privacy-result[data-state="warning"] {
+  color: var(--warn);
+}
+
+#privacy-result[data-state="unknown"] {
+  color: var(--muted);
+}
+
+#privacy-test,
+#tour-next,
+#tour-skip {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+#tour-next {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.tour {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(14, 17, 22, 0.18);
+}
+
+.tour-count {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tour-text {
+  margin: 0 0 12px;
+}
+
+.tour-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .tour {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+  }
+
+  .about-section {
+    padding: 16px;
+  }
+}

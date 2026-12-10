@@ -425,7 +425,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e7-settings.spec.js`, expect exit code 0; the test changes treatments and column modes, reloads, reads them back from the page and from `localStorage`, exports and imports rules files including invalid ones, and clears saved data, asserting exact stored objects and messages.
   - **If this fails, the user sees:** Choices are lost after a reload, personal data ends up in browser storage, or a rules file cannot be shared.
 
-- [ ] `UI-E8` | MEDIUM | About & safety, privacy check, and guided tour: what it checks and doesn't, the work checklist, security facts, version, and the five-step tour (branch: `phase/ui-e8`)
+- [x] `UI-E8` | MEDIUM | About & safety, privacy check, and guided tour: what it checks and doesn't, the work checklist, security facts, version, and the five-step tour (branch: `phase/ui-e8`)
 
   > Test: Open About & safety, click Try to send a test request, and confirm it reports that the request was blocked.
 
