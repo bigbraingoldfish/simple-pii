@@ -676,7 +676,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e13-wayfinding.spec.js`, expect exit code 0; the test opens Restore fresh and after a clean, loads two samples and switches between them, uploads a broken JSON file, and checks the file pickers and the rules export in settings.
   - **If this fails, the user sees:** Restore runs with nothing to restore from and reports every placeholder as not found, and with several files open nothing says which one is on screen.
 
-- [ ] `UI-E14` | MEDIUM | Plain language, clear header icons with real contrast in both themes, and a tour that points at what it describes (branch: `phase/ui-e14`)
+- [x] `UI-E14` | MEDIUM | Plain language, clear header icons with real contrast in both themes, and a tour that points at what it describes (branch: `phase/ui-e14`)
 
   > Test: Click a highlighted name and confirm the reason reads as a sentence; switch to the dark theme and confirm the header controls are labelled and readable; start the tour and confirm each card sits beside its control.
 

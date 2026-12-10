@@ -76,15 +76,15 @@ if (TEST_MODE) document.documentElement.dataset.testMode = '1';
 const SHIELD_PATH = 'M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z';
 
 const SUN_SVG =
-  '<svg class="icon-sun" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">' +
+  '<svg class="icon-sun" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">' +
   '<circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
 
 const MOON_SVG =
-  '<svg class="icon-moon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">' +
+  '<svg class="icon-moon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">' +
   '<path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
 
 const GEAR_SVG =
-  '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">' +
+  '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">' +
   '<path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9 3.5-1.9-.6a7.2 7.2 0 0 0-.6-1.5l1-1.7-2.2-2.2-1.7 1a7.2 7.2 0 0 0-1.5-.6L13.5 4h-3l-.6 1.9c-.5.1-1 .3-1.5.6l-1.7-1-2.2 2.2 1 1.7c-.3.5-.5 1-.6 1.5L2 12v3l1.9.6c.1.5.3 1 .6 1.5l-1 1.7 2.2 2.2 1.7-1c.5.3 1 .5 1.5.6l.6 1.9h3l.6-1.9c.5-.1 1-.3 1.5-.6l1.7 1 2.2-2.2-1-1.7c.3-.5.5-1 .6-1.5L22 15z"/></svg>';
 
 const ROUTES = new Map([
@@ -133,7 +133,9 @@ function syncThemeLabel() {
   const button = document.getElementById('theme-toggle');
   if (!button) return;
   const isDark = document.documentElement.dataset.theme === 'dark';
-  button.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+  const label = isDark ? 'Light theme' : 'Dark theme';
+  button.setAttribute('aria-label', label);
+  button.setAttribute('title', label);
 }
 
 function mount() {
@@ -155,10 +157,10 @@ function mount() {
     '"/></svg>' +
     '<span>Offline \u00b7 nothing leaves this tab</span>' +
     '</button>' +
-    '<button id="settings-open" data-testid="settings-open" type="button" aria-label="Settings">' +
+    '<button id="settings-open" data-testid="settings-open" type="button" aria-label="Settings" title="Settings">' +
     GEAR_SVG +
     '</button>' +
-    '<button id="theme-toggle" data-testid="theme-toggle" type="button" aria-label="Switch to dark theme">' +
+    '<button id="theme-toggle" data-testid="theme-toggle" type="button" aria-label="Dark theme" title="Dark theme">' +
     SUN_SVG +
     MOON_SVG +
     '</button>' +
@@ -181,10 +183,8 @@ function mount() {
   themeToggle.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
-    themeToggle.setAttribute(
-      'aria-label',
-      next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
-    );
+    themeToggle.setAttribute('aria-label', next === 'dark' ? 'Light theme' : 'Dark theme');
+    themeToggle.setAttribute('title', next === 'dark' ? 'Light theme' : 'Dark theme');
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {

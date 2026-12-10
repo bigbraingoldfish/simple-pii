@@ -19,11 +19,39 @@ export { mimeFor, downloadBytes };
 export { mountToast, showToast, hideToast };
 
 const TREATMENT_WORD = {
-  placeholder: 'placeholder',
-  mask: 'mask',
-  remove: 'remove',
-  keep: 'keep',
+  placeholder: 'Placeholder',
+  mask: 'Mask',
+  remove: 'Remove',
+  keep: 'Keep',
 };
+
+function keptLine(summary) {
+  const clauses = [];
+  if (summary.keptByYou > 0) {
+    const n = summary.keptByYou;
+    clauses.push(
+      fmt(n) +
+        ' item' +
+        (n === 1 ? '' : 's') +
+        ' left unchanged because you chose to keep ' +
+        (n === 1 ? 'it' : 'them') +
+        '.'
+    );
+  }
+  if (summary.leftForReview > 0) {
+    const n = summary.leftForReview;
+    clauses.push(
+      fmt(n) +
+        ' item' +
+        (n === 1 ? '' : 's') +
+        ' still need' +
+        (n === 1 ? 's' : '') +
+        ' your decision.'
+    );
+  }
+  if (clauses.length === 0) return 'Nothing was left unchanged.';
+  return clauses.join(' ');
+}
 
 export async function copyText(text) {
   let copied = false;
@@ -166,14 +194,7 @@ export function renderExportStep(entry) {
     h('p', {
       id: 'export-kept',
       'data-testid': 'export-kept',
-      text:
-        'Kept as they are: ' +
-        fmt(summary.keptByYou + summary.leftForReview) +
-        ' (' +
-        fmt(summary.leftForReview) +
-        ' not sure, ' +
-        fmt(summary.keptByYou) +
-        ' you chose to keep).',
+      text: keptLine(summary),
     })
   );
 
@@ -369,7 +390,11 @@ export function renderExportStep(entry) {
     id: 'report-preview',
     'data-testid': 'report-preview',
   });
-  const dl = h('dl', { class: 'report-summary' });
+  const dl = h('dl', {
+    id: 'export-summary',
+    'data-testid': 'export-summary',
+    class: 'report-summary',
+  });
   const previewRows = [
     ['Found', summary.detected],
     ['Changed', summary.changed],

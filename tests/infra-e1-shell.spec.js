@@ -223,14 +223,14 @@ test('theme follows the system, toggles, and persists', async ({ browser }) => {
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
   await expect(page.getByTestId('theme-toggle')).toHaveAttribute(
     'aria-label',
-    'Switch to dark theme'
+    'Dark theme'
   );
 
   await page.getByTestId('theme-toggle').click();
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
   await expect(page.getByTestId('theme-toggle')).toHaveAttribute(
     'aria-label',
-    'Switch to light theme'
+    'Light theme'
   );
   expect(await page.evaluate(() => localStorage.getItem('simple-pii:theme'))).toBe('dark');
 
