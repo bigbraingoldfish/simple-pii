@@ -96,7 +96,7 @@ export function showToast(message) {
 }
 
 function blockedMessage(n) {
-  return 'Decide on ' + n + ' item' + (n === 1 ? '' : 's') + ' before exporting.';
+  return decideReason(n);
 }
 
 async function withGate(entry, fn) {
@@ -112,6 +112,10 @@ async function withGate(entry, fn) {
   }
 }
 
+function decideReason(n) {
+  return 'Decide on ' + n + ' item' + (n === 1 ? '' : 's') + ' first';
+}
+
 export function renderExportStep(entry) {
   const gate = canExport(entry.detections, R);
   const n = gate.mustDecide;
@@ -124,73 +128,81 @@ export function renderExportStep(entry) {
     class: 'export-step-body',
   });
 
-  section.appendChild(h('h2', { text: '3 Export' }));
+  // ---------- Primary actions first ----------
+  const primary = h('div', {
+    id: 'export-primary-actions',
+    'data-testid': 'export-primary-actions',
+    class: 'export-primary-actions',
+  });
 
-  section.appendChild(
-    h('p', {
-      id: 'export-blocked',
-      'data-testid': 'export-blocked',
-      class: 'export-blocked',
+  const downloadClean = h(
+    'button',
+    {
+      id: 'download-clean',
+      'data-testid': 'download-clean',
+      type: 'button',
+      class: 'button-primary',
+      disabled: !gate.ok,
+    },
+    ['Download cleaned file']
+  );
+  const copyClean = h(
+    'button',
+    {
+      id: 'copy-clean',
+      'data-testid': 'copy-clean',
+      type: 'button',
+      disabled: !gate.ok,
+    },
+    ['Copy cleaned text']
+  );
+  const reason = h(
+    'div',
+    {
+      id: 'export-blocked-reason',
+      'data-testid': 'export-blocked-reason',
+      class: 'export-blocked-reason',
       role: 'alert',
       hidden: gate.ok,
-      text: blockedMessage(n),
-    })
+    },
+    [
+      h('span', {
+        id: 'export-blocked-text',
+        'data-testid': 'export-blocked-text',
+        text: decideReason(n),
+      }),
+      h(
+        'button',
+        {
+          id: 'export-open-check',
+          'data-testid': 'export-open-check',
+          type: 'button',
+          onclick: () => openCheck(),
+        },
+        ['Open Check these']
+      ),
+    ]
   );
 
-  section.appendChild(
-    h(
-      'button',
-      {
-        id: 'export-open-check',
-        'data-testid': 'export-open-check',
-        type: 'button',
-        hidden: gate.ok,
-        onclick: () => openCheck(),
-      },
-      ['Open Check these']
-    )
-  );
+  primary.appendChild(downloadClean);
+  primary.appendChild(copyClean);
+  primary.appendChild(reason);
+  section.appendChild(primary);
 
+  // ---------- Headline ----------
   section.appendChild(
     h('p', {
-      id: 'export-ready-note',
-      'data-testid': 'export-ready-note',
-      class: 'export-ready-note',
-      hidden: !gate.ok,
-      text: 'Nothing is waiting on a decision.',
+      id: 'export-headline',
+      'data-testid': 'export-headline',
+      class: 'export-headline',
+      text:
+        "We'll change " +
+        fmt(summary.changed) +
+        ' of ' +
+        fmt(summary.detected) +
+        (summary.detected === 1 ? ' item' : ' items'),
     })
   );
-
-  // Summary: what changes, then the by-type rows.
-  const summaryParagraph = h('p', {
-    id: 'export-summary',
-    'data-testid': 'export-summary',
-    text:
-      "We'll change " +
-      fmt(summary.changed) +
-      ' of ' +
-      fmt(summary.detected) +
-      (summary.detected === 1 ? ' item' : ' items') +
-      ' in ' +
-      entry.ds.name +
-      '.',
-  });
-  section.appendChild(summaryParagraph);
-
-  const typeList = h('ul', { class: 'export-types' });
-  for (const row of types) {
-    typeList.appendChild(
-      h('li', { class: 'export-type', 'data-testid': 'export-type', dataset: { type: row.type } }, [
-        h('span', { class: 'export-type-label', text: row.label }),
-        h('span', { class: 'export-type-count', text: fmt(row.detected) }),
-        h('span', {
-          class: 'export-type-treatment',
-          text: TREATMENT_WORD[row.treatment] || row.treatment,
-        }),
-      ])
-    );
-  }
-  section.appendChild(typeList);
 
   section.appendChild(
     h('p', {
@@ -207,7 +219,83 @@ export function renderExportStep(entry) {
     })
   );
 
-  // Before you share: what was not checked, plus the honesty reminder.
+  // ---------- Collapsible details (built lazily) ----------
+  const details = h('div', {
+    id: 'export-details',
+    'data-testid': 'export-details',
+    class: 'export-details',
+    hidden: true,
+  });
+  let detailsBuilt = false;
+
+  const buildDetails = () => {
+    const typeList = h('ul', { class: 'export-types' });
+    for (const row of types) {
+      typeList.appendChild(
+        h(
+          'li',
+          { class: 'export-type', 'data-testid': 'export-type', dataset: { type: row.type } },
+          [
+            h('span', { class: 'export-type-label', text: row.label }),
+            h('span', { class: 'export-type-count', text: fmt(row.detected) }),
+            h('span', {
+              class: 'export-type-treatment',
+              text: TREATMENT_WORD[row.treatment] || row.treatment,
+            }),
+          ]
+        )
+      );
+    }
+    details.appendChild(typeList);
+
+    const table = h('table');
+    table.appendChild(h('caption', { text: 'By type' }));
+    const thead = h('thead');
+    const headRow = h('tr');
+    for (const label of ['Type', 'Found', 'Changed', 'Treatment']) {
+      headRow.appendChild(h('th', { text: label }));
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    const tbody = h('tbody');
+    for (const row of types) {
+      tbody.appendChild(
+        h('tr', { 'data-testid': 'report-preview-row', dataset: { type: row.type } }, [
+          h('td', { text: row.label }),
+          h('td', { text: fmt(row.detected) }),
+          h('td', { text: fmt(row.changed) }),
+          h('td', { text: TREATMENT_WORD[row.treatment] || row.treatment }),
+        ])
+      );
+    }
+    table.appendChild(tbody);
+    details.appendChild(table);
+    detailsBuilt = true;
+  };
+
+  const detailsToggle = h(
+    'button',
+    {
+      id: 'export-details-toggle',
+      'data-testid': 'export-details-toggle',
+      type: 'button',
+      'aria-expanded': 'false',
+      'aria-controls': 'export-details',
+      onclick: () => {
+        const open = detailsToggle.getAttribute('aria-expanded') === 'true';
+        if (!open && !detailsBuilt) buildDetails();
+        detailsToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+        detailsToggle.textContent = open ? 'Show details' : 'Hide details';
+        details.hidden = open;
+      },
+    },
+    ['Show details']
+  );
+
+  section.appendChild(detailsToggle);
+  section.appendChild(details);
+
+  // ---------- Before you share: what was not checked ----------
   const risk = h('section', {
     id: 'residual-risk',
     'data-testid': 'residual-risk',
@@ -217,9 +305,7 @@ export function renderExportStep(entry) {
   const notChecked = h('ul');
   for (const item of R.notices.notChecked) notChecked.appendChild(h('li', { text: item }));
   risk.appendChild(notChecked);
-  risk.appendChild(
-    h('p', { class: 'residual-reminder', text: R.notices.noFindingsWarning })
-  );
+  risk.appendChild(h('p', { class: 'residual-reminder', text: R.notices.noFindingsWarning }));
   if (entry.nonEnglish) {
     risk.appendChild(
       h('p', {
@@ -231,7 +317,7 @@ export function renderExportStep(entry) {
   }
   section.appendChild(risk);
 
-  // Work reminder.
+  // ---------- Work reminder ----------
   const work = h('section', {
     id: 'work-reminder',
     'data-testid': 'work-reminder',
@@ -241,28 +327,8 @@ export function renderExportStep(entry) {
   work.appendChild(h('a', { href: '#/about', text: 'What to ask your team' }));
   section.appendChild(work);
 
-  // Actions.
+  // ---------- Secondary actions ----------
   const actions = h('div', { class: 'export-actions' });
-  const downloadClean = h(
-    'button',
-    {
-      id: 'download-clean',
-      'data-testid': 'download-clean',
-      type: 'button',
-      disabled: !gate.ok,
-    },
-    ['Download cleaned file']
-  );
-  const copyClean = h(
-    'button',
-    {
-      id: 'copy-clean',
-      'data-testid': 'copy-clean',
-      type: 'button',
-      disabled: !gate.ok,
-    },
-    ['Copy cleaned text']
-  );
   const reportJson = h(
     'button',
     {
@@ -304,7 +370,11 @@ export function renderExportStep(entry) {
     withGate(entry, async () => {
       const built = await buildReportFor(entry);
       const name = reportName(entry.ds.name, 'json');
-      downloadBytes(name, new TextEncoder().encode(JSON.stringify(built.report, null, 2)), 'application/json');
+      downloadBytes(
+        name,
+        new TextEncoder().encode(JSON.stringify(built.report, null, 2)),
+        'application/json'
+      );
       showToast('Downloaded ' + name);
     })
   );
@@ -318,8 +388,6 @@ export function renderExportStep(entry) {
     })
   );
 
-  actions.appendChild(downloadClean);
-  actions.appendChild(copyClean);
   actions.appendChild(reportJson);
   actions.appendChild(reportMd);
   if (state.session.byToken.size > 0) {
@@ -338,12 +406,11 @@ export function renderExportStep(entry) {
   }
   section.appendChild(actions);
 
-  // Report preview: counts and the by-type table, text only.
+  // ---------- Report preview: counts only ----------
   const preview = h('section', {
     id: 'report-preview',
     'data-testid': 'report-preview',
   });
-  preview.appendChild(h('h3', { text: 'Report preview' }));
   const dl = h('dl', { class: 'report-summary' });
   const previewRows = [
     ['Found', summary.detected],
@@ -358,29 +425,6 @@ export function renderExportStep(entry) {
     dl.appendChild(h('dd', { 'data-testid': 'report-preview-value', text: fmt(value) }));
   }
   preview.appendChild(dl);
-
-  const table = h('table');
-  table.appendChild(h('caption', { text: 'By type' }));
-  const thead = h('thead');
-  const headRow = h('tr');
-  for (const label of ['Type', 'Found', 'Changed', 'Treatment']) {
-    headRow.appendChild(h('th', { text: label }));
-  }
-  thead.appendChild(headRow);
-  table.appendChild(thead);
-  const tbody = h('tbody');
-  for (const row of types) {
-    tbody.appendChild(
-      h('tr', { 'data-testid': 'report-preview-row', dataset: { type: row.type } }, [
-        h('td', { text: row.label }),
-        h('td', { text: fmt(row.detected) }),
-        h('td', { text: fmt(row.changed) }),
-        h('td', { text: TREATMENT_WORD[row.treatment] || row.treatment }),
-      ])
-    );
-  }
-  table.appendChild(tbody);
-  preview.appendChild(table);
   section.appendChild(preview);
 
   return section;

@@ -534,7 +534,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e7-responsive-scan.spec.js`, expect exit code 0; the test loads a generated 6 MB CSV, measures time to the progress bar, the longest frame gap, the Cancel response and the time to finish, and compares sample findings with the reference values.
   - **If this fails, the user sees:** A mid-sized file locks the whole tab for minutes with no progress, and Cancel cannot be clicked.
 
-- [ ] `UI-E9` | HIGH | One clear path to the download: a working Next: Export button, Download at the top of Export, and a reason beside every disabled control (branch: `phase/ui-e9`)
+- [x] `UI-E9` | HIGH | One clear path to the download: a working Next: Export button, Download at the top of Export, and a reason beside every disabled control (branch: `phase/ui-e9`)
 
   > Test: Open the tickets sample, decide the one required item, press Next: Export, and confirm Download cleaned file is on screen without scrolling.
 

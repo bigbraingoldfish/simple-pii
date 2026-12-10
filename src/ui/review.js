@@ -1,6 +1,6 @@
 // Review step: findings panel, columns panel, toolbar, and highlighted preview.
 import { h, clear, fmt } from './dom.js';
-import { R, state, setTreatment, setColumnMode } from './store.js';
+import { R, state, setTreatment, setColumnMode, mustDecideCount } from './store.js';
 import { tableShape } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
@@ -293,10 +293,29 @@ function renderToolbar(entry) {
     },
   });
 
+  const decideCount = mustDecideCount(entry);
+  const goLabel =
+    decideCount > 0
+      ? 'Decide on ' + decideCount + (decideCount === 1 ? ' item' : ' items') + ' first'
+      : 'Next: Export';
   const goExport = h(
     'button',
-    { id: 'go-export', 'data-testid': 'go-export', type: 'button', disabled: true },
-    ['Go to export']
+    {
+      id: 'go-export',
+      'data-testid': 'go-export',
+      type: 'button',
+      class: 'button-primary',
+      'aria-label': decideCount > 0 ? goLabel + ', then export' : 'Next: Export',
+      onclick: () => {
+        const n = mustDecideCount(entry);
+        if (n > 0) {
+          if (stepHandlers && stepHandlers.onOpenCheck) stepHandlers.onOpenCheck();
+        } else if (stepHandlers && stepHandlers.onExport) {
+          stepHandlers.onExport();
+        }
+      },
+    },
+    [goLabel]
   );
 
   return h('div', { id: 'review-toolbar', 'data-testid': 'review-toolbar', class: 'review-toolbar' }, [
@@ -534,6 +553,12 @@ function renderDocument(entry, onOpen) {
 // ---------- Composition ----------
 
 let refreshHook = () => {};
+
+let stepHandlers = null;
+
+export function setReviewStepHandlers(handlers) {
+  stepHandlers = handlers || null;
+}
 let openHandler = null;
 let pendingFocusId = null;
 

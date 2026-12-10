@@ -66,8 +66,8 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
   await expect(page.getByTestId('check-panel')).toBeHidden();
 
   await page.getByTestId('step-export').click();
-  await expect(page.getByTestId('export-blocked')).toHaveText(
-    'Decide on 1 item before exporting.'
+  await expect(page.getByTestId('export-blocked-reason')).toContainText(
+    'Decide on 1 item first'
   );
   await page.getByTestId('export-open-check').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
@@ -90,7 +90,7 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
     ok: true,
     mustDecide: 0,
   });
-  await expect(page.getByTestId('export-blocked')).toBeHidden();
+  await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
   await expect(items(page)).toHaveCount(2);
   expect(await page.evaluate(() => document.activeElement?.getAttribute('data-id'))).toBe(
     await items(page).nth(0).getAttribute('data-id')
