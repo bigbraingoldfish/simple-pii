@@ -590,7 +590,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e10-check.spec.js`, expect exit code 0; the test compares the must-decide number across the badge, the stepper, the Next button and Export, checks the Required tags and focus handling, and downloads the cleaned file from the finished panel.
   - **If this fails, the user sees:** The badge says 3 while Export says 1, and after the last decision the panel just says there is nothing left, with no way forward.
 
-- [ ] `UI-E11` | HIGH | A readable Review table: full width, two-line rows, sticky header and first column, panels that do not scroll inside themselves, type tags on highlights, and a visible Skip (branch: `phase/ui-e11`)
+- [x] `UI-E11` | HIGH | A readable Review table: full width, two-line rows, sticky header and first column, panels that do not scroll inside themselves, type tags on highlights, and a visible Skip (branch: `phase/ui-e11`)
 
   > Test: Open the tickets sample at 1280 by 720 and confirm at least six table rows are visible, each highlight shows its type as text, and a skipped column is greyed with Not changed under its header.
 

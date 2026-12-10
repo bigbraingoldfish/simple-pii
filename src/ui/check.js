@@ -438,12 +438,12 @@ export function syncCheckCounts(entry) {
 
   const reqEl = document.getElementById('check-count-required');
   if (reqEl) {
-    reqEl.textContent = String(required);
+    reqEl.textContent = required > 0 ? String(required) : '';
     reqEl.hidden = required === 0;
   }
   const optEl = document.getElementById('check-count-optional');
   if (optEl) {
-    optEl.textContent = optional + ' worth a look';
+    optEl.textContent = optional > 0 ? optional + ' worth a look' : '';
     optEl.hidden = optional === 0;
   }
   const openBtn = document.getElementById('check-open');
@@ -495,9 +495,9 @@ export function renderCheckBar(entry, refresh) {
   );
   const required = mustDecideCount(entry);
   const optional = Math.max(0, pendingCount(entry) - required);
-  requiredSpan.textContent = String(required);
+  requiredSpan.textContent = required > 0 ? String(required) : '';
   requiredSpan.hidden = required === 0;
-  optionalSpan.textContent = optional + ' worth a look';
+  optionalSpan.textContent = optional > 0 ? optional + ' worth a look' : '';
   optionalSpan.hidden = optional === 0;
   openBtn.setAttribute(
     'aria-label',

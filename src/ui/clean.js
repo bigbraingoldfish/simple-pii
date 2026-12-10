@@ -339,8 +339,15 @@ export function refresh() {
 
     const body = document.getElementById('review-body');
     if (body) {
+      const reviewStepEl = document.getElementById('review-step');
+      const oldCheckBar = reviewStepEl && reviewStepEl.querySelector(':scope > #check-bar');
+      if (oldCheckBar) oldCheckBar.remove();
       clear(body);
       body.appendChild(renderReviewStep(entry, refresh));
+      // Lift the Check-these bar to the top of the Review step so it is the
+      // first keyboard stop after the stepper; the table keeps the full width.
+      const checkBar = body.querySelector('#check-bar');
+      if (checkBar && reviewStepEl) reviewStepEl.insertBefore(checkBar, reviewStepEl.firstChild);
     }
   }
 

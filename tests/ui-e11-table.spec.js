@@ -1,0 +1,371 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
+const ORIGIN = 'http://localhost:4111/';
+
+// The display-only type tags rendered by `hl::before` (see src/ui/review.js).
+const TAGS = {
+  SECRET: 'SECRET',
+  GIFT_CARD: 'GIFT',
+  CARD_NUMBER: 'CARD',
+  CARD_CVV: 'CVV',
+  PIN: 'PIN',
+  IBAN: 'IBAN',
+  BANK_ACCOUNT: 'BANK',
+  SSN: 'SSN',
+  NINO: 'NI',
+  CARD_EXPIRY: 'EXPIRY',
+  BANK_CODE: 'ROUTING',
+  EMAIL: 'EMAIL',
+  PHONE: 'PHONE',
+  ADDRESS: 'ADDRESS',
+  POSTCODE: 'POSTCODE',
+  DOB: 'DOB',
+  IP: 'IP',
+  URL: 'LINK',
+  NAME: 'NAME',
+  ID: 'ID',
+  TERM: 'TERM',
+};
+
+async function openTestPage(browser, { viewport = { width: 1280, height: 720 } } = {}) {
+  const context = await browser.newContext({ viewport, acceptDownloads: true });
+  const page = await context.newPage();
+  const consoleErrors = [];
+  const pageErrors = [];
+  const requests = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+  page.on('request', (req) => requests.push(req.url()));
+  await page.goto(TEST_URL);
+  await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
+  return { context, page, consoleErrors, pageErrors, requests };
+}
+
+function expectClean(consoleErrors, pageErrors, requests) {
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
+}
+
+async function loadTickets(page) {
+  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await expect(page.getByTestId('grid')).toBeVisible();
+}
+
+async function openPanels(page) {
+  for (const id of ['panel-toggle-findings', 'panel-toggle-columns']) {
+    const btn = page.getByTestId(id);
+    if ((await btn.count()) === 0) continue;
+    if ((await btn.getAttribute('aria-expanded')) === 'false') await btn.click();
+  }
+}
+
+async function readDownload(download) {
+  const path = await download.path();
+  return readFileSync(path);
+}
+
+const viewportMetrics = (page) =>
+  page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+
+const tagMetrics = (page) =>
+  page.evaluate(() => {
+    const parse = (color) => {
+      const nums = (color || '').match(/[\d.]+/g);
+      return nums ? nums.slice(0, 3).map(Number) : [0, 0, 0];
+    };
+    const luminance = (rgb) => {
+      const channel = rgb.map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * channel[0] + 0.7152 * channel[1] + 0.0722 * channel[2];
+    };
+    const contrast = (a, b) => {
+      const la = luminance(parse(a));
+      const lb = luminance(parse(b));
+      const hi = Math.max(la, lb);
+      const lo = Math.min(la, lb);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    return Array.from(document.querySelectorAll('[data-testid="hl"]')).map((hl) => {
+      const cs = getComputedStyle(hl, '::before');
+      return {
+        id: hl.getAttribute('data-id'),
+        type: hl.getAttribute('data-type'),
+        tag: hl.getAttribute('data-tag'),
+        content: cs.content,
+        fontSize: parseFloat(cs.fontSize),
+        contrast: contrast(cs.color, cs.backgroundColor),
+        text: hl.textContent,
+      };
+    });
+  });
+
+test('many compact rows with a sticky header and first column', async ({ browser }) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  await loadTickets(page);
+
+  const before = await page.evaluate(() => {
+    const wrap = document.querySelector('.grid-wrap--table');
+    wrap.scrollTop = 0;
+    wrap.scrollLeft = 0;
+    const rows = Array.from(document.querySelectorAll('#grid tbody tr'));
+    const inView = rows.filter((r) => {
+      const b = r.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= window.innerHeight;
+    });
+    return {
+      visibleRows: inView.length,
+      firstRowHeight: rows[0].getBoundingClientRect().height,
+      headTop: document.querySelector('#grid th.grid-head').getBoundingClientRect().top,
+      firstColLeft: document.querySelector('#grid .grid-first').getBoundingClientRect().left,
+    };
+  });
+  expect(before.visibleRows).toBeGreaterThanOrEqual(6);
+  expect(before.firstRowHeight).toBeLessThanOrEqual(48);
+
+  const after = await page.evaluate(() => {
+    const wrap = document.querySelector('.grid-wrap--table');
+    wrap.scrollTop = 200;
+    wrap.scrollLeft = 200;
+    return {
+      headTop: document.querySelector('#grid th.grid-head').getBoundingClientRect().top,
+      firstColLeft: document.querySelector('#grid .grid-first').getBoundingClientRect().left,
+      scrolled: { top: wrap.scrollTop, left: wrap.scrollLeft },
+    };
+  });
+  expect(after.scrolled.top).toBeGreaterThan(0);
+  expect(after.scrolled.left).toBeGreaterThan(0);
+  expect(Math.abs(after.headTop - before.headTop)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.firstColLeft - before.firstColLeft)).toBeLessThanOrEqual(1);
+
+  expectClean(consoleErrors, pageErrors, requests);
+  await context.close();
+});
+
+test('the findings and columns panels do not scroll inside themselves', async ({ browser }) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  await loadTickets(page);
+  await openPanels(page);
+
+  const sizes = await page.evaluate(() => {
+    const ids = ['findings-panel', 'columns-panel'];
+    const out = {};
+    for (const id of ids) {
+      const panel = document.getElementById(id);
+      out[id] = { scrollHeight: panel.scrollHeight, clientHeight: panel.clientHeight };
+      const body = panel.querySelector('.panel-body');
+      out[id + ':body'] = { hidden: body.hidden, scrollHeight: body.scrollHeight, clientHeight: body.clientHeight };
+    }
+    return out;
+  });
+  for (const [key, size] of Object.entries(sizes)) {
+    if (key.endsWith(':body') && size.hidden) continue;
+    expect(size.scrollHeight, `${key} scrolls inside itself`).toBe(size.clientHeight);
+  }
+  expect(sizes['findings-panel:body'].hidden).toBe(false);
+  expect(sizes['columns-panel:body'].hidden).toBe(false);
+
+  expectClean(consoleErrors, pageErrors, requests);
+  await context.close();
+});
+
+test('type tags are visible, labelled and display only', async ({ browser }) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  await loadTickets(page);
+
+  const tags = await tagMetrics(page);
+  expect(tags.length).toBeGreaterThan(20);
+  const detections = await page.evaluate(() => window.__pii.detections());
+  const byId = new Map(detections.map((d) => [d.id, d]));
+  for (const t of tags) {
+    expect(TAGS[t.type], `known type for ${t.type}`).toBeTruthy();
+    expect(t.tag).toBe(TAGS[t.type]);
+    expect(t.content).toBe('"' + t.tag + '"');
+    expect(t.fontSize).toBeGreaterThanOrEqual(10);
+    expect(t.contrast).toBeGreaterThanOrEqual(4.5);
+    const det = byId.get(t.id);
+    expect(det).toBeTruthy();
+    expect(t.text).toBe(det.value);
+  }
+
+  // Type lock label and its size.
+  const lock = page.getByTestId('type-lock').first();
+  await expect(lock).toHaveText('Always removed');
+  const lockFontSize = await lock.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(lockFontSize).toBe(13);
+
+  // Each highlight holds exactly its detected value as a single text node: the
+  // tag lives in CSS, not in the DOM text, so it cannot reach any output.
+  const nodes = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-testid="hl"]')).map((hl) => ({
+      text: hl.textContent,
+      nodes: hl.childNodes.length,
+      firstType: hl.firstChild ? hl.firstChild.nodeType : 0,
+    }))
+  );
+  for (const n of nodes) {
+    expect(n.nodes).toBe(1);
+    expect(n.firstType).toBe(3);
+  }
+
+  // Cleaned download bytes equal the __pii output bytes.
+  const pending = await page.evaluate(() =>
+    window.__pii.detections().filter((d) => d.status === 'pending')
+  );
+  for (const det of pending) {
+    await page.evaluate((id) => window.__pii.decide(id, 'apply'), det.id);
+  }
+  expect(await page.evaluate(() => window.__pii.canExport().ok)).toBe(true);
+  await page.getByTestId('step-export').click();
+  await expect(page.getByTestId('download-clean')).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-clean').click(),
+  ]);
+  const bytes = await readDownload(download);
+  const out = await page.evaluate(() => window.__pii.output());
+  expect(new TextDecoder().decode(bytes)).toBe(out.text);
+
+  expectClean(consoleErrors, pageErrors, requests);
+  await context.close();
+});
+
+test('a skipped column looks skipped and changes nothing on disk', async ({ browser }) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  await loadTickets(page);
+  await openPanels(page);
+
+  const target = await page.evaluate(() => {
+    const dets = window.__pii.detections();
+    const cols = window.__pii.columns();
+    let best = cols[0].index;
+    let bestCount = -1;
+    for (const c of cols) {
+      const n = dets.filter((d) => d.col === c.index).length;
+      if (n > bestCount) {
+        bestCount = n;
+        best = c.index;
+      }
+    }
+    return { col: best, findings: bestCount, detected: window.__pii.summary().detected };
+  });
+  expect(target.findings).toBeGreaterThan(0);
+
+  await page.locator('[data-testid="column-mode"][data-col="' + target.col + '"]').selectOption('SKIP');
+
+  const header = page.locator('#grid th').nth(target.col);
+  await expect(header).toContainText('Not changed');
+  const skippedCells = page.locator('#grid td[data-col="' + target.col + '"]');
+  expect(await skippedCells.count()).toBeGreaterThan(0);
+  const classes = await skippedCells.evaluateAll((els) => els.map((el) => el.className));
+  expect(classes.every((c) => c.includes('is-skipped'))).toBe(true);
+
+  const colours = await page.evaluate((col) => {
+    const skipped = document.querySelector(`#grid td[data-col="${col}"]`);
+    const other = document.querySelector(`#grid td[data-col="${col === 0 ? 1 : 0}"]`);
+    return {
+      skipped: getComputedStyle(skipped).color,
+      other: other ? getComputedStyle(other).color : '',
+    };
+  }, target.col);
+  expect(colours.other).not.toBe('');
+  expect(colours.skipped).not.toBe(colours.other);
+
+  expect(await page.evaluate(() => window.__pii.summary().detected)).toBe(
+    target.detected - target.findings
+  );
+
+  expectClean(consoleErrors, pageErrors, requests);
+  await context.close();
+});
+
+test('keyboard order and Skip to table', async ({ browser }) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  await loadTickets(page);
+
+  await page.locator('#step-review').focus();
+  let landed = null;
+  for (let i = 0; i < 3; i += 1) {
+    await page.keyboard.press('Tab');
+    landed = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    if (landed === 'check-open' || landed === 'go-export') break;
+  }
+  expect(['check-open', 'go-export']).toContain(landed);
+
+  await page.getByTestId('skip-to-table').click();
+  expect(
+    await page.evaluate(() => document.activeElement === document.getElementById('grid'))
+  ).toBe(true);
+
+  expectClean(consoleErrors, pageErrors, requests);
+  await context.close();
+});
+
+test('plain text has no column panel and no zero count', async ({ browser }) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  await page.evaluate(() => window.__pii.loadText('note.txt', 'nothing sensitive here\n'));
+  await expect(page.getByTestId('check-bar')).toBeVisible();
+
+  expect(await page.locator('#columns-panel').count()).toBe(0);
+  expect(await page.getByTestId('panel-toggle-columns').count()).toBe(0);
+
+  const text = await page.getByTestId('check-open').textContent();
+  expect(text).not.toContain('0');
+  expect(text).not.toContain('worth a look');
+
+  expectClean(consoleErrors, pageErrors, requests);
+  await context.close();
+});
+
+test('no sideways scroll in either theme, and tags stay readable in the dark', async ({
+  browser,
+}) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  await loadTickets(page);
+
+  for (const width of [900, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    const m = await viewportMetrics(page);
+    expect(m.scrollWidth, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(m.clientWidth);
+  }
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByTestId('theme-toggle').click();
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+
+  const rows = await page.evaluate(() => {
+    const wrap = document.querySelector('.grid-wrap--table');
+    wrap.scrollTop = 0;
+    return Array.from(document.querySelectorAll('#grid tbody tr')).filter((r) => {
+      const b = r.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= window.innerHeight;
+    }).length;
+  });
+  expect(rows).toBeGreaterThanOrEqual(6);
+
+  const tags = await tagMetrics(page);
+  for (const t of tags) {
+    expect(t.fontSize).toBeGreaterThanOrEqual(10);
+    expect(t.contrast).toBeGreaterThanOrEqual(4.5);
+  }
+
+  for (const width of [900, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    const m = await viewportMetrics(page);
+    expect(m.scrollWidth, `no sideways scroll (dark) at ${width}px`).toBeLessThanOrEqual(
+      m.clientWidth
+    );
+  }
+
+  expectClean(consoleErrors, pageErrors, requests);
+  await context.close();
+});

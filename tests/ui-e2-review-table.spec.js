@@ -10,7 +10,9 @@ const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
 async function openTestPage(browser, options = {}) {
-  const context = await browser.newContext(options);
+  // The Review panels open by default at 1400px and above; use that width here
+  // so the findings and column controls are usable without an extra click.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 800 }, ...options });
   const page = await context.newPage();
   const consoleErrors = [];
   const pageErrors = [];
@@ -162,57 +164,37 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page.getByTestId('delimiter-select').selectOption(',');
   await expect(page.locator('[data-testid="column-row"]')).toHaveCount(1);
 
-  // (9) Layout
+  // (9) Layout: the table takes the full width and the panels sit above it
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => window.__pii.loadSample('tickets'));
-  const boxes = await page.evaluate(() => {
-    const panel = document.querySelector('[data-testid="findings-panel"]').getBoundingClientRect();
-    const grid = document.querySelector('[data-testid="grid"]').getBoundingClientRect();
-    return { panelX: panel.x, gridX: grid.x };
-  });
-  expect(boxes.panelX).toBeLessThan(boxes.gridX);
+  await expect(page.getByTestId('panel-toggle-findings')).toBeVisible();
+  await expect(page.locator('#findings-panel .panel-body')).toBeHidden();
+  await expect(page.locator('#columns-panel .panel-body')).toBeHidden();
+  await page.getByTestId('panel-toggle-findings').click();
+  await page.getByTestId('panel-toggle-columns').click();
+  await expect(page.locator('#findings-panel .panel-body')).toBeVisible();
+  await expect(page.locator('#columns-panel .panel-body')).toBeVisible();
 
-  // The findings panel must keep its 320px basis at every width down to the
-  // 899px stacking breakpoint, and its type rows must stay readable (labels on
-  // one line, no overlap with the treatment select or the lock).
-  for (const width of [1280, 1100, 1024, 960, 900]) {
+  for (const width of [1440, 1280, 1100, 900]) {
     await page.setViewportSize({ width, height: 800 });
     const metrics = await page.evaluate(() => {
-      const panelEl = document.querySelector('[data-testid="findings-panel"]');
-      const panel = panelEl.getBoundingClientRect();
-      const rows = [...panelEl.querySelectorAll('[data-testid="type-row"]')];
-      let maxLabelWidth = Infinity;
-      let maxLabelHeight = 0;
-      let overlap = false;
-      for (const row of rows) {
-        const label = row.querySelector('.type-label');
-        if (!label) continue;
-        const lr = label.getBoundingClientRect();
-        maxLabelWidth = Math.min(maxLabelWidth, lr.width);
-        maxLabelHeight = Math.max(maxLabelHeight, lr.height);
-        const select = row.querySelector('[data-testid="treatment-select"]');
-        if (select && select.getBoundingClientRect().left < lr.right - 0.5) overlap = true;
-      }
+      const panel = document.querySelector('[data-testid="findings-panel"]').getBoundingClientRect();
+      const grid = document.querySelector('[data-testid="grid"]').getBoundingClientRect();
+      const selects = [...document.querySelectorAll('[data-testid="column-mode"]')];
       return {
-        panelWidth: panel.width,
         panelLeft: panel.left,
-        gridLeft: document.querySelector('[data-testid="grid"]').getBoundingClientRect().left,
+        panelBottom: panel.bottom,
+        gridLeft: grid.left,
+        gridTop: grid.top,
         docScrollWidth: document.documentElement.scrollWidth,
-        maxLabelWidth,
-        maxLabelHeight,
-        overlap,
+        clipped: selects.filter((s) => s.scrollWidth > s.clientWidth + 1).length,
       };
     });
-    expect(metrics.panelWidth, `panel width at ${width}px`).toBeCloseTo(320, 0);
-    expect(metrics.panelLeft, `panel left of grid at ${width}px`).toBeLessThan(metrics.gridLeft);
+    expect(Math.abs(metrics.panelLeft - metrics.gridLeft), `panel left at ${width}px`).toBeLessThanOrEqual(1);
+    expect(metrics.panelBottom, `panel above grid at ${width}px`).toBeLessThanOrEqual(metrics.gridTop);
     expect(metrics.docScrollWidth, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(width);
-    expect(metrics.maxLabelWidth, `type label track width at ${width}px`).toBeGreaterThan(60);
-    expect(metrics.maxLabelHeight, `type label height at ${width}px`).toBeLessThanOrEqual(60);
-    expect(metrics.overlap, `treatment select overlaps label at ${width}px`).toBe(false);
+    expect(metrics.clipped, `clipped column selects at ${width}px`).toBe(0);
   }
-
-  await page.setViewportSize({ width: 900, height: 800 });
-  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(scrollWidth).toBeLessThanOrEqual(900);
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);

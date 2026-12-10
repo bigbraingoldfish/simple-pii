@@ -5,7 +5,9 @@ const ORIGIN = 'http://localhost:4111/';
 const CHOICES_KEY = 'simple-pii:choices:v1';
 
 async function openTestPage(browser) {
-  const context = await browser.newContext();
+  // 1440px wide: the Review panels are expanded by default, so the treatment
+  // and column controls are directly usable.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 800 } });
   const page = await context.newPage();
   const consoleErrors = [];
   const pageErrors = [];
