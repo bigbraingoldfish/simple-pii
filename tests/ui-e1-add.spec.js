@@ -208,11 +208,11 @@ test('an unclosed quote is reported with its line and opens as plain text', asyn
   await context.close();
 });
 
-test('bad JSON is reported with line and column', async ({ browser }) => {
+test('bad JSON is reported in plain words', async ({ browser }) => {
   const { context, page } = await openTestPage(browser);
   await upload(page, 'broken.json', Buffer.from('{"a": }'));
   await expect(page.getByTestId('load-error')).toContainText(
-    'Unexpected character "}" (line 1, column 7)'
+    "This file has a mistake on line 1, so we can't read it as JSON. Open it as plain text instead?"
   );
   await expect(page.getByTestId('open-as-text')).toBeVisible();
   await expect(page.getByTestId('file-item')).toHaveCount(0);

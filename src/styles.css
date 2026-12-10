@@ -232,6 +232,11 @@ body {
 .file-item[aria-current="true"] {
   background: var(--surface-2);
   border-color: var(--border);
+  border-left: 4px solid var(--accent);
+}
+
+.file-item[aria-current="false"] {
+  border-left: 4px solid transparent;
 }
 
 .file-item:focus-visible,
@@ -1335,6 +1340,30 @@ body {
   cursor: not-allowed;
 }
 
+.button-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button-secondary:hover {
+  background: var(--surface-2);
+}
+
+.button-secondary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button-secondary[disabled] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
 #go-export.button-primary,
 .export-primary-actions .button-primary {
   height: 36px;
@@ -1666,9 +1695,58 @@ body {
   padding: 24px;
 }
 
-.restore-intro {
-  color: var(--text-2);
+#restore-heading {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.restore-explainer {
   margin: 0 0 8px;
+  color: var(--text-2);
+}
+
+#restore-hint {
+  margin: 0 0 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+#key-file[hidden],
+#restore-file[hidden],
+#rules-import[hidden] {
+  display: none;
+}
+
+#active-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+#active-file [data-testid="file-switcher"] {
+  margin-left: auto;
+}
+
+#active-file[hidden] {
+  display: none;
+}
+
+#load-error + #open-as-text {
+  margin-top: 8px;
 }
 
 .restore-warning {
