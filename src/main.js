@@ -1,6 +1,7 @@
 import rules from '../fixtures/rules-v1.json';
 import lexicon from '../fixtures/lexicon-en.json';
 import { mountCleanScreen, refresh, setStep, selectFile } from './ui/clean.js';
+import { mountRestoreScreen, refreshRestore } from './ui/restore.js';
 import {
   R,
   state,
@@ -27,6 +28,7 @@ import { openTermDialog } from './ui/terms.js';
 import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
 import { renderDataset } from './engine/treat.js';
 import { cleanName } from './engine/report.js';
+import { restoreText } from './engine/restore.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -111,6 +113,8 @@ function route() {
   if (target === 'screen-clean' && location.hash === '') {
     location.hash = '#/';
   }
+
+  if (target === 'screen-restore') refreshRestore();
 }
 
 function syncThemeLabel() {
@@ -146,7 +150,7 @@ function mount() {
     '</header>' +
     '<main>' +
     '<section id="screen-clean" data-testid="screen-clean" class="screen"><h1 class="visually-hidden">Clean data</h1><div id="clean-root"></div></section>' +
-    '<section id="screen-restore" data-testid="screen-restore" class="screen" hidden><h1>Restore</h1></section>' +
+    '<section id="screen-restore" data-testid="screen-restore" class="screen" hidden><h1 class="visually-hidden">Restore</h1><div id="restore-root"></div></section>' +
     '<section id="screen-about" data-testid="screen-about" class="screen" hidden><h1>About &amp; safety</h1></section>' +
     '</main>' +
     '<footer id="app-footer" data-testid="app-footer" class="app-footer">' +
@@ -205,6 +209,7 @@ Object.assign(window.__pii, {
     return loadTextSource(name, text).then((r) => {
       if (r.entry) {
         refresh();
+        refreshRestore();
         return describeControlSurface(r.entry);
       }
       return { error: r.error || { code: 'CANCELLED' } };
@@ -214,6 +219,7 @@ Object.assign(window.__pii, {
     return loadSampleStore(key).then((r) => {
       if (r.entry) {
         refresh();
+        refreshRestore();
         return describeControlSurface(r.entry);
       }
       return { error: r.error || { code: 'CANCELLED' } };
@@ -326,8 +332,8 @@ Object.assign(window.__pii, {
     openTermDialog('');
     refresh();
   },
-  output() {
-    const entry = activeEntry();
+  output(id = state.activeId) {
+    const entry = datasetEntry(id);
     if (!entry) return null;
     const ds = entry.ds;
     const text = renderDataset(ds, entry.detections, state.treatments, R);
@@ -337,8 +343,12 @@ Object.assign(window.__pii, {
       bytes: new TextEncoder().encode(text).length,
     };
   },
+  restore(text) {
+    return restoreText(String(text ?? ''), state.session.byToken, R);
+  },
 });
 
 mountCleanScreen(document.getElementById('clean-root'));
+mountRestoreScreen(document.getElementById('restore-root'));
 
 window.__pii.ready = true;
