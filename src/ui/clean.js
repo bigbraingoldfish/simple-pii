@@ -15,15 +15,13 @@ import {
   loadSample,
   loadErrorMessage,
   warningMessages,
-  pendingCount,
-  mustDecideCount,
   resetAll,
   SAMPLES,
   setDelimiter,
   setHeaderOverride,
 } from './store.js';
 import { renderReviewStep, setReviewStepHandlers } from './review.js';
-import { mountCheckPanel, syncCheck, openCheck } from './check.js';
+import { mountCheckPanel, syncCheck, openCheck, syncCheckCounts, setCheckHandlers } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
 import { maybeStartTour } from './tour.js';
 import { renderExportStep, mountToast } from './export.js';
@@ -170,6 +168,7 @@ export function mountCleanScreen(root) {
   setupHandlers({ pickFile, onFiles, onSample, onPaste, onOpenAsText, onCancel });
 
   setReviewStepHandlers({ onExport: () => setStep('export'), onOpenCheck: () => openCheck() });
+  setCheckHandlers({ onExport: () => setStep('export') });
 
   mountCheckPanel();
   mountTermDialog({ refresh });
@@ -256,7 +255,6 @@ export function refresh() {
   const stepAdd = document.getElementById('step-add');
   const stepReview = document.getElementById('step-review');
   const stepExport = document.getElementById('step-export');
-  const badge = document.getElementById('check-badge');
 
   if (stepAdd) {
     if (state.step === 'add') stepAdd.setAttribute('aria-current', 'step');
@@ -289,14 +287,7 @@ export function refresh() {
 
   const hint = document.getElementById('stepper-hint');
   if (hint) hint.hidden = state.datasets.length > 0;
-  if (badge) {
-    const pending = pendingCount(entry);
-    badge.textContent = String(pending);
-    badge.hidden = pending === 0;
-    badge.setAttribute('data-danger', mustDecideCount(entry) > 0 ? 'true' : 'false');
-  }
-  const checkCountEl = document.getElementById('check-count');
-  if (checkCountEl) checkCountEl.textContent = String(pendingCount(entry));
+  syncCheckCounts(entry);
 
   const addEl = document.getElementById('add-step');
   if (addEl) addEl.hidden = state.step !== 'add';

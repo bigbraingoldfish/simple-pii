@@ -1066,14 +1066,28 @@ body {
   border-radius: 50%;
 }
 
-.must-decide {
+.check-required {
   align-self: flex-start;
   color: var(--danger);
   border: 1px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
   border-radius: 6px;
-  padding: 1px 6px;
-  font-size: 11px;
+  padding: 2px 6px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.check-count-required {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--accent-text);
+}
+
+.check-count-optional {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 6px;
 }
 
 .check-snippet,
@@ -1092,17 +1106,54 @@ body {
 }
 
 .check-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
 .check-actions button {
-  padding: 6px 12px;
+  min-height: 32px;
+  max-height: 40px;
+  padding: 6px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font: inherit;
+  font-family: inherit;
+}
+
+.check-done {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.check-done-text {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+#check-done-download,
+#check-done-export {
+  width: 100%;
+}
+
+.check-keys {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
 }
 
 #check-empty {
