@@ -189,6 +189,11 @@ function maskIp(value) {
   return head + rest;
 }
 
+function maskUrl(value) {
+  const m = String(value).match(/^((?:https?:\/\/)?[^/?#]+)/);
+  return (m ? m[1] : '') + '/***';
+}
+
 export function maskValue(type, value) {
   switch (type) {
     case 'NAME':
@@ -201,6 +206,8 @@ export function maskValue(type, value) {
       return maskDob(value);
     case 'IP':
       return maskIp(value);
+    case 'URL':
+      return maskUrl(value);
     default:
       return keepLast4(value);
   }

@@ -6,7 +6,7 @@ import {
 import { detectDelimiter, parseCsv } from './csv.js';
 import { parseJsonLiterals, fieldHeader } from './json.js';
 import { detectText, looksNonEnglish } from './detect.js';
-import { classifyColumn, isEmptyValue, guessHeader as guessHeaderImpl } from './columns.js';
+import { classifyColumn, isEmptyValue, isPlaceHeader, guessHeader as guessHeaderImpl } from './columns.js';
 import { normalizeValue } from './treat.js';
 
 export const CHUNK_CHARS = 262144;
@@ -157,6 +157,7 @@ export function classify(ds, opts = {}, R) {
         auto: auto.mode,
         mode: override !== undefined ? override : auto.mode,
         confidence: override !== undefined ? 'high' : auto.confidence,
+        place: isPlaceHeader(header, R),
       });
     }
     return out;
@@ -186,6 +187,7 @@ export function classify(ds, opts = {}, R) {
         auto: auto.mode,
         mode: override !== undefined ? override : auto.mode,
         confidence: override !== undefined ? 'high' : auto.confidence,
+        place: isPlaceHeader(header, R),
       });
     }
     return out;
@@ -218,7 +220,7 @@ function scanRowsRange(ds, columns, knownNames, terms, dataRows, from, to, R) {
       if (col.mode === 'SKIP') continue;
       if (isEmptyValue(cell, R)) continue;
       if (col.mode === 'TEXT') {
-        for (const d of detectText(cell, { R, knownNames, terms })) {
+        for (const d of detectText(cell, { R, knownNames, terms, names: !col.place })) {
           hits.push({ ...d, row: rowNo, col: c });
         }
       } else {
@@ -252,7 +254,7 @@ function scanLiteralsRange(ds, columns, knownNames, terms, literals, from, to, R
     if (col.mode === 'SKIP') continue;
     if (col.mode === 'TEXT') {
       if (lit.kind !== 'string') continue;
-      for (const d of detectText(String(lit.value), { R, knownNames, terms })) {
+      for (const d of detectText(String(lit.value), { R, knownNames, terms, names: !col.place })) {
         hits.push({ ...d, row: lit.record, col: lit.path, lit: i });
       }
     } else {

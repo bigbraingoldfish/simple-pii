@@ -153,7 +153,7 @@ test('shell loads with no network and no console errors', async ({ browser }) =>
   }));
   expect(state.ready).toBe(true);
   expect(state.version).toBe('1.0.0');
-  expect(state.rulesVersion).toBe('2026.12.1');
+  expect(state.rulesVersion).toBe('2026.12.2');
   expect(state.lastViolation).toBeNull();
   expect(state.lastCopied).toBeNull();
 
@@ -163,7 +163,7 @@ test('shell loads with no network and no console errors', async ({ browser }) =>
   );
   const footer = await page.getByTestId('app-footer').textContent();
   expect(footer).toContain('Simple PII 1.0.0');
-  expect(footer).toContain('rules 2026.12.1');
+  expect(footer).toContain('rules 2026.12.2');
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);

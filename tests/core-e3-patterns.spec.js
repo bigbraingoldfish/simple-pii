@@ -39,8 +39,8 @@ const pick = (list) =>
   }));
 
 test('compileRules compiles the shipped fixtures', () => {
-  expect(R.version).toBe('2026.12.1');
-  expect(R.catalog.length).toBe(20);
+  expect(R.version).toBe('2026.12.2');
+  expect(R.catalog.length).toBe(21);
   expect(R.catalog.map((c) => c.type)).toEqual([
     'SECRET',
     'GIFT_CARD',
@@ -59,16 +59,17 @@ test('compileRules compiles the shipped fixtures', () => {
     'POSTCODE',
     'DOB',
     'IP',
+    'URL',
     'NAME',
     'ID',
     'TERM',
   ]);
-  expect(R.catalog.map((c) => c.priority)).toEqual([...Array(20).keys()]);
-  expect(R.patterns.length).toBe(35);
+  expect(R.catalog.map((c) => c.priority)).toEqual([...Array(21).keys()]);
+  expect(R.patterns.length).toBe(39);
   expect(R.patterns.every((p) => p.re instanceof RegExp)).toBe(true);
   expect(R.lex.first.size).toBe(3033);
   expect(R.lex.last.size).toBe(5003);
-  expect(R.lex.ambiguous.size).toBe(111);
+  expect(R.lex.ambiguous.size).toBe(129);
   expect(R.lex.common.size).toBe(10713);
 });
 

@@ -1,11 +1,12 @@
 // Person-name detection: tokens, cue phrases, sign-off lines, known names,
 // and lexicon pairs with the place-name guard.
 
-const TOKEN_RE = /[A-Za-z](?:[A-Za-z'’-]*[A-Za-z])?/g;
+const TOKEN_RE = /\p{L}(?:[\p{L}\p{M}'’-]*[\p{L}\p{M}])?/gu;
 
 const GROUP_METHOD = {
   greeting: 'names:greeting',
   signoff: 'names:signoff',
+  thanks: 'names:signoff',
   introStrong: 'names:intro',
   label: 'names:label',
   relation: 'names:relation',
@@ -15,6 +16,7 @@ const GROUP_METHOD = {
 const GROUP_LABEL = {
   greeting: 'name after a greeting such as "Hi"',
   signoff: 'name after a sign-off such as "Thanks,"',
+  thanks: 'name after a sign-off such as "Thanks,"',
   introStrong: 'name after "my name is" or "this is"',
   label: 'name after a label such as "Name:"',
   relation: 'name after words such as "spoke to"',
@@ -51,14 +53,19 @@ export function tokenize(text) {
       t,
       s: m.index,
       e,
-      key: t.toLowerCase().replace(/['’-]/g, ''),
+      key: nameKey(t),
     });
   }
   return out;
 }
 
+// Lexicon key: lower case, accents removed, apostrophes and hyphens dropped.
+export function nameKey(t) {
+  return String(t).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’-]/g, '');
+}
+
 export function isTitle(t) {
-  return typeof t === 'string' && t.length >= 2 && t[0] >= 'A' && t[0] <= 'Z' && /[a-z]/.test(t);
+  return typeof t === 'string' && t.length >= 2 && /^\p{Lu}/u.test(t) && /\p{Ll}/u.test(t);
 }
 
 export function knownNameSets(knownNames, minPartLength = 3) {
@@ -100,8 +107,8 @@ function cueRegexes(R) {
   for (const [group, def] of Object.entries(R.names.cueGroups || {})) {
     const sep = SEP_SOURCE[def.sep] || SEP_SOURCE.space;
     const source =
-      '(?<![A-Za-z])(' + cueAlternation(def.cues) + ')(?![A-Za-z])' + sep;
-    const flags = group === 'title' ? 'g' : 'gi';
+      '(?<!\\p{L})(' + cueAlternation(def.cues) + ')(?!\\p{L})' + sep;
+    const flags = group === 'title' ? 'gu' : 'giu';
     cached[group] = new RegExp(source, flags);
   }
   const signoffCues = cueAlternation(R.names.signoffLine || []);
@@ -114,7 +121,9 @@ function cueRegexes(R) {
 }
 
 function adjacent(a, b, text) {
-  return b.s === a.e + 1 && text[a.e] === ' ';
+  if (b.s !== a.e + 1) return false;
+  const gap = text[a.e];
+  return gap === ' ' || gap === '\t' || gap === '\u00a0';
 }
 
 function sentenceInitial(text, pos) {
@@ -214,6 +223,9 @@ export function detectNames(text, R, knownNames = []) {
         } else {
           confidence = strongConfidence(firstKey);
         }
+      } else if (group === 'thanks') {
+        if (!(lex.first.has(firstKey) || parts.has(firstKey))) continue;
+        confidence = 'high';
       } else if (group === 'label' || group === 'relation') {
         confidence =
           lex.first.has(firstKey) || parts.has(firstKey) ? 'high' : 'low';

@@ -184,6 +184,39 @@ function vAddress(cand, R, match) {
   return cand;
 }
 
+function trimUrl(cand) {
+  const trimmed = cand.value.replace(/[.,;:!?)]+$/, '');
+  if (trimmed.length < 4) return null;
+  cand.end = cand.start + trimmed.length;
+  cand.value = trimmed;
+  return cand;
+}
+
+function vUrl(cand) {
+  return trimUrl(cand);
+}
+
+// A link whose site name or path holds a slug such as jane-doe or priya.tremblay: a first name and a surname.
+function vPersonalUrl(cand, R) {
+  if (!trimUrl(cand)) return null;
+  const lex = R.lex;
+  if (!lex) return null;
+  const m = cand.value.match(/^(?:https?:\/\/)?(?:www\.)?([^/?#:]+)(?::\d+)?(.*)$/i);
+  if (!m) return null;
+  const segs = [m[1].split('.')[0], ...m[2].split(/[/?#&=]/)];
+  for (const seg of segs) {
+    const parts = seg.split(/[-_.+]/).filter(Boolean);
+    if (parts.length < 2 || parts.length > 3) continue;
+    if (!parts.every((p) => /^[A-Za-z]{2,}$/.test(p))) continue;
+    const first = parts[0].toLowerCase();
+    const last = parts[parts.length - 1].toLowerCase();
+    const firstOk = lex.first.has(first);
+    const lastOk = lex.last.has(last);
+    if ((firstOk && (lastOk || !lex.common.has(last))) || (lastOk && !lex.common.has(first))) return cand;
+  }
+  return null;
+}
+
 const VALIDATORS = {
   nanp: vNanp,
   ukphone: vUkPhone,
@@ -196,6 +229,8 @@ const VALIDATORS = {
   password: vPassword,
   passwordIs: vPasswordIs,
   address: vAddress,
+  url: vUrl,
+  personalUrl: vPersonalUrl,
 };
 
 export function detectPatterns(text, R) {
@@ -303,10 +338,10 @@ export function resolveOverlaps(cands, R) {
   return kept;
 }
 
-export function detectText(text, { R, knownNames = [], terms = [] }) {
+export function detectText(text, { R, knownNames = [], terms = [], names = true }) {
   const cands = [
     ...detectPatterns(text, R),
-    ...detectNames(text, R, knownNames),
+    ...(names ? detectNames(text, R, knownNames) : []),
     ...detectTerms(text, terms),
   ];
   return resolveOverlaps(cands, R);

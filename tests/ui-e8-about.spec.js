@@ -87,7 +87,7 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
   const versionText = await page.locator('#version').textContent();
   expect(versionText).toContain('1.0.0');
   expect(versionText).toContain('2026.12.1');
-  expect(versionText).toContain('lexicon-2026.12.1');
+  expect(versionText).toContain('lexicon-2026.12.2');
 
   const download = page.getByTestId('download-app');
   await expect(download).toHaveAttribute('download', 'simple-pii.html');

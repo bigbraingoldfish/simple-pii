@@ -1,4 +1,4 @@
-import { detectPatterns } from './detect.js';
+import { detectPatterns, luhnValid } from './detect.js';
 
 const MONTHS =
   'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec';
@@ -94,6 +94,8 @@ export function matchHeader(header, R) {
 
 function nameKey(token) {
   return asString(token)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(/['\u2019.-]/g, '');
 }
@@ -103,8 +105,8 @@ export function nameShape(value, R) {
   if (trimmed.length === 0 || trimmed.length > 60) return false;
   const parts = trimmed.split(/\s+/);
   if (parts.length < 1 || parts.length > 4) return false;
-  if (!parts.every((p) => /^[A-Za-z][A-Za-z'\u2019.-]*$/.test(p))) return false;
-  if (!parts.some((p) => (p.match(/[A-Za-z]/g) || []).length >= 2)) return false;
+  if (!parts.every((p) => /^\p{L}[\p{L}\p{M}'\u2019.-]*$/u.test(p))) return false;
+  if (!parts.some((p) => (p.match(/\p{L}/gu) || []).length >= 2)) return false;
   const stop = (R && R.names && R.names.stop) || new Set();
   if (stop.has(nameKey(parts[0]))) return false;
   const first = (R && R.lex && R.lex.first) || new Set();
@@ -157,7 +159,7 @@ function valueTestOk(type, value, R) {
     case 'CARD_NUMBER': {
       if (!/^[\d\s-]+$/.test(v)) return false;
       const n = digitsOf(v);
-      return n >= 13 && n <= 19;
+      return n >= 13 && n <= 19 && luhnValid(v.replace(/\D/g, ''));
     }
     case 'CARD_EXPIRY':
       return /^(?:0?[1-9]|1[0-2]) ?[/-] ?(?:\d{2}|\d{4})$/.test(v);
@@ -181,8 +183,13 @@ function valueTestOk(type, value, R) {
     case 'PHONE': {
       if (!/^\+?[\d\s().-]{7,24}$/.test(v)) return false;
       const n = digitsOf(v);
-      return n >= 10 && n <= 15;
+      if (n < 10 || n > 15) return false;
+      // A bare run of digits is a phone number only at a phone number's length.
+      if (/^\d+$/.test(v)) return n === 10 || (n === 11 && (v[0] === '1' || v[0] === '0'));
+      return true;
     }
+    case 'URL':
+      return /^(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,24}(?::\d{2,5})?(?:[/?#]\S*)?$/i.test(v);
     case 'GIFT_CARD': {
       if (!/^[A-Z0-9 -]{8,30}$/i.test(v)) return false;
       return digitsOf(v) >= 4;
@@ -234,6 +241,13 @@ export function classifyColumn(header, values, R) {
     confidence: null,
     evidence: { header: match ? match.phrase : null, ratio: null },
   };
+}
+
+export function isPlaceHeader(header, R) {
+  if (header == null) return false;
+  const tokens = tokensOf(normalizeHeader(header));
+  const list = (R && R.columns && R.columns.placeHeaders) || [];
+  return list.some((p) => containsContiguous(tokens, tokensOf(normalizeHeader(p))) >= 0);
 }
 
 export function guessHeader(rows, R) {

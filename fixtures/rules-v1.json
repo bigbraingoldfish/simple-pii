@@ -1,6 +1,6 @@
 {
  "format": "simple-pii-rules",
- "version": "2026.12.1",
+ "version": "2026.12.2",
  "catalog": [
   {
    "type": "SECRET",
@@ -250,6 +250,22 @@
    "color": "#4f46e5"
   },
   {
+   "type": "URL",
+   "label": "Personal web link",
+   "removeLabel": "LINK",
+   "prefix": "URL",
+   "restricted": false,
+   "allowed": [
+    "placeholder",
+    "mask",
+    "remove",
+    "keep"
+   ],
+   "default": "placeholder",
+   "normalize": "lower",
+   "color": "#4d7c0f"
+  },
+  {
    "type": "NAME",
    "label": "Person name",
    "removeLabel": "NAME",
@@ -311,6 +327,30 @@
    }
   },
   {
+   "id": "email-obfuscated-bracket",
+   "type": "EMAIL",
+   "confidence": "high",
+   "group": 0,
+   "validate": null,
+   "label": "email address written as \"name [at] example [dot] com\"",
+   "regex": {
+    "source": "(?<![\\w.%+-])[A-Za-z0-9._%+-]+(?:(?:[ \\t]+dot[ \\t]+|[ \\t]*(?:\\[dot\\]|\\(dot\\)|\\{dot\\}|<dot>)[ \\t]*)[A-Za-z0-9._%+-]+)*[ \\t]*(?:\\[at\\]|\\(at\\)|\\{at\\}|<at>)[ \\t]*[A-Za-z0-9-]+(?:[ \\t]*(?:\\[dot\\]|\\(dot\\)|\\{dot\\}|<dot>)[ \\t]*[A-Za-z0-9-]+|\\.[A-Za-z0-9-]+|[ \\t]+dot[ \\t]+[A-Za-z0-9-]+)+(?![\\w-])",
+    "flags": "gid"
+   }
+  },
+  {
+   "id": "email-obfuscated-words",
+   "type": "EMAIL",
+   "confidence": "medium",
+   "group": 0,
+   "validate": null,
+   "label": "email address written as \"name at example dot com\"",
+   "regex": {
+    "source": "(?<![\\w.%+-])(?!(?:me|us|you|him|her|them|it|we|i|look|meet|see|be|stay|arrive|arrived|work|works|worked)[ \\t]+at[ \\t])[A-Za-z0-9._%+-]+(?:(?:[ \\t]+dot[ \\t]+|[ \\t]*(?:\\[dot\\]|\\(dot\\)|\\{dot\\}|<dot>)[ \\t]*)[A-Za-z0-9._%+-]+)*[ \\t]+at[ \\t]+[A-Za-z0-9-]+(?:(?:[ \\t]+dot[ \\t]+|[ \\t]*(?:\\[dot\\]|\\(dot\\)|\\{dot\\}|<dot>)[ \\t]*|\\.)[A-Za-z0-9-]+)*(?:[ \\t]+dot[ \\t]+|[ \\t]*(?:\\[dot\\]|\\(dot\\)|\\{dot\\}|<dot>)[ \\t]*)(?:com|net|org|edu|gov|mil|int|io|co|ai|app|dev|info|biz|me|us|uk|ca|au|nz|ie|de|fr|nl|es|it|in|test)(?![\\w-])",
+    "flags": "gid"
+   }
+  },
+  {
    "id": "phone-us",
    "type": "PHONE",
    "confidence": "high",
@@ -318,7 +358,7 @@
    "validate": "nanp",
    "label": "US phone number pattern",
    "regex": {
-    "source": "(?<![\\w+])(?:\\+1[-. ]?|1[-. ])?(?:\\((\\d{3})\\) ?|(\\d{3})[-. ])(\\d{3})[-. ](\\d{4})(?![\\w-])",
+    "source": "(?<![\\w+])(?:\\+1[-. ]?|1[-. ])?(?:\\((\\d{3})\\)(?: |[ \\t]*\\r?\\n[ \\t]*)?|(\\d{3})(?:[-. ]|[-.][ \\t]+|[-.]?[ \\t]*\\r?\\n[ \\t]*[-.]?))(\\d{3})(?:[-. ]|[-.][ \\t]+|[-.]?[ \\t]*\\r?\\n[ \\t]*[-.]?)(\\d{4})(?![\\w-])",
     "flags": "gd"
    }
   },
@@ -391,6 +431,30 @@
    "label": "IPv6 address pattern",
    "regex": {
     "source": "(?<![\\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\\w:]|\\.\\d)",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "url-profile",
+   "type": "URL",
+   "confidence": "high",
+   "group": 0,
+   "validate": "url",
+   "label": "link to a personal profile page",
+   "regex": {
+    "source": "(?<![\\w@/.-])(?:(?:https?://)?(?:www\\.)?(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,24}(?::\\d{2,5})?/(?:(?:u|user|users|in|profile|profiles|people|person|member|members|author|authors)/[A-Za-z0-9._%~-]+|@[A-Za-z0-9._-]+|~[A-Za-z0-9._-]+)|(?:https?://)?(?:www\\.)?(?:github\\.com|gitlab\\.com|twitter\\.com|x\\.com|instagram\\.com|facebook\\.com|tiktok\\.com|medium\\.com|threads\\.net|bsky\\.app/profile)/@?[A-Za-z0-9._-]+)(?:[/?#][^\\s\"'<>\\]]*)?",
+    "flags": "gd"
+   }
+  },
+  {
+   "id": "url-person",
+   "type": "URL",
+   "confidence": "medium",
+   "group": 0,
+   "validate": "personalUrl",
+   "label": "link that contains a person’s name",
+   "regex": {
+    "source": "(?<![\\w@/.-])(?:https?://)?(?:www\\.)?(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,24}(?::\\d{2,5})?(?:/[^\\s\"'<>\\]]*)?",
     "flags": "gd"
    }
   },
@@ -678,7 +742,7 @@
    "validate": null,
    "label": "date after \"date of birth\" or \"DOB\"",
    "regex": {
-    "source": "\\b(?:dob|d\\.o\\.b\\.?|date of birth|birth ?date|birthday|born(?: on)?)(?![A-Za-z])\\.?\\s*(?:is|was|:|=|-)?\\s*((?:\\d{1,2}[/.-]\\d{1,2}[/.-](?:\\d{4}|\\d{2})|\\d{4}-\\d{2}-\\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.? \\d{1,2}(?:st|nd|rd|th)?,? \\d{4}|\\d{1,2}(?:st|nd|rd|th)? (?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?,? \\d{4}))(?![\\d/-]|\\.\\d)",
+    "source": "\\b(?:dob|d\\.o\\.b\\.?|date of birth|birth ?date|birthday|born(?: on)?)(?![A-Za-z])\\.?(?:[ \\t]+[A-Za-z']+){0,4}?[ \\t]*(?:is|was|:|=|-)?\\s*((?:\\d{1,2}[/.-]\\d{1,2}[/.-](?:\\d{4}|\\d{2})|\\d{4}-\\d{2}-\\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.? \\d{1,2}(?:st|nd|rd|th)?,? \\d{4}|\\d{1,2}(?:st|nd|rd|th)? (?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?,? \\d{4}))(?![\\d/-]|\\.\\d)",
     "flags": "gid"
    }
   },
@@ -1087,6 +1151,46 @@
      "length",
      "hint"
     ]
+   },
+   "URL": {
+    "strong": [
+     "homepage",
+     "home page",
+     "website",
+     "personal website",
+     "web site",
+     "profile url",
+     "profile link",
+     "social profile",
+     "linkedin",
+     "linkedin url",
+     "twitter",
+     "twitter url",
+     "instagram",
+     "facebook",
+     "blog",
+     "blog url",
+     "personal url",
+     "portfolio url"
+    ],
+    "weak": [],
+    "exclude": [
+     "company",
+     "business",
+     "org",
+     "organization",
+     "organisation",
+     "product",
+     "store",
+     "shop",
+     "docs",
+     "documentation",
+     "help",
+     "support",
+     "status",
+     "count",
+     "type"
+    ]
    }
   },
   "sampleSize": 200,
@@ -1103,7 +1207,28 @@
    "SSN",
    "NINO"
   ],
-  "coverRatio": 0.8
+  "coverRatio": 0.8,
+  "placeHeaders": [
+   "city",
+   "town",
+   "country",
+   "state",
+   "province",
+   "region",
+   "county",
+   "location",
+   "place",
+   "destination",
+   "origin",
+   "venue",
+   "locality",
+   "suburb",
+   "district",
+   "neighborhood",
+   "neighbourhood",
+   "municipality",
+   "territory"
+  ]
  },
  "names": {
   "cueGroups": {
@@ -1140,6 +1265,16 @@
      "thx"
     ],
     "sep": "comma",
+    "strong": true
+   },
+   "thanks": {
+    "cues": [
+     "many thanks",
+     "thank you",
+     "thanks",
+     "thx"
+    ],
+    "sep": "space",
     "strong": true
    },
    "introStrong": {
@@ -1681,6 +1816,7 @@
    "Anything inside images, scanned documents, PDFs, or spreadsheet files (save spreadsheets as CSV first)",
    "Names and addresses written in languages other than English",
    "Names written in lowercase or all capitals in free text, and uncommon names that appear without a greeting, title, or signature",
+   "Web links that point to a person without a profile path or the person’s name in the link, and email addresses disguised in other ways than “name at example dot com”",
    "Details that identify someone only in combination, such as a job title, employer, and city together"
   ],
   "noFindingsWarning": "Finding nothing does not prove that nothing sensitive is there.",
