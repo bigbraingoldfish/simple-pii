@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -37,21 +38,30 @@ const TOKENS = [
   ['--ok', '#237a3b', '#7ad694'],
 ];
 
-function buildOnce() {
+function buildOnce(outDir) {
   return execFileSync(process.execPath, ['scripts/build.mjs'], {
     cwd: projectRoot,
     stdio: 'pipe',
+    env: { ...process.env, OUT_DIR: outDir },
   });
 }
 
 test('build is deterministic and self-contained', () => {
-  buildOnce();
-  const first = readFileSync(distPath);
-  const out = buildOnce();
-  const second = readFileSync(distPath);
+  const outDir = mkdtempSync(path.join(tmpdir(), 'simple-pii-build-'));
+  try {
+    const before = statSync(distPath).mtimeMs;
+    buildOnce(outDir);
+    const first = readFileSync(path.join(outDir, 'index.html'));
+    const out = buildOnce(outDir);
+    const second = readFileSync(path.join(outDir, 'index.html'));
 
-  expect(Buffer.compare(first, second)).toBe(0);
-  expect(out.toString()).toContain('Built dist/index.html');
+    expect(Buffer.compare(first, second)).toBe(0);
+    expect(out.toString()).toContain('Built ');
+    expect(out.toString()).toContain(path.join(outDir, 'index.html'));
+    expect(statSync(distPath).mtimeMs).toBe(before);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 
   const pkg = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
   expect(pkg.name).toBe('simple-pii');
@@ -73,8 +83,14 @@ test('build is deterministic and self-contained', () => {
 });
 
 test('built file has one inline script and the exact CSP', async () => {
-  buildOnce();
-  const html = readFileSync(distPath, 'utf8');
+  const outDir = mkdtempSync(path.join(tmpdir(), 'simple-pii-build-'));
+  let html;
+  try {
+    buildOnce(outDir);
+    html = readFileSync(path.join(outDir, 'index.html'), 'utf8');
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 
   expect((html.match(/<script/g) || []).length).toBe(1);
   expect(/<script[^>]*\ssrc=/i.test(html)).toBe(false);

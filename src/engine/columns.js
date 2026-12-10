@@ -275,3 +275,27 @@ export function guessHeader(rows, R) {
   }
   return !repeated || known;
 }
+
+export function looksLikeHeaderOnly(row, R) {
+  if (!Array.isArray(row) || row.length === 0) return false;
+  const first = row.map((raw) => asString(raw).trim());
+  if (first.some((cell) => cell.length === 0)) return false;
+  if (first.some((cell) => /^[\d\s.,$€£%+-]+$/.test(cell))) return false;
+  for (const cell of first) {
+    let dets = [];
+    try {
+      dets = detectPatterns(cell, R);
+    } catch {
+      dets = [];
+    }
+    if (dets.length > 0) return false;
+  }
+  return first.some((cell) => matchHeader(cell, R) !== null);
+}
+
+export function headerGuess(rows, R) {
+  return (
+    guessHeader(rows, R) ||
+    ((Array.isArray(rows) ? rows.length : 0) === 1 && looksLikeHeaderOnly(rows[0], R))
+  );
+}

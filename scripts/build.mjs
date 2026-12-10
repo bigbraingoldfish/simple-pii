@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 const result = await build({
   entryPoints: ['src/main.js'],
@@ -40,6 +41,8 @@ if (external) {
   process.exit(1);
 }
 
-mkdirSync('dist', { recursive: true });
-writeFileSync('dist/index.html', html, 'utf8');
-console.log('Built dist/index.html (' + Buffer.byteLength(html) + ' bytes)');
+const outDir = process.env.OUT_DIR || 'dist';
+mkdirSync(outDir, { recursive: true });
+const outPath = join(outDir, 'index.html');
+writeFileSync(outPath, html, 'utf8');
+console.log('Built ' + outPath + ' (' + Buffer.byteLength(html) + ' bytes)');

@@ -265,7 +265,7 @@ export function mountRestoreScreen(root) {
       if (keyRadioEl) keyRadioEl.checked = true;
     } catch (err) {
       if (err && err.code === 'NOT_A_KEY') {
-        keyStatus.textContent = "This isn't a Simple PII restore key.";
+        keyStatus.textContent = "This isn't a restore key we can read.";
       } else {
         keyStatus.textContent = "That passphrase doesn't unlock this key.";
       }

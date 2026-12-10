@@ -43,9 +43,6 @@ export function detectKind(name, bytes) {
   const data = bytes || new Uint8Array(0);
   if (data.length === 0) return { error: 'EMPTY' };
   if (data.length > MAX_BYTES) return { error: 'TOO_LARGE' };
-  if (Object.prototype.hasOwnProperty.call(KIND_BY_EXTENSION, ext)) {
-    return { kind: KIND_BY_EXTENSION[ext] };
-  }
   const head = data.subarray(0, 8192);
   let zeroAt = -1;
   for (let i = 0; i < head.length; i += 1) {
@@ -58,6 +55,9 @@ export function detectKind(name, bytes) {
     (data.length >= 2 && data[0] === 0xff && data[1] === 0xfe) ||
     (data.length >= 2 && data[0] === 0xfe && data[1] === 0xff);
   if (zeroAt >= 0 && !utf16bom) return { error: 'BINARY' };
+  if (Object.prototype.hasOwnProperty.call(KIND_BY_EXTENSION, ext)) {
+    return { kind: KIND_BY_EXTENSION[ext] };
+  }
   return { kind: 'text' };
 }
 

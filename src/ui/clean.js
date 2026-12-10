@@ -138,6 +138,12 @@ export function mountCleanScreen(root) {
       ]),
       h('ul', { id: 'file-warnings', 'data-testid': 'file-warnings', hidden: true }),
       h('p', {
+        id: 'header-only-note',
+        'data-testid': 'header-only-note',
+        class: 'file-note',
+        hidden: true,
+      }),
+      h('p', {
         id: 'language-warning',
         'data-testid': 'language-warning',
         hidden: true,
@@ -418,6 +424,15 @@ export function refresh() {
     const messages = warningMessages(ds.warnings);
     for (const message of messages) warnings.appendChild(h('li', { text: message }));
     warnings.hidden = messages.length === 0;
+
+    const onlyNote = document.getElementById('header-only-note');
+    if (onlyNote) {
+      const isTable = ds.kind === 'csv' || ds.kind === 'tsv';
+      const only =
+        isTable && Boolean(ds.header) && Array.isArray(ds.rows) && ds.rows.length === 1;
+      onlyNote.textContent = 'This file has column names but no rows.';
+      onlyNote.hidden = !only;
+    }
 
     renderFileBarControls(entry);
 

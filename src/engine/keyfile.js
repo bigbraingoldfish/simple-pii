@@ -80,7 +80,7 @@ export async function encryptKey(entries, passphrase, options = {}) {
 }
 
 function notAKey() {
-  const err = new Error("This isn't a Simple PII restore key.");
+  const err = new Error("This isn't a restore key we can read.");
   err.code = 'NOT_A_KEY';
   return err;
 }
@@ -91,16 +91,37 @@ function badPassphrase() {
   return err;
 }
 
+function validBase64(s, byteLength, minBytes) {
+  if (typeof s !== 'string' || s.length === 0) return false;
+  if (s.length % 4 !== 0) return false;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) return false;
+  const pad = s.indexOf('=');
+  if (pad >= 0 && /[^=]/.test(s.slice(pad))) return false;
+  let bytes;
+  try {
+    bytes = base64ToBytes(s);
+  } catch {
+    return false;
+  }
+  if (byteLength != null && bytes.length !== byteLength) return false;
+  if (minBytes != null && bytes.length >= minBytes) return true;
+  if (minBytes != null) return false;
+  return true;
+}
+
 function looksLikeKey(doc) {
   if (!doc || typeof doc !== 'object') return false;
   if (doc.format !== FORMAT || doc.version !== 1) return false;
   const kdf = doc.kdf;
   if (!kdf || typeof kdf !== 'object') return false;
-  if (typeof kdf.salt !== 'string') return false;
-  if (!Number.isInteger(kdf.iterations) || kdf.iterations <= 0) return false;
+  if (kdf.name !== 'PBKDF2' || kdf.hash !== 'SHA-256') return false;
+  if (kdf.iterations !== DEFAULT_ITERATIONS) return false;
+  if (!validBase64(kdf.salt, 16)) return false;
   const cipher = doc.cipher;
-  if (!cipher || typeof cipher !== 'object' || typeof cipher.iv !== 'string') return false;
-  return typeof doc.data === 'string';
+  if (!cipher || typeof cipher !== 'object') return false;
+  if (cipher.name !== 'AES-GCM') return false;
+  if (!validBase64(cipher.iv, 12)) return false;
+  return validBase64(doc.data, null, 16);
 }
 
 export async function decryptKey(text, passphrase) {
