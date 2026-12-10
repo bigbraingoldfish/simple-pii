@@ -865,7 +865,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e12-reading.spec.js`, expect exit code 0; the test loads a duplicate-header CSV, a header-only CSV and a renamed zip, opens three damaged restore keys, and checks that the suite leaves `dist/index.html` untouched.
   - **If this fails, the user sees:** A name in the first row slips through untreated because the header was not recognised, and a crafted key file freezes the page.
 
-- [ ] `INT-E4` | HIGH | Round check: a seeded leak test with known planted values across every kind of file, with nothing surviving in any output (branch: `phase/int-e4`)
+- [x] `INT-E4` | HIGH | Round check: a seeded leak test with known planted values across every kind of file, with nothing surviving in any output (branch: `phase/int-e4`)
 
   > Test: Run the seeded leak test and confirm that none of the planted values of the types the rules cover is left in any cleaned file, report, saved setting or rules file.
 
