@@ -15,7 +15,14 @@ import {
   setColumnMode as setColumnModeStore,
   decideOn,
   ignoreEverywhereOn,
+  addTerm as addTermStore,
+  removeTerm as removeTermStore,
+  termsSnapshot,
+  canExportActive,
+  exportCleaned as exportCleanedStore,
 } from './ui/store.js';
+import { openCheck, isCheckOpen } from './ui/check.js';
+import { openTermDialog } from './ui/terms.js';
 import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
 import { renderDataset } from './engine/treat.js';
 import { cleanName } from './engine/report.js';
@@ -281,6 +288,36 @@ Object.assign(window.__pii, {
     const summary = ignoreEverywhereOn(entry, detId);
     refresh();
     return summary;
+  },
+  addTerm(text, type = 'TERM') {
+    const snapshot = addTermStore(text, type);
+    refresh();
+    return snapshot;
+  },
+  removeTerm(text) {
+    const snapshot = removeTermStore(text);
+    refresh();
+    return snapshot;
+  },
+  terms() {
+    return termsSnapshot();
+  },
+  canExport() {
+    return canExportActive();
+  },
+  exportCleaned() {
+    return exportCleanedStore();
+  },
+  openCheck() {
+    openCheck();
+    refresh();
+  },
+  checkOpen() {
+    return isCheckOpen();
+  },
+  openTerms() {
+    openTermDialog('');
+    refresh();
   },
   output() {
     const entry = activeEntry();

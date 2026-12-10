@@ -286,7 +286,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e3-review-doc.spec.js`, expect exit code 0; the test loads the email, chat, and tickets samples, compares the document and cleaned texts with the reference values, opens the details popover on specific findings, marks findings not sensitive once and everywhere, and asserts statuses and the summary through `window.__pii`.
   - **If this fails, the user sees:** Highlights land in the wrong places in text or JSON, the details popover does not open, or marking something not sensitive does not change the cleaned output.
 
-- [ ] `UI-E4` | HIGH | Review, part 3: Check these drawer with keyboard decisions, custom terms with Mark as personal, and the export gate (branch: `phase/ui-e4`)
+- [x] `UI-E4` | HIGH | Review, part 3: Check these drawer with keyboard decisions, custom terms with Mark as personal, and the export gate (branch: `phase/ui-e4`)
 
   > Test: Load the Support tickets sample, open Check these, press A on the card number, and confirm the Export step no longer asks for a decision.
 

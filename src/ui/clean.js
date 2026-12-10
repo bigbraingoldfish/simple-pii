@@ -23,6 +23,9 @@ import {
   setHeaderOverride,
 } from './store.js';
 import { renderReviewStep } from './review.js';
+import { mountCheckPanel, syncCheck } from './check.js';
+import { mountTermDialog, mountSelectionButton } from './terms.js';
+import { renderExportStep } from './export.js';
 import {
   renderAddStep,
   renderPasteDialog,
@@ -97,6 +100,9 @@ export function mountCleanScreen(root) {
   stepReview.addEventListener('click', () => {
     if (!stepReview.disabled) setStep('review');
   });
+  stepExport.addEventListener('click', () => {
+    if (!stepExport.disabled) setStep('export');
+  });
 
   const addStep = renderAddStep({
     pickFile,
@@ -132,9 +138,15 @@ export function mountCleanScreen(root) {
 
   const progress = renderProgress();
 
+  const exportStep = h('section', {
+    id: 'export-step',
+    'data-testid': 'export-step',
+    hidden: true,
+  });
+
   const layout = h('div', { class: 'clean-layout' }, [
     sidebar,
-    h('div', { class: 'clean-main' }, [stepper, addStep, reviewStep, progress]),
+    h('div', { class: 'clean-main' }, [stepper, addStep, reviewStep, exportStep, progress]),
   ]);
 
   root.appendChild(layout);
@@ -142,6 +154,10 @@ export function mountCleanScreen(root) {
   document.body.appendChild(renderPasteDialog());
 
   setupHandlers({ pickFile, onFiles, onSample, onPaste, onOpenAsText, onCancel });
+
+  mountCheckPanel();
+  mountTermDialog({ refresh });
+  mountSelectionButton();
 
   refresh();
   applyFirstVisitNotice();
@@ -235,8 +251,9 @@ export function refresh() {
     else stepReview.removeAttribute('aria-current');
   }
   if (stepExport) {
-    stepExport.disabled = true;
-    stepExport.removeAttribute('aria-current');
+    stepExport.disabled = !entry;
+    if (state.step === 'export' && entry) stepExport.setAttribute('aria-current', 'step');
+    else stepExport.removeAttribute('aria-current');
   }
   if (badge) {
     const pending = pendingCount(entry);
@@ -244,6 +261,8 @@ export function refresh() {
     badge.hidden = pending === 0;
     badge.setAttribute('data-danger', mustDecideCount(entry) > 0 ? 'true' : 'false');
   }
+  const checkCountEl = document.getElementById('check-count');
+  if (checkCountEl) checkCountEl.textContent = String(pendingCount(entry));
 
   const addEl = document.getElementById('add-step');
   if (addEl) addEl.hidden = state.step !== 'add';
@@ -251,6 +270,17 @@ export function refresh() {
   const reviewEl = document.getElementById('review-step');
   const showReview = state.step === 'review' && Boolean(entry);
   if (reviewEl) reviewEl.hidden = !showReview;
+
+  const exportEl = document.getElementById('export-step');
+  const showExport = state.step === 'export' && Boolean(entry);
+  if (exportEl) {
+    exportEl.hidden = !showExport;
+    if (showExport) {
+      clear(exportEl);
+      const built = renderExportStep(entry);
+      for (const child of Array.from(built.childNodes)) exportEl.appendChild(child);
+    }
+  }
 
   if (showReview) {
     const ds = entry.ds;
@@ -280,6 +310,8 @@ export function refresh() {
       body.appendChild(renderReviewStep(entry, refresh));
     }
   }
+
+  syncCheck();
 }
 
 const DELIMITER_OPTIONS = [
