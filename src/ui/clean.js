@@ -46,6 +46,8 @@ import {
 } from './add.js';
 
 const NOTICE_KEY = 'simple-pii:notice:v1';
+const SCAN_FAILED_MESSAGE =
+  "We couldn't finish checking this file. Nothing was changed. Try again, or open it as plain text.";
 const ENCODING_LABEL = {
   'utf-8': 'UTF-8',
   'utf-16le': 'UTF-16 LE',
@@ -536,6 +538,13 @@ async function runLoad(name, size, job) {
     pendingOpenAsText = null;
     setStep('review');
     return result;
+  } catch (err) {
+    hideProgress();
+    hideOpenAsText();
+    pendingOpenAsText = null;
+    showError(SCAN_FAILED_MESSAGE);
+    setStep('add');
+    return { error: { code: 'SCAN_FAILED' } };
   } finally {
     busy = false;
     controller = null;
