@@ -452,7 +452,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e8-about.spec.js`, expect exit code 0; the test reads every About section against the rules file, runs the privacy check and asserts the CSP blocked it, follows the badge and footer links, and steps through and skips the tour in fresh contexts.
   - **If this fails, the user sees:** The About page is missing the notices or the work checklist, the privacy check reports the wrong result, or the tour never shows or keeps coming back.
 
-- [ ] `INT-E1` | HIGH | Large files: sliced scanning with progress and cancel, the large-file note, a responsive page during scans, and the truncated text preview (branch: `phase/int-e1`)
+- [x] `INT-E1` | HIGH | Large files: sliced scanning with progress and cancel, the large-file note, a responsive page during scans, and the truncated text preview (branch: `phase/int-e1`)
 
   > Test: Load a CSV of about 5 MB and confirm a progress bar fills while it is checked, the page still responds to clicks, and Cancel stops a second load.
 
