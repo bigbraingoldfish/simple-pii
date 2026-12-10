@@ -8,7 +8,7 @@ import chatsText from '../../fixtures/samples/chat-transcripts.jsonl';
 
 import { compileRules } from '../engine/rules.js';
 import {
-  loadDataset,
+  loadDatasetAsync,
   resetDatasetIds,
   scanAsync,
   scanDataset,
@@ -184,7 +184,17 @@ export const SAMPLES = {
 };
 
 async function loadBytesInto(name, bytes, opts) {
-  const loaded = loadDataset(name, bytes, R, { forceKind: opts.forceKind });
+  let loaded;
+  try {
+    loaded = await loadDatasetAsync(name, bytes, R, {
+      forceKind: opts.forceKind,
+      signal: opts.signal,
+      tick: opts.tick,
+    });
+  } catch (err) {
+    if (err && err.code === 'CANCELLED') return { cancelled: true };
+    throw err;
+  }
   if (loaded.error) return { error: loaded.error, text: loaded.text };
   const ds = loaded.dataset;
   ds.sha256 = await sha256Hex(bytes);
