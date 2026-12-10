@@ -5,6 +5,7 @@ import { tableShape } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
 import { renderDocPane, docTruncated } from './doc.js';
+import { renderCheckBar } from './check.js';
 
 export const PAGE_SIZE = 50;
 
@@ -540,6 +541,7 @@ export function renderReviewStep(entry, refresh) {
   if (typeof refresh === 'function') refreshHook = refresh;
   const body = h('div', { class: 'review-body' });
   const main = h('div', { class: 'review-main' });
+  main.appendChild(renderCheckBar(entry, refresh));
 
   const onOpen = (det, el) =>
     openDetectionPopover(det, el, {
@@ -573,4 +575,8 @@ export function renderReviewStep(entry, refresh) {
 export function cleanedText(entry) {
   if (!entry) return '';
   return renderDataset(entry.ds, entry.detections, state.treatments, R);
+}
+
+export function refreshReview() {
+  refreshHook();
 }

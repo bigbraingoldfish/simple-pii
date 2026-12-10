@@ -19,7 +19,8 @@ import { parseCsv } from '../engine/csv.js';
 import { guessHeader } from '../engine/columns.js';
 import { lineEndingOf } from '../engine/text.js';
 import { createSession, assignPlaceholders, treatmentOf } from '../engine/treat.js';
-import { summarize, countsByType, canExport } from '../engine/report.js';
+import { summarize, countsByType, canExport, cleanName } from '../engine/report.js';
+import { renderDataset } from '../engine/treat.js';
 import { fmt } from './dom.js';
 
 export const R = compileRules(rulesJson, lexiconJson);
@@ -362,6 +363,55 @@ export function pendingCount(entry) {
 export function mustDecideCount(entry) {
   if (!entry) return 0;
   return canExport(entry.detections, R).mustDecide;
+}
+
+// ---------- Terms, export gate, and cleaned output ----------
+
+export function termsSnapshot() {
+  return state.terms.map((t) => ({ text: t.text, type: t.type }));
+}
+
+export function addTerm(text, type = 'TERM') {
+  const trimmed = String(text == null ? '' : text).trim();
+  if (!trimmed) return termsSnapshot();
+  const lower = trimmed.toLowerCase();
+  const existing = state.terms.find((t) => t.text.toLowerCase() === lower);
+  if (existing) existing.type = type;
+  else state.terms.push({ text: trimmed, type });
+  for (const e of state.datasets) rescanEntry(e);
+  return termsSnapshot();
+}
+
+export function removeTerm(text) {
+  const lower = String(text == null ? '' : text).trim().toLowerCase();
+  if (!lower) return termsSnapshot();
+  state.terms = state.terms.filter((t) => t.text.toLowerCase() !== lower);
+  for (const e of state.datasets) rescanEntry(e);
+  return termsSnapshot();
+}
+
+export function canExportActive() {
+  const e = activeEntry();
+  return e ? canExport(e.detections, R) : { ok: false, mustDecide: 0 };
+}
+
+export async function exportCleaned() {
+  const entry = activeEntry();
+  const gate = entry ? canExport(entry.detections, R) : { ok: false, mustDecide: 0 };
+  if (!gate.ok) {
+    const n = gate.mustDecide || 0;
+    const err = new Error(
+      'Decide on ' + n + ' item' + (n === 1 ? '' : 's') + ' before exporting.'
+    );
+    err.code = 'EXPORT_BLOCKED';
+    throw err;
+  }
+  const text = renderDataset(entry.ds, entry.detections, state.treatments, R);
+  return {
+    name: cleanName(entry.ds.name),
+    text,
+    bytes: new TextEncoder().encode(text).length,
+  };
 }
 
 export function resetAll() {
