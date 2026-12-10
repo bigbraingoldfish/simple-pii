@@ -12,6 +12,9 @@ import {
 import { encryptKey } from '../engine/keyfile.js';
 import { canExport, countsByType, summarize, reportName, reportMarkdown } from '../engine/report.js';
 import { openCheck } from './check.js';
+import { mimeFor, downloadBytes } from './download.js';
+
+export { mimeFor, downloadBytes };
 
 const TREATMENT_WORD = {
   placeholder: 'placeholder',
@@ -19,24 +22,6 @@ const TREATMENT_WORD = {
   remove: 'remove',
   keep: 'keep',
 };
-
-export function mimeFor(kind) {
-  if (kind === 'csv') return 'text/csv';
-  if (kind === 'tsv') return 'text/tab-separated-values';
-  if (kind === 'json') return 'application/json';
-  if (kind === 'jsonl') return 'application/x-ndjson';
-  return 'text/plain';
-}
-
-export function downloadBytes(name, bytes, mime) {
-  const blob = new Blob([bytes], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const link = h('a', { href: url, download: name });
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export async function copyText(text) {
   let copied = false;

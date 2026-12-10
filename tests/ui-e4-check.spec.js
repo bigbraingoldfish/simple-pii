@@ -34,8 +34,9 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
 
   await page.evaluate(() => window.__pii.loadSample('tickets'));
 
-  await expect(page.getByTestId('check-count')).toHaveText('3');
-  await expect(page.getByTestId('check-badge')).toHaveText('3');
+  await expect(page.getByTestId('check-count-required')).toHaveText('1');
+  await expect(page.getByTestId('check-count-optional')).toHaveText('2 worth a look');
+  await expect(page.getByTestId('check-badge')).toHaveText('1');
 
   await page.getByTestId('check-open').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
@@ -43,7 +44,7 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
 
   const first = items(page).nth(0);
   await expect(first.getByTestId('check-type')).toHaveText('Card number');
-  await expect(first.getByTestId('must-decide')).toHaveText('Must decide');
+  await expect(first.getByTestId('check-required')).toHaveText('Required');
   await expect(first.getByTestId('check-snippet')).toContainText('4111 1111 1111 1112');
   await expect(first.getByTestId('check-where')).toHaveText('Row 13 \u00b7 Description');
   await expect(items(page).nth(1).getByTestId('check-snippet')).toHaveText('Dallas');
@@ -102,9 +103,10 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
   await expect(items(page)).toHaveCount(1);
   await page.keyboard.press('n');
   await expect(items(page)).toHaveCount(0);
-  await expect(page.getByTestId('check-empty')).toHaveText('Nothing left to check.');
+  await expect(page.getByTestId('check-empty')).toContainText('All decided. Your file is ready.');
   await expect(page.getByTestId('check-badge')).toBeHidden();
-  await expect(page.getByTestId('check-count')).toHaveText('0');
+  await expect(page.getByTestId('check-count-required')).toBeHidden();
+  await expect(page.getByTestId('check-count-optional')).toBeHidden();
   expect(await page.evaluate(() => window.__pii.summary().leftForReview)).toBe(0);
 
   await page.keyboard.press('Escape');

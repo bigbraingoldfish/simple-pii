@@ -1,16 +1,37 @@
 // "Check these" drawer: the uncertain findings the person must decide on.
-// Restricted items first, then keyboard decisions (a = apply, n = ignore).
+// Required items (restricted card and bank details) come first, then optional
+// ones; when nothing is required the panel offers the cleaned file itself.
 import { h, clear } from './dom.js';
-import { R, activeEntry, decideOn, pendingCount } from './store.js';
+import {
+  R,
+  activeEntry,
+  decideOn,
+  pendingCount,
+  mustDecideCount,
+  exportCleaned,
+} from './store.js';
 import { fieldHeader } from '../engine/json.js';
 import { openTermDialog } from './terms.js';
+import { downloadBytes, mimeFor } from './download.js';
 
 let panel = null;
 let backdrop = null;
 let listEl = null;
+let keysEl = null;
 let keyListener = null;
 let lastRefresh = null;
 let pendingFocusId = null;
+let checkHandlers = {};
+
+const CARD_BANK_TYPES = new Set([
+  'CARD_NUMBER',
+  'CARD_CVV',
+  'CARD_EXPIRY',
+  'GIFT_CARD',
+  'BANK_ACCOUNT',
+  'BANK_CODE',
+  'IBAN',
+]);
 
 const CONFIDENCE_LABELS = {
   high: 'High',
@@ -18,6 +39,10 @@ const CONFIDENCE_LABELS = {
   low: 'Low',
   manual: 'Your term',
 };
+
+export function setCheckHandlers(handlers) {
+  checkHandlers = handlers || {};
+}
 
 function catalogEntry(type) {
   return R.byType.get(type) || null;
@@ -43,17 +68,24 @@ function idNumber(det) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function pendingItems(entry) {
+function requiredItems(entry) {
   if (!entry) return [];
   return entry.detections
-    .filter((d) => d.status === 'pending')
+    .filter((d) => d.status === 'pending' && isRestricted(d.type))
     .slice()
-    .sort((a, b) => {
-      const ra = isRestricted(a.type) ? 0 : 1;
-      const rb = isRestricted(b.type) ? 0 : 1;
-      if (ra !== rb) return ra - rb;
-      return idNumber(a) - idNumber(b);
-    });
+    .sort((a, b) => idNumber(a) - idNumber(b));
+}
+
+function optionalItems(entry) {
+  if (!entry) return [];
+  return entry.detections
+    .filter((d) => d.status === 'pending' && !isRestricted(d.type))
+    .slice()
+    .sort((a, b) => idNumber(a) - idNumber(b));
+}
+
+function pendingItems(entry) {
+  return requiredItems(entry).concat(optionalItems(entry));
 }
 
 function columnName(entry, col) {
@@ -92,6 +124,11 @@ function focusItem(index) {
   if (empty) empty.focus();
 }
 
+function refreshPanel() {
+  if (typeof lastRefresh === 'function') lastRefresh();
+  else syncCheck();
+}
+
 function onItemKey(e) {
   const key = e.key;
   if (key === 'ArrowDown' || key === 'ArrowUp') {
@@ -112,14 +149,20 @@ function onItemKey(e) {
     decideOn(entry, id, key === 'a' || key === 'A' ? 'apply' : 'ignore');
     const remaining = pendingCount(entry);
     pendingFocusId = remaining > 0 ? Math.min(index, remaining - 1) : null;
-    if (typeof lastRefresh === 'function') lastRefresh();
-    else syncCheck();
+    refreshPanel();
   }
 }
 
 function renderItem(entry, d) {
   const where = whereText(entry, d);
   const label = typeLabel(d.type);
+  const act = (action) => {
+    const detId = d.id;
+    decideOn(entry, detId, action);
+    const remaining = pendingCount(entry);
+    pendingFocusId = remaining > 0 ? 0 : null;
+    refreshPanel();
+  };
   const article = h(
     'article',
     {
@@ -143,9 +186,9 @@ function renderItem(entry, d) {
       ]),
       d.status === 'pending' && isRestricted(d.type)
         ? h('span', {
-            class: 'must-decide',
-            'data-testid': 'must-decide',
-            text: 'Must decide',
+            class: 'check-required',
+            'data-testid': 'check-required',
+            text: 'Required',
           })
         : null,
       h('code', {
@@ -169,16 +212,9 @@ function renderItem(entry, d) {
             class: 'check-apply',
             'data-testid': 'check-apply',
             type: 'button',
-            onclick: () => {
-              const detId = d.id;
-              decideOn(entry, detId, 'apply');
-              const remaining = pendingCount(entry);
-              pendingFocusId = remaining > 0 ? 0 : null;
-              if (typeof lastRefresh === 'function') lastRefresh();
-              else syncCheck();
-            },
+            onclick: () => act('apply'),
           },
-          ['Change it']
+          [CARD_BANK_TYPES.has(d.type) ? 'Remove it' : 'Change it']
         ),
         h(
           'button',
@@ -186,16 +222,9 @@ function renderItem(entry, d) {
             class: 'check-ignore',
             'data-testid': 'check-ignore',
             type: 'button',
-            onclick: () => {
-              const detId = d.id;
-              decideOn(entry, detId, 'ignore');
-              const remaining = pendingCount(entry);
-              pendingFocusId = remaining > 0 ? 0 : null;
-              if (typeof lastRefresh === 'function') lastRefresh();
-              else syncCheck();
-            },
+            onclick: () => act('ignore'),
           },
-          [isRestricted(d.type) ? 'Not a real card or bank number' : 'Not sensitive']
+          [CARD_BANK_TYPES.has(d.type) ? 'Not a card - keep' : 'Not sensitive']
         ),
       ]),
     ]
@@ -203,34 +232,110 @@ function renderItem(entry, d) {
   return article;
 }
 
-function renderItems() {
-  if (!listEl) return;
-  clear(listEl);
-  const entry = activeEntry();
-  const items = pendingItems(entry);
-  if (items.length === 0) {
-    listEl.appendChild(
-      h('p', {
-        id: 'check-empty',
-        'data-testid': 'check-empty',
-        tabindex: '0',
-        text: 'Nothing left to check.',
-      })
-    );
-    return;
-  }
-  for (const d of items) listEl.appendChild(renderItem(entry, d));
+function onDoneDownload() {
+  return (async () => {
+    const entry = activeEntry();
+    if (!entry) return;
+    try {
+      const out = await exportCleaned();
+      downloadBytes(out.name, out.bytes, mimeFor(entry.ds.kind));
+    } catch {
+      /* the gate is already open; nothing to report */
+    }
+  })();
 }
 
-function onEscape(e) {
-  if (e.key !== 'Escape') return;
-  e.preventDefault();
+function onDoneExport() {
   closeCheck();
+  if (checkHandlers && typeof checkHandlers.onExport === 'function') checkHandlers.onExport();
+}
+
+function renderDoneBlock() {
+  return h(
+    'div',
+    { id: 'check-empty', 'data-testid': 'check-empty', class: 'check-done', tabindex: '0' },
+    [
+      h('p', {
+        class: 'check-done-text',
+        text: 'All decided. Your file is ready.',
+      }),
+      h(
+        'button',
+        {
+          id: 'check-done-download',
+          'data-testid': 'check-done-download',
+          type: 'button',
+          class: 'button-primary',
+          onclick: onDoneDownload,
+        },
+        ['Download cleaned file']
+      ),
+      h(
+        'button',
+        {
+          id: 'check-done-export',
+          'data-testid': 'check-done-export',
+          type: 'button',
+          onclick: onDoneExport,
+        },
+        ['Go to Export']
+      ),
+    ]
+  );
+}
+
+function renderItems() {
+  if (!listEl) return;
+  const entry = activeEntry();
+  clear(listEl);
+  if (!entry) return;
+  const required = requiredItems(entry);
+  const optional = optionalItems(entry);
+  for (const d of required) listEl.appendChild(renderItem(entry, d));
+  if (required.length === 0) listEl.appendChild(renderDoneBlock());
+  for (const d of optional) listEl.appendChild(renderItem(entry, d));
+}
+
+function visibleFocusables() {
+  if (!panel) return [];
+  return Array.from(
+    panel.querySelectorAll(
+      'button:not([disabled]), [tabindex="0"], a[href], input:not([disabled]), select, textarea'
+    )
+  ).filter((el) => el.offsetParent !== null);
+}
+
+function trapTab(e) {
+  const list = visibleFocusables();
+  if (list.length === 0) return;
+  const first = list[0];
+  const last = list[list.length - 1];
+  const active = document.activeElement;
+  const inside = Boolean(active && panel.contains(active));
+  if (e.shiftKey) {
+    if (!inside || active === first) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (!inside || active === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+function onPanelKey(e) {
+  if (!isCheckOpen()) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeCheck();
+    return;
+  }
+  if (e.key === 'Tab') trapTab(e);
 }
 
 function installKeyListener() {
   if (keyListener) return;
-  keyListener = onEscape;
+  keyListener = onPanelKey;
   document.addEventListener('keydown', keyListener, true);
 }
 
@@ -246,6 +351,12 @@ export function mountCheckPanel() {
   backdrop.addEventListener('click', () => closeCheck());
 
   listEl = h('div', { id: 'check-list', 'data-testid': 'check-list' });
+  keysEl = h('div', {
+    id: 'check-keys',
+    'data-testid': 'check-keys',
+    class: 'check-keys',
+    text: '\u2191 \u2193 move between items \u00b7 a change it \u00b7 n mark not sensitive \u00b7 Esc close',
+  });
   panel = h(
     'div',
     {
@@ -272,6 +383,7 @@ export function mountCheckPanel() {
         ),
       ]),
       listEl,
+      keysEl,
     ]
   );
 
@@ -288,6 +400,7 @@ export function openCheck() {
   panel.hidden = false;
   backdrop.hidden = false;
   renderItems();
+  syncCheckCounts(activeEntry());
   installKeyListener();
   const first = listEl.querySelector('[data-testid="check-item"]');
   const target = first || document.getElementById('check-empty');
@@ -306,6 +419,7 @@ export function closeCheck() {
 export function syncCheck() {
   if (!panel || panel.hidden) return;
   renderItems();
+  syncCheckCounts(activeEntry());
   let target = null;
   if (pendingFocusId) {
     target = listEl.querySelector(
@@ -318,13 +432,46 @@ export function syncCheck() {
   pendingFocusId = null;
 }
 
+export function syncCheckCounts(entry) {
+  const required = mustDecideCount(entry);
+  const optional = Math.max(0, pendingCount(entry) - required);
+
+  const reqEl = document.getElementById('check-count-required');
+  if (reqEl) {
+    reqEl.textContent = String(required);
+    reqEl.hidden = required === 0;
+  }
+  const optEl = document.getElementById('check-count-optional');
+  if (optEl) {
+    optEl.textContent = optional + ' worth a look';
+    optEl.hidden = optional === 0;
+  }
+  const openBtn = document.getElementById('check-open');
+  if (openBtn) {
+    openBtn.setAttribute(
+      'aria-label',
+      'Check these: ' + required + ' that must be decided, ' + optional + ' worth a look'
+    );
+  }
+  const badge = document.getElementById('check-badge');
+  if (badge) {
+    badge.textContent = String(required);
+    badge.hidden = required === 0;
+    badge.setAttribute('data-danger', required > 0 ? 'true' : 'false');
+  }
+}
+
 export function renderCheckBar(entry, refresh) {
   if (typeof refresh === 'function') lastRefresh = refresh;
-  const count = h('span', {
-    id: 'check-count',
-    'data-testid': 'check-count',
-    class: 'check-count',
-    text: String(pendingCount(entry)),
+  const requiredSpan = h('span', {
+    id: 'check-count-required',
+    'data-testid': 'check-count-required',
+    class: 'check-count check-count-required',
+  });
+  const optionalSpan = h('span', {
+    id: 'check-count-optional',
+    'data-testid': 'check-count-optional',
+    class: 'check-count check-count-optional',
   });
   const openBtn = h(
     'button',
@@ -334,7 +481,7 @@ export function renderCheckBar(entry, refresh) {
       type: 'button',
       onclick: () => openCheck(),
     },
-    ['Check these ', count]
+    ['Check these ', requiredSpan, optionalSpan]
   );
   const termBtn = h(
     'button',
@@ -346,8 +493,19 @@ export function renderCheckBar(entry, refresh) {
     },
     ['Add a term']
   );
-  return h('div', { id: 'check-bar', 'data-testid': 'check-bar', class: 'check-bar' }, [
+  const required = mustDecideCount(entry);
+  const optional = Math.max(0, pendingCount(entry) - required);
+  requiredSpan.textContent = String(required);
+  requiredSpan.hidden = required === 0;
+  optionalSpan.textContent = optional + ' worth a look';
+  optionalSpan.hidden = optional === 0;
+  openBtn.setAttribute(
+    'aria-label',
+    'Check these: ' + required + ' that must be decided, ' + optional + ' worth a look'
+  );
+  const bar = h('div', { id: 'check-bar', 'data-testid': 'check-bar', class: 'check-bar' }, [
     openBtn,
     termBtn,
   ]);
+  return bar;
 }

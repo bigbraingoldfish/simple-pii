@@ -562,7 +562,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e9-path.spec.js`, expect exit code 0; the test walks the tickets sample from load to Export with and without the required decision, and asserts button labels, enabled states, destinations and that the Download button is inside the viewport at three widths in both themes.
   - **If this fails, the user sees:** The most visible next button does nothing, and the Download button is far down the page or greyed out with no explanation beside it.
 
-- [ ] `UI-E10` | HIGH | Honest counts and a finished state for Check these: required and optional items split, one number everywhere, a download button when all is decided, focus kept in the panel, and visible key hints (branch: `phase/ui-e10`)
+- [x] `UI-E10` | HIGH | Honest counts and a finished state for Check these: required and optional items split, one number everywhere, a download button when all is decided, focus kept in the panel, and visible key hints (branch: `phase/ui-e10`)
 
   > Test: Open the tickets sample and confirm the badge and the Export step both say 1 item must be decided; decide it and confirm the panel offers Download cleaned file.
 
