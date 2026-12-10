@@ -236,6 +236,9 @@ test('clearing saved data removes every key and shows the first-visit notice aga
 
   await page.getByTestId('settings-open').click();
   await page.getByTestId('clear-saved').click();
+  await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+  await page.getByTestId('confirm-ok').click();
+  await expect(page.getByTestId('rules-status')).toHaveText('Saved choices cleared.');
 
   expect(
     await page.evaluate(() =>
@@ -243,7 +246,7 @@ test('clearing saved data removes every key and shows the first-visit notice aga
     )
   ).toEqual([]);
   expect(await page.evaluate(() => window.__pii.treatments().EMAIL)).toBe('placeholder');
-  await expect(page.getByTestId('remember-toggle')).toBeChecked();
+  await expect(page.getByTestId('remember-toggle')).not.toBeChecked();
 
   await page.goto(ORIGIN);
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);

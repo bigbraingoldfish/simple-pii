@@ -13,8 +13,10 @@ import { encryptKey } from '../engine/keyfile.js';
 import { canExport, countsByType, summarize, reportName, reportMarkdown } from '../engine/report.js';
 import { openCheck } from './check.js';
 import { mimeFor, downloadBytes } from './download.js';
+import { mountToast, showToast, hideToast } from './toast.js';
 
 export { mimeFor, downloadBytes };
+export { mountToast, showToast, hideToast };
 
 const TREATMENT_WORD = {
   placeholder: 'placeholder',
@@ -49,35 +51,6 @@ export async function copyText(text) {
     area.remove();
   }
   window.__pii.lastCopied = text;
-}
-
-// ---------- Toast ----------
-
-let toastTimer = null;
-
-export function mountToast() {
-  if (document.getElementById('toast')) return;
-  const toast = h('div', {
-    id: 'toast',
-    'data-testid': 'toast',
-    class: 'toast',
-    role: 'status',
-    'aria-live': 'polite',
-    hidden: true,
-  });
-  document.body.appendChild(toast);
-}
-
-export function showToast(message) {
-  const toast = document.getElementById('toast');
-  if (!toast) return;
-  toast.textContent = String(message);
-  toast.hidden = false;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.hidden = true;
-    toastTimer = null;
-  }, 4000);
 }
 
 function blockedMessage(n) {
@@ -525,6 +498,7 @@ function buildKeyDialog() {
 }
 
 export function openKeyDialog() {
+  hideToast();
   if (!keyDialog) {
     keyRefs = buildKeyDialog();
     keyDialog = keyRefs.dialog;

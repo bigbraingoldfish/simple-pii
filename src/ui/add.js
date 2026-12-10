@@ -1,5 +1,6 @@
 // Add step, paste dialog, and scan-progress overlay.
 import { h, clear } from './dom.js';
+import { hideToast } from './toast.js';
 
 const refs = {};
 let handlers = {};
@@ -269,6 +270,7 @@ export function renderPasteDialog() {
 }
 
 export function openPasteDialog() {
+  hideToast();
   if (!refs.paste) return;
   refs.paste.hidden = false;
   if (!dialogKeydown) {
