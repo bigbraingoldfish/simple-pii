@@ -34,6 +34,7 @@ import {
   cleanName,
   sha256Hex,
   buildReport,
+  columnNameIsPersonal,
 } from '../engine/report.js';
 import { renderDataset } from '../engine/treat.js';
 import { fmt } from './dom.js';
@@ -346,9 +347,18 @@ export function setColumnMode(entry, key, mode) {
   );
   if (column) {
     const k = choiceKeyForColumn(entry, column);
-    if (mode === 'auto') delete state.savedColumns[k];
-    else state.savedColumns[k] = mode;
-    persistChoices();
+    const source = isTable ? column.name : column.path;
+    if (columnNameIsPersonal(source, R)) {
+      // A personal field name is never remembered or shared with a team file.
+      if (Object.prototype.hasOwnProperty.call(state.savedColumns, k)) {
+        delete state.savedColumns[k];
+        persistChoices();
+      }
+    } else {
+      if (mode === 'auto') delete state.savedColumns[k];
+      else state.savedColumns[k] = mode;
+      persistChoices();
+    }
   }
   return summaryOf(entry);
 }
@@ -360,6 +370,10 @@ export function applySavedColumns(entry) {
   }
   const matches = [];
   for (const column of entry.columns) {
+    const source = entry.ds.kind === 'json' || entry.ds.kind === 'jsonl'
+      ? column.path
+      : column.name;
+    if (columnNameIsPersonal(source, R)) continue;
     const key = choiceKeyForColumn(entry, column);
     if (Object.prototype.hasOwnProperty.call(state.savedColumns, key)) {
       matches.push({ column, mode: state.savedColumns[key] });
@@ -379,11 +393,18 @@ export function applySavedColumns(entry) {
 }
 
 export function rulesFilePayload({ includeTerms = false } = {}) {
+  const columns = {};
+  for (const [key, value] of Object.entries(state.savedColumns)) {
+    // Safety net: a normalized key can never carry a personal value, but drop
+    // any entry that would (for example an email-shaped token).
+    if (columnNameIsPersonal(key, R)) continue;
+    columns[key] = value;
+  }
   const payload = {
     format: 'simple-pii-team-rules',
     version: 1,
     treatments: { ...state.chosenTreatments },
-    columns: { ...state.savedColumns },
+    columns,
   };
   if (includeTerms) {
     payload.terms = state.terms.map((t) => ({ text: t.text, type: t.type }));
@@ -669,7 +690,11 @@ export function removeTerm(text) {
 }
 
 export function canExportActive() {
-  const e = activeEntry();
+  return canExportFor(state.activeId);
+}
+
+export function canExportFor(id = state.activeId) {
+  const e = datasetEntry(id);
   return e ? canExport(e.detections, R) : { ok: false, mustDecide: 0 };
 }
 
@@ -691,8 +716,9 @@ async function exportEntry(entry) {
   };
 }
 
-export async function exportCleaned() {
-  return exportEntry(activeEntry());
+export async function exportCleaned(target = state.activeId) {
+  const entry = typeof target === 'string' ? datasetEntry(target) : target;
+  return exportEntry(entry || null);
 }
 
 export async function buildReportFor(entry) {

@@ -1,4 +1,24 @@
 import { treatmentOf } from './treat.js';
+import { detectText } from './detect.js';
+
+export function columnNameIsPersonal(text, R) {
+  const value = String(text == null ? '' : text);
+  if (value.trim().length === 0) return false;
+  const hits = detectText(value, { R, names: false, terms: [] });
+  return hits.length > 0;
+}
+
+export function redactedColumns(columns, R) {
+  const list = Array.isArray(columns) ? columns : [];
+  let n = 0;
+  return list.map((c) => {
+    const source =
+      typeof c.path === 'string' && c.path.length > 0 ? c.path : c.name;
+    if (!columnNameIsPersonal(source, R)) return { ...c };
+    n += 1;
+    return { ...c, name: '[redacted field ' + n + ']' };
+  });
+}
 
 export async function sha256Hex(data) {
   let bytes;
@@ -119,12 +139,16 @@ export function buildReport({
   else if (isJson) rows = ds.records == null ? null : ds.records;
   const reportColumns =
     isTable || isJson
-      ? (Array.isArray(columns) ? columns : []).map((c) => ({
-          name: c.name,
-          mode: c.mode,
-          treatment:
-            c.mode === 'TEXT' || c.mode === 'SKIP' ? null : treatmentOf(c.mode, treatments, R),
-        }))
+      ? redactedColumns(
+          (Array.isArray(columns) ? columns : []).map((c) => ({
+            name: c.name,
+            path: c.path,
+            mode: c.mode,
+            treatment:
+              c.mode === 'TEXT' || c.mode === 'SKIP' ? null : treatmentOf(c.mode, treatments, R),
+          })),
+          R
+        ).map(({ name, mode, treatment }) => ({ name, mode, treatment }))
       : [];
   const columnCount = isTable || isJson ? (Array.isArray(columns) ? columns.length : null) : null;
 

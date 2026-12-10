@@ -11,7 +11,8 @@ import {
   restoreEntriesForTab,
 } from './store.js';
 import { encryptKey } from '../engine/keyfile.js';
-import { canExport, countsByType, summarize, reportName, reportMarkdown } from '../engine/report.js';
+import { treatmentOf } from '../engine/treat.js';
+import { canExport, countsByType, summarize, reportName, reportMarkdown, redactedColumns } from '../engine/report.js';
 import { openCheck } from './check.js';
 import { mimeFor, downloadBytes } from './download.js';
 import { mountToast, showToast, hideToast } from './toast.js';
@@ -409,6 +410,27 @@ export function renderExportStep(entry) {
     dl.appendChild(h('dd', { 'data-testid': 'report-preview-value', text: fmt(value) }));
   }
   preview.appendChild(dl);
+
+  const cols = redactedColumns(entry.columns || [], R);
+  if (cols.length > 0) {
+    const list = h('ul', {
+      id: 'report-preview-columns',
+      'data-testid': 'report-preview-columns',
+    });
+    for (const c of cols) {
+      let handling;
+      if (c.mode === 'TEXT') handling = 'scanned as text';
+      else if (c.mode === 'SKIP') handling = 'skipped';
+      else handling = `${c.mode} (${treatmentOf(c.mode, state.treatments, R)})`;
+      list.appendChild(
+        h('li', {
+          'data-testid': 'report-preview-column',
+          text: `${c.name}: ${handling}`,
+        })
+      );
+    }
+    preview.appendChild(list);
+  }
   section.appendChild(preview);
 
   return section;

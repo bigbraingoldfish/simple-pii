@@ -201,6 +201,10 @@ export function mountCleanScreen(root) {
 export function setStep(step) {
   state.step = step;
   refresh();
+  // Each step starts at its own top: the previous step may have been scrolled.
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo(0, 0);
+  }
 }
 
 function cycleActiveFile() {

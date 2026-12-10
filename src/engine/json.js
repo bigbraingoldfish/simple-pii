@@ -34,7 +34,7 @@ function parseKeyword(p, word) {
   p.i += word.length;
 }
 
-function parseString(p, path, record, push) {
+function parseString(p, path, record, push, pushKey) {
   const start = p.i;
   p.i += 1;
   let value = '';
@@ -77,6 +77,9 @@ function parseString(p, path, record, push) {
   }
   if (push) {
     p.literals.push({ kind: 'string', start, end: p.i, value, path, record });
+  }
+  if (pushKey) {
+    p.keys.push({ start, end: p.i, value, path, record });
   }
   return value;
 }
@@ -143,7 +146,7 @@ function parseObject(p, path, record) {
     skipWs(p);
     if (p.i >= p.limit) fail(p, p.i, 'Unexpected end of file');
     if (p.src[p.i] !== '"') fail(p, p.i, 'Expected a property name');
-    const key = parseString(p, path, record, false);
+    const key = parseString(p, path, record, false, p.wantKeys);
     skipWs(p);
     if (p.i >= p.limit) fail(p, p.i, 'Unexpected end of file');
     if (p.src[p.i] !== ':') fail(p, p.i, 'Expected ":"');
@@ -226,7 +229,7 @@ function parseJsonDocument(p) {
   }
   skipWs(p);
   if (p.i < p.limit) fail(p, p.i, 'Unexpected text after the JSON value');
-  return { literals: p.literals, records };
+  return { literals: p.literals, records, keys: p.keys };
 }
 
 function parseJsonLines(p) {
@@ -261,33 +264,54 @@ function parseJsonLines(p) {
     if (p.i < p.limit) fail(p, p.i, 'Unexpected text after the record');
   }
   if (records === 0) fail(p, 0, 'Empty file');
-  return { literals: p.literals, records };
+  return { literals: p.literals, records, keys: p.keys };
 }
 
-export function parseJsonLiterals(text, kind) {
+export function parseJsonLiterals(text, kind, opts = {}) {
   const src = String(text == null ? '' : text);
-  const p = { src, i: 0, limit: src.length, literals: [] };
+  const wantKeys = Boolean(opts && opts.keys);
+  const p = { src, i: 0, limit: src.length, literals: [], keys: [], wantKeys };
   try {
-    return kind === 'jsonl' ? parseJsonLines(p) : parseJsonDocument(p);
+    const out = kind === 'jsonl' ? parseJsonLines(p) : parseJsonDocument(p);
+    if (!wantKeys) delete out.keys;
+    return out;
   } catch (err) {
     if (err && err.badJson) return { error: err.badJson };
     throw err;
   }
 }
 
-export function writeJson(text, literals, replacements) {
+export function writeJson(text, literals, replacements, keys = [], keyReplacements = new Map()) {
   const src = String(text == null ? '' : text);
   const map = replacements instanceof Map ? replacements : new Map();
+  const keyMap = keyReplacements instanceof Map ? keyReplacements : new Map();
   const list = Array.isArray(literals) ? literals : [];
-  let out = '';
-  let prev = 0;
+  const keyList = Array.isArray(keys) ? keys : [];
+  const spans = [];
   for (let i = 0; i < list.length; i += 1) {
     const lit = list[i];
-    out += src.slice(prev, lit.start);
-    out += map.has(i)
-      ? JSON.stringify(map.get(i))
-      : src.slice(lit.start, lit.end);
-    prev = lit.end;
+    spans.push({
+      start: lit.start,
+      end: lit.end,
+      next: map.has(i) ? JSON.stringify(map.get(i)) : src.slice(lit.start, lit.end),
+    });
+  }
+  for (let k = 0; k < keyList.length; k += 1) {
+    const key = keyList[k];
+    spans.push({
+      start: key.start,
+      end: key.end,
+      next: keyMap.has(k) ? JSON.stringify(keyMap.get(k)) : src.slice(key.start, key.end),
+    });
+  }
+  spans.sort((a, b) => a.start - b.start);
+  let out = '';
+  let prev = 0;
+  for (const span of spans) {
+    if (span.start < prev) continue;
+    out += src.slice(prev, span.start);
+    out += span.next;
+    prev = span.end;
   }
   out += src.slice(prev);
   return out;

@@ -94,7 +94,7 @@ function buildDataset(name, data, R, forced, parsedIn, decodedIn) {
     };
   }
   if (kind === 'json' || kind === 'jsonl') {
-    const parsed = parseJsonLiterals(text, kind);
+    const parsed = parseJsonLiterals(text, kind, { keys: true });
     if (parsed.error) {
       return {
         error: {
@@ -111,6 +111,7 @@ function buildDataset(name, data, R, forced, parsedIn, decodedIn) {
       dataset: {
         ...base,
         literals: parsed.literals,
+        keys: parsed.keys || [],
         records: parsed.records,
         lineEnding: lineEndingOf(text),
       },
@@ -371,6 +372,16 @@ function scanRowInto(hits, byIndex, labels, width, row, rowNo, R, ctx) {
         col: c,
       });
     }
+  }
+}
+
+function scanKeyInto(hits, keys, i, R) {
+  const key = keys[i];
+  if (!key || key.value == null) return;
+  const text = String(key.value);
+  if (text.trim().length === 0) return;
+  for (const d of detectText(text, { R, names: false, terms: [] })) {
+    hits.push({ ...d, row: key.record, col: i, key: true, keyIndex: i });
   }
 }
 
@@ -657,6 +668,8 @@ export function scanDataset(ds, opts = {}, R) {
       literals.length,
       R
     );
+    const keys = ds.keys || [];
+    for (let i = 0; i < keys.length; i += 1) scanKeyInto(detections, keys, i, R);
   } else {
     for (const chunk of textChunks(ds.text)) {
       pushAll(detections, scanTextChunk(ds, knownNames, knownSets, terms, chunk, R));
@@ -730,6 +743,11 @@ export async function scanAsync(
       scanLiteralInto(detections, byPath, labels, literals[i], i, R, ctx);
       await clock.maybeYield(sliceLiterals > 0 && (i + 1) % sliceLiterals === 0);
       progress(i + 1, total);
+    }
+    const keys = ds.keys || [];
+    for (let i = 0; i < keys.length; i += 1) {
+      scanKeyInto(detections, keys, i, R);
+      await clock.maybeYield((i + 1) % 2000 === 0);
     }
   } else {
     const chunks = textChunks(ds.text);

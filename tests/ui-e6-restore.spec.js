@@ -83,6 +83,25 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
 
   // ---------- (c) tickets sample: cleaned CSV restore ----------
   const tickets = await page.evaluate(() => window.__pii.loadSample('tickets'));
+  // __pii.output applies the export gate: decide the sample's uncertain card.
+  await page.evaluate((id) => {
+    const restricted = [
+      'SECRET',
+      'GIFT_CARD',
+      'CARD_NUMBER',
+      'CARD_CVV',
+      'PIN',
+      'IBAN',
+      'BANK_ACCOUNT',
+      'SSN',
+      'NINO',
+    ];
+    for (const d of window.__pii.detections(id)) {
+      if (d.status === 'pending' && restricted.includes(d.type)) {
+        window.__pii.decide(d.id, 'apply', id);
+      }
+    }
+  }, tickets.id);
   const clean = await page.evaluate((id) => window.__pii.output(id), tickets.id);
   expect(clean.name).toBe('support-tickets-clean.csv');
 
