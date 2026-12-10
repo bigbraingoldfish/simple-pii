@@ -479,7 +479,7 @@
   - **How we'll check:** run `npx playwright test tests/int-e1-large.spec.js`, expect exit code 0; the test loads a generated 24,000-row CSV and long texts, records the progress values, clicks during the scan, cancels a second load, and asserts the time limits, exact finding counts, the paging text, and the truncation note.
   - **If this fails, the user sees:** The page freezes on a large file, the progress bar never moves, or Cancel does not stop the load.
 
-- [ ] `INT-E2` | HIGH | End to end: full flows on every sample with zero network requests and no stored personal data, accessibility checks in both themes, resize checks, and the README (branch: `phase/int-e2`)
+- [x] `INT-E2` | HIGH | End to end: full flows on every sample with zero network requests and no stored personal data, accessibility checks in both themes, resize checks, and the README (branch: `phase/int-e2`)
 
   > Test: Run `npm test` and confirm every Playwright test passes, then open the page, clean the Support tickets sample end to end, and restore the cleaned file.
 
