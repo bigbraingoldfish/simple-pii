@@ -25,7 +25,7 @@ import {
 import { renderReviewStep } from './review.js';
 import { mountCheckPanel, syncCheck } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
-import { renderExportStep } from './export.js';
+import { renderExportStep, mountToast } from './export.js';
 import {
   renderAddStep,
   renderPasteDialog,
@@ -158,6 +158,7 @@ export function mountCleanScreen(root) {
   mountCheckPanel();
   mountTermDialog({ refresh });
   mountSelectionButton();
+  mountToast();
 
   refresh();
   applyFirstVisitNotice();

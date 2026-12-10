@@ -20,6 +20,7 @@ import {
   termsSnapshot,
   canExportActive,
   exportCleaned as exportCleanedStore,
+  buildReportFor,
 } from './ui/store.js';
 import { openCheck, isCheckOpen } from './ui/check.js';
 import { openTermDialog } from './ui/terms.js';
@@ -307,6 +308,12 @@ Object.assign(window.__pii, {
   },
   exportCleaned() {
     return exportCleanedStore();
+  },
+  async report(id = state.activeId) {
+    const entry = datasetEntry(id);
+    if (!entry) return null;
+    const built = await buildReportFor(entry);
+    return built ? built.report : null;
   },
   openCheck() {
     openCheck();
