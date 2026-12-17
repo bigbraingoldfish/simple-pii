@@ -1317,7 +1317,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e26-settings.spec.js`, expect exit code 0; the test checks remember across reloads, exports and imports rules, tabs through every dialog, and drops mixed files.
   - **If this fails, the user sees:** A setting that turns itself back on, a greyed-out export, or focus lost behind a dialog.
 
-- [ ] `UI-E27` | MEDIUM | The phone layout and the About page in the new design (branch: `phase/ui-e27`)
+- [x] `UI-E27` | MEDIUM | The phone layout and the About page in the new design (branch: `phase/ui-e27`)
 
   > Test: Open the tickets sample at 390 wide and confirm rows show as cards, the needs-you card fits, and Download sits in a bar at the bottom.
 

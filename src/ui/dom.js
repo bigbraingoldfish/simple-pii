@@ -58,9 +58,13 @@ export function trapFocusTab(container, event) {
   if (!container) return;
   const items = Array.from(
     container.querySelectorAll(
-      'button:not([disabled]), [tabindex="0"], a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+      'button:not([disabled]), [tabindex="0"], a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary'
     )
-  ).filter((el) => el.offsetParent !== null);
+  ).filter((el) => {
+    if (el.offsetParent === null) return false;
+    const details = el.closest('details');
+    return !details || details.open || el.tagName === 'SUMMARY';
+  });
   if (items.length === 0) return;
   const first = items[0];
   const last = items[items.length - 1];

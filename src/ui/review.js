@@ -861,6 +861,166 @@ function openRowDetail(entry, rowNo) {
   closeBtn.focus();
 }
 
+const narrowQuery =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 759.98px)')
+    : null;
+let narrowListenerBound = false;
+function bindNarrowListener() {
+  if (!narrowQuery || narrowListenerBound) return;
+  narrowListenerBound = true;
+  narrowQuery.addEventListener('change', () => {
+    if (typeof refreshHook === 'function') refreshHook();
+  });
+}
+
+function renderRowCards(entry, onOpen, { shape, rowsPage, pager, visibleCols, info }) {
+  const clean = state.view === 'clean';
+  let longCol = info.freeCols.length > 0 ? info.freeCols[0] : null;
+  if (longCol == null) {
+    let best = visibleCols[0];
+    let bestAvg = -1;
+    for (const col of visibleCols) {
+      let total = 0;
+      let n = 0;
+      for (const row of shape.rows) {
+        const raw = row && row[col] != null ? String(row[col]).trim() : '';
+        if (!raw) continue;
+        total += raw.length;
+        n += 1;
+      }
+      const avg = n > 0 ? total / n : 0;
+      if (avg > bestAvg) {
+        bestAvg = avg;
+        best = col;
+      }
+    }
+    longCol = best;
+  }
+  const chipCols = visibleCols.filter((c) => c !== longCol);
+  let secondCaptionCol = null;
+  for (let col = 1; col < shape.width; col += 1) {
+    let hasDet = false;
+    for (const d of entry.detections || []) {
+      if (d.col === col) {
+        hasDet = true;
+        break;
+      }
+    }
+    if (hasDet) continue;
+    let total = 0;
+    let n = 0;
+    let digit = false;
+    for (const row of shape.rows) {
+      const raw = row && row[col] != null ? String(row[col]).trim() : '';
+      if (!raw) continue;
+      if (/\d/.test(raw)) {
+        digit = true;
+        break;
+      }
+      total += raw.length;
+      n += 1;
+    }
+    if (digit || n === 0) continue;
+    const avg = total / n;
+    if (avg >= 8 && avg <= 40) {
+      secondCaptionCol = col;
+      break;
+    }
+  }
+
+  const cellText = (rowNo, col) => {
+    const row = shape.rows[rowNo - 1] || [];
+    const holder = h('div', {});
+    appendSegments(holder, row[col], detectionsForCell(entry, rowNo, col), clean, onOpen, {
+      table: true,
+    });
+    return holder.textContent;
+  };
+
+  const list = h('div', { id: 'row-cards', 'data-testid': 'row-cards', class: 'row-cards' });
+  for (const rowNo of rowsPage) {
+    const row = shape.rows[rowNo - 1] || [];
+    const card = h('article', {
+      class: 'row-card',
+      'data-testid': 'row-card',
+      'data-row': String(rowNo),
+      tabindex: '0',
+      role: 'group',
+      'aria-label': 'Row ' + rowNo,
+    });
+    const caption = h('div', { class: 'row-card-caption' });
+    caption.appendChild(
+      h('span', { class: 'row-card-caption-main', text: cellText(rowNo, 0) })
+    );
+    if (secondCaptionCol != null) {
+      caption.appendChild(
+        h('span', {
+          class: 'row-card-caption-text',
+          text: cellText(rowNo, secondCaptionCol),
+        })
+      );
+    }
+    card.appendChild(caption);
+
+    const chips = h('div', {
+      class: 'row-card-chips',
+      'data-testid': 'row-card-chips',
+    });
+    for (const col of chipCols) {
+      const dets = detectionsForCell(entry, rowNo, col);
+      if (dets.length === 0) continue;
+      const holder = h('div', {});
+      appendSegments(holder, row[col], dets, clean, onOpen, { table: true });
+      for (const node of Array.from(holder.querySelectorAll('[data-id]'))) {
+        node.classList.add('row-chip');
+        chips.appendChild(node);
+      }
+    }
+    if (chips.childNodes.length > 0) card.appendChild(chips);
+
+    const text = h('div', {
+      class: 'row-card-text',
+      'data-testid': 'row-card-text',
+    });
+    appendSegments(text, row[longCol], detectionsForCell(entry, rowNo, longCol), clean, onOpen, {
+      table: true,
+    });
+    card.appendChild(text);
+
+    card.addEventListener('click', (e) => {
+      const target =
+        e.target && e.target.closest
+          ? e.target.closest('[data-testid="hl"], [data-testid="out"]')
+          : null;
+      if (target) return;
+      card.focus();
+      gridRow = rowNo;
+      openRowDetail(entry, rowNo);
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target === card) {
+        e.preventDefault();
+        gridRow = rowNo;
+        openRowDetail(entry, rowNo);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const cards = Array.from(list.querySelectorAll('.row-card'));
+        const idx = cards.indexOf(card);
+        const nextIdx =
+          e.key === 'ArrowDown' ? Math.min(idx + 1, cards.length - 1) : Math.max(idx - 1, 0);
+        if (cards[nextIdx] && cards[nextIdx] !== card) {
+          e.preventDefault();
+          cards[nextIdx].focus();
+        }
+      }
+    });
+    list.appendChild(card);
+  }
+  return h('div', { class: 'grid-block' }, [list, pager.element]);
+}
+
 function renderTable(entry, onOpen) {
   const shape = tableShape(entry.ds);
   const clean = state.view === 'clean';
@@ -872,6 +1032,15 @@ function renderTable(entry, onOpen) {
   const info = tableColumnInfo(entry);
   const visibleCols = info.visible;
   const freeSet = new Set(info.freeCols);
+  if (narrowQuery && narrowQuery.matches) {
+    return renderRowCards(entry, onOpen, {
+      shape,
+      rowsPage: visibleRows,
+      pager,
+      visibleCols,
+      info,
+    });
+  }
   const freeVisible = visibleCols.filter((c) => freeSet.has(c));
   let widths = visibleCols.map(() => 0);
   if (visibleCols.length > 0) {
@@ -1138,6 +1307,7 @@ function firstFocusable(container) {
 
 export function renderReviewStep(entry, refresh) {
   if (typeof refresh === 'function') refreshHook = refresh;
+  bindNarrowListener();
   const isText = entry.ds.kind === 'text';
   const isTable = entry.ds.kind === 'csv' || entry.ds.kind === 'tsv';
   if (lastRailFileId !== entry.ds.id) {

@@ -190,6 +190,7 @@ export function refresh() {
 
   if (reviewEl) {
     const oldBar = reviewEl.querySelector(':scope > #action-bar');
+    const oldMobile = reviewEl.querySelector(':scope > #mobile-bar');
     if (showReview) {
       const bar = renderActionBar(entry, {
         onDownloaded: () => {
@@ -200,11 +201,14 @@ export function refresh() {
         onRemoveFile: (id) => removeFile(id),
         onAddAnother: () => setStep('add'),
         refresh,
+        done: showDone,
       });
       if (oldBar) oldBar.remove();
+      if (oldMobile) oldMobile.remove();
       reviewEl.insertBefore(bar, reviewEl.firstChild);
-    } else if (oldBar) {
-      oldBar.remove();
+    } else {
+      if (oldBar) oldBar.remove();
+      if (oldMobile) oldMobile.remove();
     }
   }
 
