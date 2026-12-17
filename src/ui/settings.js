@@ -59,6 +59,7 @@ function build() {
       id: 'rules-export',
       'data-testid': 'rules-export',
       type: 'button',
+      class: 'btn btn-secondary',
       disabled: true,
       onclick: () => {
         const payload = rulesFilePayload({ includeTerms: includeTerms.checked });
@@ -131,6 +132,7 @@ function build() {
       id: 'clear-saved',
       'data-testid': 'clear-saved',
       type: 'button',
+      class: 'btn btn-secondary',
       onclick: () => {
         openConfirm({
           title: 'Clear saved data',
@@ -158,6 +160,7 @@ function build() {
       id: 'settings-close',
       'data-testid': 'settings-close',
       type: 'button',
+      class: 'btn btn-secondary',
       onclick: () => closeSettings(),
     },
     ['Close']
@@ -204,7 +207,7 @@ function build() {
           id: 'rules-pick',
           'data-testid': 'rules-pick',
           type: 'button',
-          class: 'button-secondary',
+          class: 'btn btn-secondary',
           onclick: () => importInput.click(),
         }, ['Choose rules file']),
         importInput,

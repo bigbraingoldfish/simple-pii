@@ -152,6 +152,7 @@ function privacySection() {
     id: 'privacy-test',
     'data-testid': 'privacy-test',
     type: 'button',
+    class: 'btn btn-secondary',
     text: 'Try to send a test request',
   });
 
@@ -232,6 +233,7 @@ function versionSection({ version, rulesVersion, lexiconVersion }) {
       h('a', {
         id: 'download-app',
         'data-testid': 'download-app',
+        class: 'btn btn-secondary',
         href: location.pathname,
         download: 'simple-pii.html',
         text: 'Download this page to use offline',

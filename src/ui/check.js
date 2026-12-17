@@ -236,7 +236,7 @@ function renderItem(entry, d) {
         h(
           'button',
           {
-            class: 'check-apply',
+            class: 'check-apply btn btn-secondary',
             'data-testid': 'check-apply',
             type: 'button',
             onclick: () => act('apply'),
@@ -246,7 +246,7 @@ function renderItem(entry, d) {
         h(
           'button',
           {
-            class: 'check-ignore',
+            class: 'check-ignore btn btn-secondary',
             'data-testid': 'check-ignore',
             type: 'button',
             onclick: () => act('ignore'),
@@ -292,7 +292,7 @@ function renderDoneBlock() {
           id: 'check-done-download',
           'data-testid': 'check-done-download',
           type: 'button',
-          class: 'button-primary',
+          class: 'btn btn-primary btn-lg',
           onclick: onDoneDownload,
         },
         ['Download cleaned file']
@@ -303,6 +303,7 @@ function renderDoneBlock() {
           id: 'check-done-export',
           'data-testid': 'check-done-export',
           type: 'button',
+          class: 'btn btn-secondary',
           onclick: onDoneExport,
         },
         ['Go to Export']
@@ -403,6 +404,7 @@ export function mountCheckPanel() {
             id: 'check-close',
             'data-testid': 'check-close',
             type: 'button',
+            class: 'btn btn-quiet',
             'aria-label': 'Close Check these',
             onclick: () => closeCheck(),
           },

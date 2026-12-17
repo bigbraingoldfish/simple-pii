@@ -41,6 +41,14 @@ export function h(tag, attrs = {}, children = []) {
       node.setAttribute(key, String(value));
     }
   }
+  if (tag === 'button') {
+    if (!node.classList.contains('btn')) node.classList.add('btn');
+  } else if (tag === 'select' || tag === 'textarea' || tag === 'input') {
+    const type = (node.getAttribute('type') || 'text').toLowerCase();
+    if (!['checkbox', 'radio', 'file', 'hidden'].includes(type)) {
+      if (!node.classList.contains('field')) node.classList.add('field');
+    }
+  }
   appendChildren(node, children);
   return node;
 }

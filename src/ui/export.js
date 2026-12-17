@@ -129,7 +129,7 @@ export function renderExportStep(entry) {
       id: 'download-clean',
       'data-testid': 'download-clean',
       type: 'button',
-      class: 'button-primary',
+      class: 'btn btn-primary btn-lg',
       disabled: !gate.ok,
     },
     ['Download cleaned file']
@@ -140,6 +140,7 @@ export function renderExportStep(entry) {
       id: 'copy-clean',
       'data-testid': 'copy-clean',
       type: 'button',
+      class: 'btn btn-secondary btn-lg',
       disabled: !gate.ok,
     },
     ['Copy cleaned text']
@@ -316,6 +317,7 @@ export function renderExportStep(entry) {
       id: 'download-report-json',
       'data-testid': 'download-report-json',
       type: 'button',
+      class: 'btn btn-secondary',
       disabled: !gate.ok,
     },
     ['Report (.json)']
@@ -326,6 +328,7 @@ export function renderExportStep(entry) {
       id: 'download-report-md',
       'data-testid': 'download-report-md',
       type: 'button',
+      class: 'btn btn-secondary',
       disabled: !gate.ok,
     },
     ['Report (.md)']
@@ -379,6 +382,7 @@ export function renderExportStep(entry) {
           id: 'save-key-open',
           'data-testid': 'save-key-open',
           type: 'button',
+          class: 'btn btn-secondary',
           onclick: openKeyDialog,
         },
         ['Save restore key\u2026']
@@ -463,12 +467,12 @@ function buildKeyDialog() {
   });
   const cancel = h(
     'button',
-    { id: 'key-cancel', 'data-testid': 'key-cancel', type: 'button', onclick: closeKeyDialog },
+    { id: 'key-cancel', 'data-testid': 'key-cancel', type: 'button', class: 'btn btn-quiet', onclick: closeKeyDialog },
     ['Cancel']
   );
   const save = h(
     'button',
-    { id: 'key-save', 'data-testid': 'key-save', type: 'button', disabled: true },
+    { id: 'key-save', 'data-testid': 'key-save', type: 'button', class: 'btn btn-primary', disabled: true },
     ['Save key']
   );
 

@@ -171,7 +171,7 @@ export function renderAddStep(handlersIn) {
       id: 'open-as-text',
       'data-testid': 'open-as-text',
       type: 'button',
-      class: 'button-secondary',
+      class: 'btn btn-secondary',
       hidden: true,
       onclick: () => {
         if (handlers.onOpenAsText) handlers.onOpenAsText();

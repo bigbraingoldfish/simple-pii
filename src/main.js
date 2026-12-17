@@ -85,16 +85,18 @@ if (TEST_MODE) document.documentElement.dataset.testMode = '1';
 const SHIELD_PATH = 'M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z';
 
 const SUN_SVG =
-  '<svg class="icon-sun" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">' +
-  '<circle cx="12" cy="12" r="4.5" fill="currentColor"/></svg>';
+  '<svg class="icon-sun" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+  '<circle cx="12" cy="12" r="4"/>' +
+  '<path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>';
 
 const MOON_SVG =
-  '<svg class="icon-moon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">' +
-  '<path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+  '<svg class="icon-moon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' +
+  '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
 
 const GEAR_SVG =
-  '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">' +
-  '<path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9 3.5-1.9-.6a7.2 7.2 0 0 0-.6-1.5l1-1.7-2.2-2.2-1.7 1a7.2 7.2 0 0 0-1.5-.6L13.5 4h-3l-.6 1.9c-.5.1-1 .3-1.5.6l-1.7-1-2.2 2.2 1 1.7c-.3.5-.5 1-.6 1.5L2 12v3l1.9.6c.1.5.3 1 .6 1.5l-1 1.7 2.2 2.2 1.7-1c.5.3 1 .5 1.5.6l.6 1.9h3l.6-1.9c.5-.1 1-.3 1.5-.6l1.7 1 2.2-2.2-1-1.7c.3-.5.5-1 .6-1.5L22 15z"/></svg>';
+  '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">' +
+  '<circle cx="12" cy="12" r="3.2"/>' +
+  '<path d="M12 2.5l1.6 2.3 2.8-.5.6 2.8 2.5 1.3-1.1 2.6 1.7 2.3-2.2 1.8-.2 2.8-2.8.2-1.6 2.3-2.6-1.1-2.3 1.7-1.8-2.2-2.8-.2-.2-2.8-2.3-1.6 1.1-2.6-1.7-2.3 2.2-1.8.2-2.8 2.8-.2L12 2.5z"/></svg>';
 
 const ROUTES = new Map([
   ['', 'screen-clean'],
@@ -110,6 +112,12 @@ const NAV_FOR = new Map([
 ]);
 
 function route() {
+  const headerEl = document.querySelector('.app-header');
+  const menuEl = document.getElementById('nav-menu');
+  if (headerEl && menuEl) {
+    headerEl.classList.remove('nav-open');
+    menuEl.setAttribute('aria-expanded', 'false');
+  }
   const hash = location.hash;
   const target = ROUTES.get(hash) || 'screen-clean';
 
@@ -156,21 +164,24 @@ function mount() {
     SHIELD_PATH +
     '"/></svg>' +
     '<span id="app-name" data-testid="app-name">Simple PII</span>' +
-    '<nav>' +
-    '<a id="nav-clean" data-testid="nav-clean" href="#/">Clean data</a>' +
-    '<a id="nav-restore" data-testid="nav-restore" href="#/restore">Restore</a>' +
-    '<a id="nav-about" data-testid="nav-about" href="#/about">About &amp; safety</a>' +
+    '<button id="nav-menu" data-testid="nav-menu" type="button" class="btn btn-quiet btn-icon" aria-label="Menu" aria-expanded="false" aria-controls="main-nav">' +
+    '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+    '</button>' +
+    '<nav id="main-nav">' +
+    '<a id="nav-clean" data-testid="nav-clean" href="#/">Clean a file</a>' +
+    '<a id="nav-restore" data-testid="nav-restore" href="#/restore">Put values back</a>' +
+    '<a id="nav-about" data-testid="nav-about" href="#/about">About and safety</a>' +
     '</nav>' +
-    '<button id="privacy-badge" data-testid="privacy-badge" type="button">' +
+    '<button id="privacy-badge" data-testid="privacy-badge" type="button" class="btn btn-quiet btn-icon" aria-label="Works offline. Nothing leaves this tab.">' +
     '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24"><path fill="currentColor" d="' +
     SHIELD_PATH +
     '"/></svg>' +
-    '<span>Offline \u00b7 nothing leaves this tab</span>' +
+    '<span>Works offline. Nothing leaves this tab.</span>' +
     '</button>' +
-    '<button id="settings-open" data-testid="settings-open" type="button" aria-label="Settings" title="Settings">' +
+    '<button id="settings-open" data-testid="settings-open" type="button" class="btn btn-quiet btn-icon" aria-label="Settings" title="Settings">' +
     GEAR_SVG +
     '</button>' +
-    '<button id="theme-toggle" data-testid="theme-toggle" type="button" aria-label="Dark theme" title="Dark theme">' +
+    '<button id="theme-toggle" data-testid="theme-toggle" type="button" class="btn btn-quiet btn-icon" aria-label="Dark theme" title="Dark theme">' +
     SUN_SVG +
     MOON_SVG +
     '</button>' +
@@ -188,6 +199,37 @@ function mount() {
     " \u00b7 Runs in your browser. Not legal advice." +
     '<a id="footer-work-link" data-testid="footer-work-link" href="#/about">Using it at work?</a>' +
     '</footer>';
+
+  const header = document.querySelector('.app-header');
+  const navMenu = document.getElementById('nav-menu');
+  const closeNavMenu = () => {
+    if (!header || !navMenu) return;
+    header.classList.remove('nav-open');
+    navMenu.setAttribute('aria-expanded', 'false');
+  };
+  if (navMenu) {
+    navMenu.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const open = !header.classList.contains('nav-open');
+      header.classList.toggle('nav-open', open);
+      navMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    for (const link of document.querySelectorAll('#main-nav a')) {
+      link.addEventListener('click', closeNavMenu);
+    }
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && header.classList.contains('nav-open')) {
+        closeNavMenu();
+        navMenu.focus();
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (header.classList.contains('nav-open') && !header.contains(event.target)) closeNavMenu();
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 759) closeNavMenu();
+    });
+  }
 
   const themeToggle = document.getElementById('theme-toggle');
   themeToggle.addEventListener('click', () => {

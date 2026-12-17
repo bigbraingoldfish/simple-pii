@@ -140,7 +140,7 @@ export function mountRestoreScreen(root) {
       id: 'key-open',
       'data-testid': 'key-open',
       type: 'button',
-      class: 'button-primary',
+      class: 'btn btn-secondary',
       onclick: () => keyFile.click(),
     },
     ['Open restore key']
@@ -153,7 +153,7 @@ export function mountRestoreScreen(root) {
   });
   const keyUnlock = h(
     'button',
-    { id: 'key-unlock', 'data-testid': 'key-unlock', type: 'button', disabled: true },
+    { id: 'key-unlock', 'data-testid': 'key-unlock', type: 'button', class: 'btn btn-primary', disabled: true },
     ['Unlock']
   );
   const keyStatus = h('p', {
@@ -182,12 +182,12 @@ export function mountRestoreScreen(root) {
 
   const runButton = h(
     'button',
-    { id: 'restore-run', 'data-testid': 'restore-run', type: 'button', disabled: true },
+    { id: 'restore-run', 'data-testid': 'restore-run', type: 'button', class: 'btn btn-primary btn-lg', disabled: true },
     ['Put the originals back']
   );
   const copyButton = h(
     'button',
-    { id: 'restore-copy', 'data-testid': 'restore-copy', type: 'button', disabled: true },
+    { id: 'restore-copy', 'data-testid': 'restore-copy', type: 'button', class: 'btn btn-secondary btn-lg', disabled: true },
     ['Copy']
   );
   const actions = h('div', { class: 'restore-actions' }, [runButton, copyButton]);
@@ -237,7 +237,7 @@ export function mountRestoreScreen(root) {
       id: 'restore-pick',
       'data-testid': 'restore-pick',
       type: 'button',
-      class: 'button-secondary',
+      class: 'btn btn-secondary',
       onclick: () => restoreFile.click(),
     },
     ['Choose a file']
