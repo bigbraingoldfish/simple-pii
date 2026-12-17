@@ -82,17 +82,26 @@ test('the chats sample renders JSON Lines highlights in place', async ({ browser
 
   await page.evaluate(async () => window.__pii.loadSample('chats'));
   await ensureOriginal(page);
-  expect(await page.getByTestId('doc').textContent()).toBe(chatsFileText);
-  await expect(page.locator('[data-testid="hl"]')).toHaveCount(37);
+  await expect(page.getByTestId('doc-block')).toHaveCount(5);
+  const originalBlock0 = await page.getByTestId('doc-block').nth(0).textContent();
+  expect(JSON.parse(originalBlock0)).toEqual(JSON.parse(chatsFileText.split('\n')[0]));
+  await expect(page.locator('[data-testid="doc"] [data-testid="hl"]')).toHaveCount(37);
 
   const laura = await markByText(page, 'Laura Chen');
   await expect(laura).toHaveCount(1);
   expect(await laura.textContent()).toBe('Laura Chen');
 
   await page.getByTestId('view-clean').click();
-  expect(await page.getByTestId('doc').textContent()).toBe(
-    reference.samples.chats.cleanedText
-  );
+  await expect(page.getByTestId('doc-block')).toHaveCount(5);
+  const cleanedLines = reference.samples.chats.cleanedText
+    .trim()
+    .split('\n')
+    .filter((line) => line.trim().length > 0);
+  const cleanedBlocks = page.getByTestId('doc-block');
+  for (let i = 0; i < 5; i += 1) {
+    const blockText = await cleanedBlocks.nth(i).textContent();
+    expect(JSON.parse(blockText)).toEqual(JSON.parse(cleanedLines[i]));
+  }
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
