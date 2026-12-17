@@ -83,6 +83,20 @@ let menuOpener = null;
 let detailsOpen = false;
 let docListenersInstalled = false;
 let currentBarRefresh = null;
+let currentPlace = null;
+const narrowQuery =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 759.98px)')
+    : null;
+let narrowListenerAttached = false;
+function attachNarrowListener() {
+  if (!narrowQuery || narrowListenerAttached) return;
+  narrowListenerAttached = true;
+  narrowQuery.addEventListener('change', () => {
+    if (typeof currentBarRefresh === 'function') currentBarRefresh();
+    else if (typeof currentPlace === 'function') currentPlace();
+  });
+}
 
 function positionMenu() {
   const menu = document.getElementById('file-menu');
@@ -138,7 +152,7 @@ const DELIMITER_OPTIONS = [
 
 export function renderActionBar(
   entry,
-  { onDownloaded, onSelectFile, onRemoveFile, onAddAnother, refresh } = {}
+  { onDownloaded, onSelectFile, onRemoveFile, onAddAnother, refresh, done = false } = {}
 ) {
   const gate = canExport(entry.detections, R);
   const summary = summarize(entry.detections, state.treatments, R);
@@ -322,6 +336,7 @@ export function renderActionBar(
   fileDetails.addEventListener('toggle', () => {
     detailsOpen = fileDetails.open;
   });
+  menu.appendChild(fileDetails);
 
   // ----- View switch -----
   const isDoc =
@@ -453,15 +468,41 @@ export function renderActionBar(
     });
   });
 
-  return h(
+  const actionControls = h(
+    'div',
+    {
+      id: 'action-controls',
+      'data-testid': 'action-controls',
+      class: 'action-controls ' + (gate.ok ? 'is-ready' : 'is-blocked'),
+    },
+    [statusLine, copyClean, downloadClean]
+  );
+  const actionBar = h(
     'div',
     {
       id: 'action-bar',
       'data-testid': 'action-bar',
       class: 'action-bar',
     },
-    [switcherWrap, fileDetails, viewSwitch, statusLine, copyClean, downloadClean]
+    [switcherWrap, viewSwitch]
   );
+  const mobileBar = h('div', {
+    id: 'mobile-bar',
+    'data-testid': 'mobile-bar',
+    class: 'mobile-bar',
+  });
+  mobileBar.hidden = Boolean(done);
+  const place = () => {
+    if (narrowQuery && narrowQuery.matches) mobileBar.appendChild(actionControls);
+    else actionBar.appendChild(actionControls);
+  };
+  place();
+  currentPlace = place;
+  attachNarrowListener();
+  const fragment = document.createDocumentFragment();
+  fragment.appendChild(actionBar);
+  fragment.appendChild(mobileBar);
+  return fragment;
 }
 
 let aboutOpener = null;

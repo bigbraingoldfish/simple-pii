@@ -138,6 +138,10 @@ test.describe('UI-E19 workspace layout', () => {
     await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.getByTestId('review-step')).toBeVisible();
 
+    const menu = page.getByTestId('file-menu');
+    if ((await menu.count()) === 0 || !(await menu.isVisible())) {
+      await page.getByTestId('file-switcher').click();
+    }
     await page.locator('#file-details > summary').click();
     await expect(page.getByTestId('file-kind')).toHaveText(/CSV/i);
     await expect(page.getByTestId('file-encoding')).toHaveText('UTF-8');
@@ -146,6 +150,7 @@ test.describe('UI-E19 workspace layout', () => {
 
     await page.getByTestId('delimiter-select').selectOption(',');
     await page.evaluate(() => window.__pii.whenIdle());
+    await page.getByTestId('file-switcher').click();
     await page.getByTestId('columns-open').click();
   await expect(page.locator('#columns-sheet [data-testid="column-row"]')).toHaveCount(1);
   await page.getByTestId('columns-sheet-close').click();
@@ -233,10 +238,15 @@ test.describe('UI-E19 workspace layout', () => {
     await page.evaluate(() => window.__pii.loadText('header.csv', 'a,b\n'));
     await page.evaluate(() => window.__pii.whenIdle());
     if (await page.getByTestId('header-only-note').isHidden()) {
+      const menu = page.getByTestId('file-menu');
+      if ((await menu.count()) === 0 || !(await menu.isVisible())) {
+        await page.getByTestId('file-switcher').click();
+      }
       await page.locator('#file-details > summary').click();
       const toggle = page.getByTestId('header-toggle');
       if (!(await toggle.isChecked())) await toggle.check();
       await page.evaluate(() => window.__pii.whenIdle());
+      await page.getByTestId('file-switcher').click();
     }
     await expect(page.getByTestId('header-only-note')).toBeVisible();
     expect(

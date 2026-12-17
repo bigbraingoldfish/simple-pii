@@ -21,9 +21,17 @@ async function ensureFileMenuOpen(page) {
 }
 
 async function ensureDetailsOpen(page) {
+  await ensureFileMenuOpen(page);
   const details = page.locator('#file-details');
   if ((await details.count()) > 0 && !(await details.evaluate((el) => el.open))) {
     await details.locator('summary').click();
+  }
+}
+
+async function closeFileMenu(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && (await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
   }
 }
 
@@ -241,10 +249,15 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page.evaluate(async () => window.__pii.loadText('semi.csv', 'a;b\n1;2\n'));
   await ensureDetailsOpen(page);
   await expect(page.getByTestId('delimiter-select')).toHaveValue(';');
+  await closeFileMenu(page);
   await openColumnsSheet(page);
   await expect(page.locator('#columns-sheet [data-testid="column-row"]')).toHaveCount(2);
+  await closeColumnsSheet(page);
+  await ensureFileMenuOpen(page);
   await page.getByTestId('delimiter-select').selectOption(',');
   await page.evaluate(() => window.__pii.whenIdle());
+  await closeFileMenu(page);
+  await openColumnsSheet(page);
   await expect(page.locator('#columns-sheet [data-testid="column-row"]')).toHaveCount(1);
   await closeColumnsSheet(page);
 
@@ -252,8 +265,10 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   // the summary sits above the preview and opens the rail as a sheet.
   const detailsEl = page.locator('#file-details');
   if ((await detailsEl.count()) > 0 && (await detailsEl.evaluate((el) => el.open))) {
+    await ensureFileMenuOpen(page);
     await detailsEl.locator('summary').click();
   }
+  await closeFileMenu(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('rail')).toBeVisible();
