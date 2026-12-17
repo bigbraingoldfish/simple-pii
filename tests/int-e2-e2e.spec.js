@@ -273,10 +273,7 @@ async function loadSampleThroughUi(page, key, fileName) {
 async function restoreThroughUi(page, cleanedText, expectedCount) {
   await page.getByTestId('nav-restore').click();
   await page.getByTestId('restore-input').fill(cleanedText);
-  await page.getByTestId('restore-run').click();
-  await expect(page.getByTestId('restore-stats')).toHaveText(
-    `Restored ${expectedCount} placeholders.`
-  );
+  await expect(page.getByTestId('restore-stats')).toHaveText(`${expectedCount} filled`);
   await expect(page.getByTestId('restore-unknown')).toBeHidden();
 }
 

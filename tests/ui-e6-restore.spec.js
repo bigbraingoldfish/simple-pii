@@ -41,31 +41,35 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   // ---------- (a) cold state ----------
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('screen-restore')).toBeVisible();
-  await expect(page.getByTestId('map-session')).toHaveText('This tab: 0 placeholders');
+  await expect(page.getByTestId('restore-output')).toHaveText(
+    'Nothing to put back yet. Clean a file in this tab, or use a saved restore key.'
+  );
+  await expect(page.getByTestId('restore-pick')).toBeDisabled();
+  await expect(page.getByTestId('restore-pick-reason')).toHaveText(
+    'Clean a file in this tab, or use a saved restore key.'
+  );
 
-  await page.getByTestId('restore-input').fill('Hello [NAME_1]');
-  await expect(page.getByTestId('restore-run')).toBeDisabled();
-  await expect(page.getByTestId('restore-hint')).toContainText('open the restore key you saved');
-  await expect(page.getByTestId('restore-stats')).toBeHidden();
-
-  // ---------- (b) email sample: pasted restore ----------
+  // ---------- (b) email sample: live pasted restore ----------
   await page.evaluate(async () => window.__pii.loadSample('email'));
   await page.getByTestId('nav-restore').click();
-  await expect(page.getByTestId('map-session')).toHaveText('This tab: 10 placeholders');
+  await expect(page.getByTestId('restore-source')).toContainText('email-thread.txt');
+  await expect(page.getByTestId('restore-source')).toContainText('10');
   await expect(page.getByTestId('restore-warning')).toHaveText(rules.notices.restoreWarning);
 
   const input = 'Hi [NAME_2], we refunded the card. Call [PHONE_1]. [NAME_9]';
   const outputText = 'Hi Priya, we refunded the card. Call +44 7700 900123. [NAME_9]';
   await page.getByTestId('restore-input').fill(input);
-  await page.getByTestId('restore-run').click();
 
   const marks = page.locator('#restore-output mark.restore-hit');
   await expect(marks).toHaveCount(2);
   await expect(marks.nth(0)).toHaveText('Priya');
   await expect(marks.nth(1)).toHaveText('+44 7700 900123');
   await expect(page.getByTestId('restore-output')).toHaveText(outputText);
-  await expect(page.getByTestId('restore-stats')).toHaveText('Restored 2 placeholders.');
-  await expect(page.getByTestId('restore-unknown')).toHaveText('Not found: [NAME_9]');
+  await expect(page.getByTestId('restore-stats')).toHaveText('2 filled, 1 not recognised');
+  await expect(page.getByTestId('restore-unknown')).toContainText('[NAME_9]');
+  await expect(page.getByTestId('restore-unknown')).toContainText(
+    "The AI changed it or it isn't in this file."
+  );
 
   const apiResult = await page.evaluate(async (t) => window.__pii.restore(t), input);
   expect(apiResult).toEqual({ text: outputText, restored: 2, unknown: ['[NAME_9]'] });
@@ -74,10 +78,10 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await page.waitForFunction((expected) => window.__pii.lastCopied === expected, outputText);
   expect(await page.evaluate(async () => window.__pii.lastCopied)).toBe(outputText);
 
-  // Visual smoke: the restore screen mid-flow.
+  // Visual smoke: the restore screen at the pasted-reply state.
   fs.mkdirSync(path.join(root, '.autodev/pipeline/visual-smoke'), { recursive: true });
   await page.screenshot({
-    path: '.autodev/pipeline/visual-smoke/UI-E6-restore.png',
+    path: '.autodev/pipeline/visual-smoke/UI-E25-restore.png',
     fullPage: true,
   });
 
@@ -104,18 +108,28 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   }, tickets.id);
   const clean = await page.evaluate(async (id) => window.__pii.output(id), tickets.id);
   expect(clean.name).toBe('support-tickets-clean.csv');
+  await page.getByTestId('nav-restore').click();
+  await page.getByTestId('restore-input').fill('');
 
   const ticketsPath = testInfo.outputPath('support-tickets-restored.csv');
   const [ticketsDownload] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByTestId('restore-file').setInputFiles({
-      name: 'support-tickets-clean.csv',
-      mimeType: 'text/csv',
-      buffer: Buffer.from(clean.text),
-    }),
+    (async () => {
+      await page.getByTestId('restore-pick').click();
+      await page.getByTestId('restore-file').setInputFiles({
+        name: 'support-tickets-clean.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(clean.text),
+      });
+    })(),
   ]);
   expect(ticketsDownload.suggestedFilename()).toBe('support-tickets-clean-restored.csv');
   await ticketsDownload.saveAs(ticketsPath);
+  await expect(page.getByTestId('restore-file-status')).toContainText('Restored');
+  await expect(page.getByTestId('restore-file-status')).toContainText(
+    'support-tickets-clean-restored.csv'
+  );
+  await expect(page.getByTestId('restore-unknown')).toBeHidden();
 
   const restoredText = fs.readFileSync(ticketsPath, 'utf8');
   const restored = parseCsv(restoredText, ',');
@@ -137,18 +151,27 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   const chats = await page.evaluate(async () => window.__pii.loadSample('chats'));
   const chatClean = await page.evaluate(async (id) => window.__pii.output(id), chats.id);
   expect(chatClean.name).toBe('chat-transcripts-clean.jsonl');
+  await page.getByTestId('nav-restore').click();
+  await page.getByTestId('restore-input').fill('');
 
   const chatsPath = testInfo.outputPath('chat-transcripts-restored.jsonl');
   const [chatsDownload] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByTestId('restore-file').setInputFiles({
-      name: 'chat-transcripts-clean.jsonl',
-      mimeType: 'application/x-ndjson',
-      buffer: Buffer.from(chatClean.text),
-    }),
+    (async () => {
+      await page.getByTestId('restore-pick').click();
+      await page.getByTestId('restore-file').setInputFiles({
+        name: 'chat-transcripts-clean.jsonl',
+        mimeType: 'application/x-ndjson',
+        buffer: Buffer.from(chatClean.text),
+      });
+    })(),
   ]);
   expect(chatsDownload.suggestedFilename()).toBe('chat-transcripts-clean-restored.jsonl');
   await chatsDownload.saveAs(chatsPath);
+  await expect(page.getByTestId('restore-file-status')).toContainText('Restored');
+  await expect(page.getByTestId('restore-file-status')).toContainText(
+    'chat-transcripts-clean-restored.jsonl'
+  );
 
   const lines = fs
     .readFileSync(chatsPath, 'utf8')

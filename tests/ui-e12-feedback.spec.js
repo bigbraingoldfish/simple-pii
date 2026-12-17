@@ -191,7 +191,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
   await expect(page.getByTestId('toast')).toBeHidden();
-  await page.getByTestId('key-cancel').click();
+  await page.getByTestId('key-dialog').getByTestId('key-cancel').click();
 
   // Confirmation screenshot in the dark theme, above the settings dialog.
   await page.evaluate(async () => {

@@ -1263,7 +1263,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e24-saved.spec.js`, expect exit code 0; the test downloads the tickets sample, checks every part of the Saved panel, saves and names a key, follows both ways out, and checks where the not-checked list appears.
   - **If this fails, the user sees:** A download with no confirmation, or a restore key they never knew they needed.
 
-- [ ] `UI-E25` | HIGH | Put values back: two live panes, a named source, the key behind a button, and honest results for unknown, reformatted, mismatched and colliding placeholders (branch: `phase/ui-e25`)
+- [x] `UI-E25` | HIGH | Put values back: two live panes, a named source, the key behind a button, and honest results for unknown, reformatted, mismatched and colliding placeholders (branch: `phase/ui-e25`)
 
   > Test: Clean the tickets sample, open Put values back, type "Call [Name_1] about [NAME_40]" and confirm Maria Gonzalez comes back, [NAME_40] is listed as not recognised, and the mismatch warning shows.
 

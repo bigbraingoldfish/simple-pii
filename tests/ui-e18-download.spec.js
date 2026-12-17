@@ -158,7 +158,7 @@ test('the action bar gates, downloads, and the Saved panel returns to the worksp
   // Save a restore key opens the key dialog.
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
-  await page.getByTestId('key-cancel').click();
+  await page.getByTestId('key-dialog').getByTestId('key-cancel').click();
 
   // Back to the workspace restores the same decisions.
   await page.getByTestId('done-back').click();

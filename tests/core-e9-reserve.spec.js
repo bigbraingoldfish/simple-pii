@@ -193,9 +193,8 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('screen-restore')).toBeVisible();
   await page.getByTestId('restore-input').fill(cleaned);
-  await page.getByTestId('restore-run').click();
   await expect(page.getByTestId('restore-output')).toHaveText(ORIGINAL);
-  await expect(page.getByTestId('restore-stats')).toHaveText('Restored 2 placeholders.');
+  await expect(page.getByTestId('restore-stats')).toHaveText('2 filled');
   await expect(page.getByTestId('restore-unknown')).toBeHidden();
 
   const apiResult = await page.evaluate(async (t) => window.__pii.restore(t), cleaned);
@@ -244,6 +243,8 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   const page2 = second.page;
 
   await page2.getByTestId('nav-restore').click();
+  await page2.getByTestId('restore-key-link').click();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
   await page2.getByTestId('key-file').setInputFiles({
     name: keyName,
     mimeType: 'application/json',
@@ -252,10 +253,10 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   await page2.getByTestId('key-pass').fill(PASSPHRASE);
   await page2.getByTestId('key-unlock').click();
   await expect(page2.getByTestId('key-status')).toContainText('Unlocked');
-  await page2.getByTestId('map-key').click();
+  await page2.getByTestId('key-use').click();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeHidden();
 
   await page2.getByTestId('restore-input').fill(cleaned);
-  await page2.getByTestId('restore-run').click();
   await expect(page2.getByTestId('restore-output')).toHaveText(ORIGINAL);
 
   expectClean(second.consoleErrors, second.pageErrors, second.requests);

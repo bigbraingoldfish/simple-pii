@@ -196,7 +196,7 @@ test('every control on every route and dialog uses the shared control system', a
         await expect(page.getByTestId('done-panel')).toBeVisible();
         await page.getByTestId('save-key-open').click();
         await auditControls(page, `${theme}@${width} key-dialog`);
-        await page.getByTestId('key-cancel').click();
+        await page.getByTestId('key-dialog').getByTestId('key-cancel').click();
         await page.getByTestId('done-back').click();
 
         // Detection popover.

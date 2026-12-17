@@ -1196,17 +1196,6 @@ body {
   color: var(--ink-2);
 }
 
-#restore-hint {
-  margin: 0 0 8px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--tok);
-  border-radius: 6px;
-  background: var(--raised);
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
 #key-file[hidden],
 #restore-file[hidden],
 #rules-import[hidden] {
@@ -1248,27 +1237,6 @@ body {
   color: var(--ink-2);
 }
 
-.restore-map-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  margin: 0 0 16px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.restore-map-choice legend {
-  color: var(--muted);
-  font-size: 13px;
-  padding: 0 4px;
-}
-
-#map-key.is-disabled {
-  color: var(--muted);
-}
-
 #restore-input {
   display: block;
   width: 100%;
@@ -1289,11 +1257,6 @@ body {
 .restore-actions button {
   font: inherit;
   cursor: pointer;
-}
-
-.restore-actions button[disabled] {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 .restore-output {
@@ -1333,19 +1296,6 @@ body {
   margin: 0 0 16px;
   color: var(--attn);
   font-size: 13px;
-}
-
-.restore-file-card {
-  margin-top: 24px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.restore-file-card h2 {
-  margin: 0 0 4px;
-  font-size: 16px;
 }
 
 .restore-file-hint {
@@ -1772,3 +1722,24 @@ button.rail-chip[aria-expanded="true"] { background: var(--raised); border-color
 .done-report-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-2); }
 .toast-detail { display: block; font-size: 13px; color: var(--ink-2); }
 .done-panel[hidden] { display: none; }
+
+/* Restore screen (UI-E25) */
+.restore-source-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);}
+.restore-source{flex:1 1 360px;}
+#restore-source-select{max-width:100%;}
+#restore-key-link{margin-left:auto;}
+.restore-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;}
+@media (max-width:1023px){.restore-panes{grid-template-columns:minmax(0,1fr);}}
+.restore-pane{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.restore-pane-head{display:flex;align-items:baseline;gap:12px;}
+.restore-pane-title{font-weight:500;}
+#restore-input{min-height:260px;resize:vertical;box-sizing:border-box;padding:14px 16px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.6;}
+.restore-output{min-height:260px;box-sizing:border-box;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
+.restore-output mark.restore-hit{background:var(--mark);color:inherit;padding:0 3px;border-radius:3px;}
+.restore-output .restore-left-as-is{outline:1.5px dashed var(--attn);border-radius:3px;padding:0 3px;}
+.restore-stats{font-size:13px;color:var(--muted);}
+.restore-note{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px;}
+.restore-note[data-kind=warn]{border-color:var(--attn);background:var(--attn-bg);color:var(--attn);}
+.restore-pick-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2);}
+.restore-pick-reason{font-size:14px;color:var(--muted);}
+.key-dialog{gap:10px;}

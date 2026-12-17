@@ -161,6 +161,8 @@ test('damaged restore keys are refused before key derivation', async ({ browser 
     location.hash = '#/restore';
   });
   await expect(page.getByTestId('screen-restore')).toBeVisible();
+  await page.getByTestId('restore-key-link').click();
+  await expect(page.getByTestId('key-unlock-dialog')).toBeVisible();
 
   for (const doc of damaged) {
     await page.getByTestId('key-file').setInputFiles({
@@ -173,7 +175,7 @@ test('damaged restore keys are refused before key derivation', async ({ browser 
     await page.getByTestId('key-unlock').click();
     await expect(page.getByTestId('key-status')).toHaveText(OK_KEY_TEXT, { timeout: 2000 });
     expect(Date.now() - t0).toBeLessThan(2000);
-    await expect(page.locator('#map-key-radio')).toBeDisabled();
+    await expect(page.getByTestId('key-use')).toBeDisabled();
   }
 
   await page.getByTestId('key-file').setInputFiles({

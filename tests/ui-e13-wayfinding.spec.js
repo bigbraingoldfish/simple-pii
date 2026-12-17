@@ -60,17 +60,23 @@ test('Restore explains itself and the empty file list is honest', async ({ brows
   await expect(page.locator('.restore-explainer')).toBeVisible();
   expect((await page.locator('.restore-explainer').innerText()).trim().length).toBeGreaterThan(0);
 
-  await page.getByTestId('restore-input').fill('[NAME_1]');
-  await expect(page.getByTestId('restore-run')).toBeDisabled();
-  await expect(page.getByTestId('restore-hint')).toContainText('restore key you saved');
-  await expect(page.getByTestId('restore-hint')).toBeVisible();
+  await expect(page.getByTestId('restore-output')).toHaveText(
+    'Nothing to put back yet. Clean a file in this tab, or use a saved restore key.'
+  );
+  await expect(page.getByTestId('restore-pick')).toBeDisabled();
+  await expect(page.getByTestId('restore-pick-reason')).toHaveText(
+    'Clean a file in this tab, or use a saved restore key.'
+  );
+  await expect(page.getByTestId('restore-source')).toBeHidden();
+  await expect(page.getByTestId('restore-pick')).toBeVisible();
+  expect(await page.locator('#screen-restore .btn-primary:visible').count()).toBe(1);
 
   await shot(page, 'ui-e13-restore-fresh.png');
 
-  // ---------- after cleaning a sample, Run is enabled ----------
+  // ---------- after cleaning a sample, Restore a file is enabled ----------
   await page.evaluate(async () => window.__pii.loadSample('email'));
   await page.getByTestId('nav-restore').click();
-  await expect(page.getByTestId('restore-run')).toBeEnabled();
+  await expect(page.getByTestId('restore-pick')).toBeEnabled();
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -106,7 +112,7 @@ test('two files: Review names the active file', async ({ browser }) => {
 
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('restore-heading')).toHaveText('Put real values back');
-  await expect(page.getByTestId('restore-hint')).toContainText('restore key you saved');
+  await expect(page.getByTestId('restore-source')).toContainText('placeholders from');
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -143,7 +149,7 @@ test('a broken file explains itself where it was dropped; pickers are styled', a
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('screen-restore')).toBeVisible();
   await expect(page.locator('#screen-restore input[type=file]:visible')).toHaveCount(0);
-  await expect(page.getByTestId('key-open')).toBeVisible();
+  await expect(page.getByTestId('restore-key-link')).toHaveCount(1);
   await expect(page.getByTestId('restore-pick')).toBeVisible();
 
   // ---------- rules export starts off ----------
