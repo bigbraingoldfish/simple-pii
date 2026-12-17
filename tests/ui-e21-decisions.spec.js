@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { setTheme } from './helpers/ui.js';
 import { mkdirSync } from 'node:fs';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
@@ -294,7 +295,7 @@ test('the card renders in light and dark themes', async ({ browser }) => {
     const { page } = session;
     await loadTickets(page);
     if (theme === 'dark') {
-      await page.getByTestId('theme-toggle').click();
+      await setTheme(page, 'dark');
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     }
     await expect(page.getByTestId('needs-you')).toBeVisible();

@@ -1,7 +1,12 @@
-// Settings dialog: remember choices on this computer, team rules, clear saved data.
+// Settings dialog: appearance, remember choices on this computer, team rules, clear saved data.
 import { h, trapFocusTab } from './dom.js';
 import { downloadBytes } from './export.js';
 import { openConfirm, isConfirmOpen } from './confirm.js';
+import {
+  readThemePreference,
+  setThemePreference,
+  applyThemePreference,
+} from './theme.js';
 import {
   R,
   state,
@@ -22,6 +27,33 @@ let settingsOpener = null;
 
 function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
+}
+
+function syncThemeSeg() {
+  if (!refs) return;
+  const pref = readThemePreference() || 'system';
+  for (const key of ['light', 'dark', 'system']) {
+    const button = refs.themeButtons && refs.themeButtons[key];
+    if (button) button.setAttribute('aria-pressed', key === pref ? 'true' : 'false');
+  }
+}
+
+function themeButton(pref, label) {
+  return h(
+    'button',
+    {
+      id: 'theme-' + pref,
+      'data-testid': 'theme-' + pref,
+      type: 'button',
+      class: 'btn',
+      'aria-pressed': 'false',
+      onclick: () => {
+        setThemePreference(pref);
+        syncThemeSeg();
+      },
+    },
+    [label]
+  );
 }
 
 function build() {
@@ -119,6 +151,18 @@ function build() {
     },
   });
 
+  const importButton = h(
+    'button',
+    {
+      id: 'rules-pick',
+      'data-testid': 'rules-pick',
+      type: 'button',
+      class: 'btn btn-secondary',
+      onclick: () => importInput.click(),
+    },
+    ['Import team rules']
+  );
+
   const clearButton = h(
     'button',
     {
@@ -136,6 +180,8 @@ function build() {
               (activeEntry() && activeEntry().ds.name) || 'settings',
               ({ onProgress }) => clearSavedData({ onProgress })
             );
+            applyThemePreference();
+            syncThemeSeg();
             rememberToggle.checked = Boolean(state.remember);
             status.textContent = 'Saved choices cleared.';
             refreshHook();
@@ -159,6 +205,10 @@ function build() {
     ['Close']
   );
 
+  const themeLight = themeButton('light', 'Light');
+  const themeDark = themeButton('dark', 'Dark');
+  const themeSystem = themeButton('system', 'Match my computer');
+
   const dialog = h(
     'div',
     {
@@ -174,50 +224,72 @@ function build() {
       },
     },
     [
-      h('div', { class: 'dialog' }, [
+      h('div', { class: 'dialog settings-grid' }, [
         h('h2', { id: 'settings-title', text: 'Settings' }),
-        h('div', { class: 'field-row' }, [
-          rememberToggle,
-          h('label', {
-            for: 'remember-toggle',
-            text: 'Remember my settings on this computer',
+        h('section', { class: 'settings-section', 'data-testid': 'settings-section-appearance' }, [
+          h('h3', { text: 'Appearance' }),
+          h(
+            'div',
+            {
+              id: 'theme-seg',
+              'data-testid': 'theme-seg',
+              class: 'seg',
+              role: 'group',
+              'aria-label': 'Appearance',
+            },
+            [themeLight, themeDark, themeSystem]
+          ),
+        ]),
+        h('section', { class: 'settings-section', 'data-testid': 'settings-section-yours' }, [
+          h('h3', { text: 'Your settings' }),
+          h('div', { class: 'check-row' }, [
+            rememberToggle,
+            h('label', {
+              for: 'remember-toggle',
+              text: 'Remember my settings on this computer',
+            }),
+          ]),
+          h('p', {
+            class: 'dialog-note',
+            text: 'Your settings are remembered on this computer. Your data never is.',
           }),
         ]),
-        h('h3', { text: 'Team rules' }),
-        h('p', {
-          class: 'dialog-note',
-          text: 'Export the treatments and column modes as a rules file that teammates can load.',
-        }),
-        h('label', { for: 'rules-name', text: 'Rules file name' }),
-        rulesName,
-        h('div', { class: 'dialog-actions' }, [
-          exportButton,
-          h('label', { class: 'field-row inline', for: 'rules-include-terms' }, [
-            includeTerms,
-            'Include custom terms',
+        h('section', { class: 'settings-section', 'data-testid': 'settings-section-rules' }, [
+          h('h3', { text: 'Team rules' }),
+          h('div', { class: 'settings-field' }, [
+            h('label', { class: 'field-label', for: 'rules-name', text: 'Rules file name' }),
+            rulesName,
           ]),
+          h('div', { class: 'check-row' }, [
+            includeTerms,
+            h('label', { for: 'rules-include-terms', text: 'Include custom terms' }),
+          ]),
+          h('div', { class: 'button-row' }, [exportButton, importButton]),
+          importInput,
+          status,
         ]),
-        h('button', {
-          id: 'rules-pick',
-          'data-testid': 'rules-pick',
-          type: 'button',
-          class: 'btn btn-secondary',
-          onclick: () => importInput.click(),
-        }, ['Choose rules file']),
-        importInput,
-        status,
-        h('h3', { text: 'Saved data' }),
-        h('p', {
-          class: 'dialog-note',
-          text: 'Removes your remembered choices and the notice flag from this browser.',
-        }),
-        clearButton,
+        h('section', { class: 'settings-section', 'data-testid': 'settings-section-saved' }, [
+          h('h3', { text: 'Saved data' }),
+          clearButton,
+          h('p', {
+            class: 'dialog-note',
+            text: 'Removes your remembered choices, your light or dark choice and the notice flag from this browser.',
+          }),
+        ]),
         h('div', { class: 'dialog-actions' }, [closeButton]),
       ]),
     ]
   );
 
-  refs = { dialog, rememberToggle, includeTerms, rulesName, status, importInput };
+  refs = {
+    dialog,
+    rememberToggle,
+    includeTerms,
+    rulesName,
+    status,
+    importInput,
+    themeButtons: { light: themeLight, dark: themeDark, system: themeSystem },
+  };
   return refs;
 }
 
@@ -233,6 +305,7 @@ export function openSettings() {
   settingsOpener = document.activeElement;
   refs.rememberToggle.checked = Boolean(state.remember);
   refs.dialog.hidden = false;
+  syncThemeSeg();
   refs.rememberToggle.focus();
   if (!escapeHandler) {
     escapeHandler = (event) => {

@@ -97,30 +97,12 @@ body {
   cursor: pointer;
 }
 
-#theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 8px;
-  cursor: pointer;
-}
-
 #settings-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-left: 8px;
   cursor: pointer;
-}
-
-#theme-toggle .icon-moon,
-#theme-toggle .icon-sun {
-  display: none;
-}
-
-:root[data-theme="light"] #theme-toggle .icon-moon,
-:root[data-theme="dark"] #theme-toggle .icon-sun {
-  display: block;
 }
 
 .screen {
@@ -1509,8 +1491,8 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--ink); }
 :focus-visible { outline: 2px solid var(--tok); outline-offset: 2px; }
 
 /* ---------- UI-E16: responsive header and overflow ---------- */
-#theme-toggle, #settings-open { width: 36px; height: 36px; }
-#theme-toggle svg, #settings-open svg { width: 20px; height: 20px; }
+#settings-open { color: var(--ink); width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; margin-left: 8px; cursor: pointer; }
+#settings-open svg { width: 20px; height: 20px; }
 #nav-menu { display: none; }
 @media (max-width: 899.98px) {
   #privacy-badge span { display: none; }
@@ -1838,3 +1820,19 @@ html, body { max-width: 100%; }
   .home-file { flex-wrap: wrap; }
   .home-file-actions { flex: 1 1 100%; }
 }
+
+/* ---------- UI-E29: settings dialog layout ---------- */
+#settings-dialog .dialog { width: min(560px, calc(100vw - 32px)); }
+.dialog.settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.settings-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.settings-grid h3 { margin: 0; font-size: 18px; line-height: 1.25; }
+.settings-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.settings-field .field-label { display: block; font-size: 13px; color: var(--ink-2); }
+.settings-grid .check-row { display: flex; align-items: center; gap: 8px; margin: 0; }
+.settings-grid .check-row input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
+.settings-grid .check-row label { line-height: 20px; }
+.settings-grid .button-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.settings-grid .button-row .btn { height: 36px; margin: 0; }
+.settings-grid .dialog-note { margin: 0; color: var(--muted); font-size: 13px; }
+#theme-seg { justify-self: start; }
+#settings-dialog .dialog-actions { margin-top: 0; justify-content: flex-end; }

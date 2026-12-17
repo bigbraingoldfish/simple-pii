@@ -1,6 +1,7 @@
 // UI-E16 — one button system, segmented controls, styled fields, redrawn icons
 // and a header that fits a phone.
 import { test, expect } from '@playwright/test';
+import { setTheme } from './helpers/ui.js';
 
 
 async function ensureFileMenuOpen(page) {
@@ -31,17 +32,6 @@ async function openContext(browser, width = 1280) {
   await page.goto(TEST_URL);
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
   return { context, page, consoleErrors };
-}
-
-async function setTheme(page, theme) {
-  await page.evaluate((t) => {
-    document.documentElement.dataset.theme = t;
-    try {
-      localStorage.setItem('simple-pii:theme', t);
-    } catch {
-      /* ignore */
-    }
-  }, theme);
 }
 
 async function auditControls(page, label) {
@@ -249,59 +239,48 @@ test('every control on every route and dialog uses the shared control system', a
   expect(errors).toEqual([]);
 });
 
-test('theme icons differ between themes and use the right shapes', async ({ browser }) => {
+test('the settings cog is the same eight-tooth shape in both themes', async ({ browser }) => {
   const { context, page, consoleErrors } = await openContext(browser, 1280);
   try {
-    await setTheme(page, 'light');
-    const lightSvg = await page.evaluate(() => {
-      const svg = Array.from(document.querySelectorAll('#theme-toggle svg')).find(
-        (s) => getComputedStyle(s).display !== 'none'
-      );
-      return svg
-        ? {
-            className: svg.getAttribute('class'),
-            shapes: svg.querySelectorAll('circle, path, line').length,
-            width: svg.getAttribute('width'),
-            height: svg.getAttribute('height'),
-          }
-        : null;
-    });
-    expect(lightSvg).not.toBeNull();
-    expect(lightSvg.className).toContain('icon-moon');
-    expect(lightSvg.shapes).toBe(1);
-
-    await setTheme(page, 'dark');
-    const darkSvg = await page.evaluate(() => {
-      const svg = Array.from(document.querySelectorAll('#theme-toggle svg')).find(
-        (s) => getComputedStyle(s).display !== 'none'
-      );
-      return svg
-        ? {
-            className: svg.getAttribute('class'),
-            shapes: svg.querySelectorAll('circle, path, line').length,
-            width: svg.getAttribute('width'),
-            height: svg.getAttribute('height'),
-          }
-        : null;
-    });
-    expect(darkSvg).not.toBeNull();
-    expect(darkSvg.className).toContain('icon-sun');
-    expect(darkSvg.shapes).toBeGreaterThan(1);
-    expect(lightSvg.className).not.toBe(darkSvg.className);
-    expect(darkSvg.width).toBe('20');
-    expect(darkSvg.height).toBe('20');
-
-    const gear = await page.evaluate(() => {
-      const svg = document.querySelector('#settings-open svg');
-      return svg
-        ? { width: svg.getAttribute('width'), height: svg.getAttribute('height') }
-        : null;
-    });
-    expect(gear).not.toBeNull();
-    expect(gear.width).toBe('20');
-    expect(gear.height).toBe('20');
-
-    await expect(page.getByTestId('theme-toggle')).toHaveAttribute('aria-label', /Dark theme|Light theme/);
+    const snapshots = {};
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme);
+      await expect(page.getByTestId('theme-toggle')).toHaveCount(0);
+      const cog = await page.evaluate(() => {
+        const svg = document.querySelector('#settings-open svg');
+        const path = svg && svg.querySelector('path');
+        const circle = svg && svg.querySelector('circle');
+        const probe = document.createElement('div');
+        probe.style.color = 'var(--ink)';
+        document.body.appendChild(probe);
+        const ink = getComputedStyle(probe).color;
+        probe.remove();
+        return svg
+          ? {
+              width: svg.getAttribute('width'),
+              height: svg.getAttribute('height'),
+              viewBox: svg.getAttribute('viewBox'),
+              paths: svg.querySelectorAll('path').length,
+              circles: svg.querySelectorAll('circle').length,
+              circleR: circle ? circle.getAttribute('r') : null,
+              d: path ? path.getAttribute('d') : null,
+              stroke: path ? getComputedStyle(path).stroke : null,
+              ink,
+            }
+          : null;
+      });
+      expect(cog).not.toBeNull();
+      expect(cog.width).toBe('20');
+      expect(cog.height).toBe('20');
+      expect(cog.viewBox).toBe('0 0 24 24');
+      expect(cog.paths).toBe(1);
+      expect(cog.circles).toBe(1);
+      expect(cog.circleR).toBe('3');
+      expect(cog.stroke).toBe(cog.ink);
+      snapshots[theme] = cog;
+    }
+    expect(snapshots.light.d).toBe(snapshots.dark.d);
+    await expect(page.getByTestId('settings-open')).toHaveAttribute('aria-label', 'Settings');
     expect(consoleErrors).toEqual([]);
   } finally {
     await context.close();

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { chooseTreatment } from './helpers/rail.js';
-import { goHome } from './helpers/ui.js';
+import { goHome, setTheme } from './helpers/ui.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,7 +108,7 @@ test('two files: Review names the active file', async ({ browser }) => {
   await expect(page.locator('#file-switcher-name')).toHaveText('support-tickets.csv');
 
   // ---------- dark theme keeps the same wayfinding ----------
-  await page.getByTestId('theme-toggle').click();
+  await setTheme(page, 'dark');
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
 
   await page.getByTestId('nav-restore').click();

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import crypto from 'node:crypto';
+import { setTheme } from './helpers/ui.js';
 import { encodeText } from '../src/engine/text.js';
 
 
@@ -258,10 +259,10 @@ test('screenshots', async ({ browser }, testInfo) => {
   await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('status-ready')).toBeVisible();
 
-  await page.getByTestId('theme-toggle').click();
+  await setTheme(page, 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.screenshot({ path: testInfo.outputPath('ui-e18-action-bar-dark.png') });
-  await page.getByTestId('theme-toggle').click();
+  await setTheme(page, 'light');
 
   await downloadTo(page, 'download-clean');
   await expect(page.getByTestId('done-panel')).toBeVisible();

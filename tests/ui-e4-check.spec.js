@@ -91,6 +91,16 @@ test('the needs-you card decides required and optional items and gates Download'
   await page.keyboard.press('k');
   await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('needs-you-context')).toContainText('Austin');
+  // The card re-renders after each decision; wait for focus to land back on the
+  // card's primary action so the next keypress can never fall through to <body>.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        return el ? el.getAttribute('data-testid') : null;
+      })
+    )
+    .toBe('decide-change');
   await page.keyboard.press('k');
   await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('optional-note')).toBeHidden();

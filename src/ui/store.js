@@ -713,7 +713,10 @@ export async function undoLastChange() {
 }
 
 export function whenIdle() {
-  return updateChain;
+  // Resolve after the mutation chain AND one macrotask, so callers waiting on
+  // `whenIdle` also see the decision's post-update refresh/re-render (which the
+  // awaiting handlers run in microtasks after the chain settles).
+  return updateChain.then(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
 export function updateBusy() {
