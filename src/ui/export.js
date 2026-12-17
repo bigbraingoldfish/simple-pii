@@ -8,7 +8,7 @@ import {
   buildReportFor,
   NOW,
   markRestoreKeySaved,
-  restoreEntriesForTab,
+  sourceEntriesForTab,
 } from './store.js';
 import { encryptKey } from '../engine/keyfile.js';
 import { treatmentOf } from '../engine/treat.js';
@@ -520,7 +520,7 @@ function buildKeyDialog() {
     if (!(p1.length >= 12 && pass2.value === p1)) return;
     save.disabled = true;
     try {
-      const text = await encryptKey(restoreEntriesForTab(), p1, {
+      const text = await encryptKey(sourceEntriesForTab(), p1, {
         iterations: 600000,
         now: NOW,
       });

@@ -24,7 +24,7 @@ import {
   assignPlaceholders,
   treatmentOf,
   reserveFrom,
-  restoreEntries,
+  sourceEntries,
 } from '../engine/treat.js';
 import { restoreMapFromEntries } from '../engine/restore.js';
 import {
@@ -181,12 +181,21 @@ export function activeEntry() {
   return datasetEntry(state.activeId);
 }
 
-export function restoreEntriesForTab() {
-  return restoreEntries(state.datasets.map((entry) => entry.detections));
+export function sourceEntriesForTab() {
+  const raw = state.datasets.flatMap((entry) => sourceEntries(entry, state.treatments, R));
+  const seen = new Set();
+  const out = [];
+  for (const [token, value] of raw) {
+    const key = String(token) + '\u0000' + String(value);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push([token, value]);
+  }
+  return out;
 }
 
 export function sessionRestoreMap() {
-  return restoreMapFromEntries(restoreEntriesForTab());
+  return restoreMapFromEntries(sourceEntriesForTab());
 }
 
 const KIND_BADGE = {

@@ -129,6 +129,21 @@ export function restoreEntries(detectionLists) {
   return entries;
 }
 
+// CORE-E13: only placeholders that actually appear in a dataset's cleaned
+// output enter a restore source. Masked, removed, kept, and pending values are
+// left out, so a masked date of birth can never be restored.
+export function sourceEntries(dataset, treatments = {}, R) {
+  if (!dataset || !Array.isArray(dataset.detections)) return [];
+  const kept = dataset.detections.filter(
+    (d) =>
+      d &&
+      d.placeholder != null &&
+      d.status === 'applied' &&
+      treatmentOf(d.type, treatments, R) === 'placeholder'
+  );
+  return restoreEntries([kept]);
+}
+
 // ---------- Masking ----------
 
 export function keepLast4(value) {

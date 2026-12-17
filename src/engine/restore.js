@@ -192,3 +192,130 @@ export function restoreDocument(kind, text, map, R, options = {}) {
   }
   return restoreText(text, map, R, opts);
 }
+
+// ---------- CORE-E13: tolerant matching for AI replies ----------
+
+const FALLBACK_PREFIXES = [
+  'EMAIL',
+  'PHONE',
+  'ADDRESS',
+  'POSTCODE',
+  'DOB',
+  'IP',
+  'URL',
+  'NAME',
+  'ID',
+  'TERM',
+];
+
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function placeholderPrefixes(R) {
+  if (R && Array.isArray(R.catalog)) {
+    const out = [];
+    for (const entry of R.catalog) {
+      if (entry && entry.prefix != null) out.push(String(entry.prefix).toUpperCase());
+    }
+    if (out.length > 0) return out;
+  }
+  return FALLBACK_PREFIXES.slice();
+}
+
+function replyRegex(R) {
+  const prefixes = placeholderPrefixes(R).slice().sort((a, b) => b.length - a.length);
+  const alt = prefixes.map(escapeRegExp).join('|');
+  const source =
+    '\\[((?:' +
+    alt +
+    '))[ _-](\\d+)\\]' +
+    '|(?<![A-Za-z0-9_\\[])((?:' +
+    alt +
+    '))_(\\d+)(?![A-Za-z0-9_\\]])';
+  return new RegExp(source, 'gi');
+}
+
+export function replyMatches(text, R, options = {}) {
+  const s = text == null ? '' : String(text);
+  const skip = options && options.skip ? options.skip : null;
+  const skipSet =
+    skip instanceof Set ? skip : Array.isArray(skip) ? new Set(skip) : null;
+  const re = replyRegex(R);
+  const out = [];
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    const bracketed = m[1] !== undefined;
+    const prefix = bracketed ? m[1] : m[3];
+    const digits = bracketed ? m[2] : m[4];
+    const type = String(prefix).toUpperCase();
+    const token = '[' + type + '_' + digits + ']';
+    if (skipSet && skipSet.has(token)) continue;
+    const raw = m[0];
+    out.push({
+      start: m.index,
+      end: m.index + raw.length,
+      raw,
+      token,
+      type,
+      digits,
+      number: parseInt(digits, 10),
+      normalized: raw !== token,
+    });
+  }
+  return out;
+}
+
+export function restoreReply(text, map, R, options = {}) {
+  const m = toMap(map);
+  const s = text == null ? '' : String(text);
+  const matches = replyMatches(s, R, options);
+  const cursors = new Map();
+  const highest = new Map();
+  for (const key of m.keys()) {
+    const km = /^\[([A-Z]+)_(\d+)\]$/.exec(String(key));
+    if (!km) continue;
+    const type = km[1];
+    const num = parseInt(km[2], 10);
+    if (!highest.has(type) || num > highest.get(type)) highest.set(type, num);
+  }
+  const normalized = [];
+  const normalizedSeen = new Set();
+  const unknown = [];
+  const unknownSeen = new Set();
+  let filled = 0;
+  let unknownOccurrences = 0;
+  let mismatch = false;
+  let out = '';
+  let cursor = 0;
+  for (const match of matches) {
+    out += s.slice(cursor, match.start);
+    cursor = match.end;
+    if (m.has(match.token)) {
+      const original = nextOriginal(cursors, m, match.token);
+      if (original !== null) {
+        out += String(original);
+        filled += 1;
+      } else {
+        out += match.raw;
+      }
+    } else {
+      out += match.raw;
+      unknownOccurrences += 1;
+      if (!unknownSeen.has(match.raw)) {
+        unknownSeen.add(match.raw);
+        unknown.push(match.raw);
+      }
+    }
+    if (match.normalized && !normalizedSeen.has(match.raw)) {
+      normalizedSeen.add(match.raw);
+      normalized.push(match.raw);
+    }
+    if (highest.has(match.type) && match.number > highest.get(match.type)) {
+      mismatch = true;
+    }
+  }
+  out += s.slice(cursor);
+  if (unknownOccurrences * 2 > matches.length) mismatch = true;
+  return { text: out, filled, normalized, unknown, mismatch };
+}
