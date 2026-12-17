@@ -1184,7 +1184,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e21-decisions.spec.js`, expect exit code 0; the test walks required items by mouse and keyboard, presses extra keys to prove nothing is decided by accident, and checks counts and Undo after every change.
   - **If this fails, the user sees:** A bare value with no context, counts that disagree, or a keyboard path that leaves a real card number in the file.
 
-- [ ] `UI-E22` | HIGH | The table preview: the columns with findings first, room for free text, row detail, and one Tab stop with arrow keys inside (branch: `phase/ui-e22`)
+- [x] `UI-E22` | HIGH | The table preview: the columns with findings first, room for free text, row detail, and one Tab stop with arrow keys inside (branch: `phase/ui-e22`)
 
   > Test: Load the tickets sample at 1280 wide and confirm the Description column is visible without scrolling sideways, and pressing Enter on a row opens its full text.
 

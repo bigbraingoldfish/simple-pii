@@ -244,7 +244,7 @@ function updateSelection() {
     hideSelection();
     return;
   }
-  const selector = '#doc, #doc-original, #doc-clean, td[data-row]';
+  const selector = '#doc, #doc-original, #doc-clean, td[data-row], #row-detail';
   const startHost = hostOf(range.startContainer);
   const endHost = hostOf(range.endContainer);
   const startTarget = startHost && startHost.closest(selector);
@@ -253,6 +253,8 @@ function updateSelection() {
     hideSelection();
     return;
   }
+  const inRowDetail = Boolean(startTarget.closest('#row-detail'));
+  selBtn.textContent = inRowDetail ? 'Remove this' : 'Mark as personal';
   pendingSelection = text;
   selBtn.hidden = false;
   const rect = range.getBoundingClientRect();
