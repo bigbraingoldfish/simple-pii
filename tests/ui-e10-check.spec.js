@@ -37,7 +37,7 @@ async function downloadTo(page, testId) {
   return { name: dl.suggestedFilename(), buffer: Buffer.concat(chunks) };
 }
 
-test('go-to-decision opens Check these and Back returns to your data', async ({ browser }) => {
+test('go-to-decision focuses the card and deciding unblocks Download', async ({ browser }) => {
   const session = await openTestPage(browser);
   const { page } = session;
   await page.evaluate(() => window.__pii.loadSample('tickets'));
@@ -47,38 +47,26 @@ test('go-to-decision opens Check these and Back returns to your data', async ({ 
     '1 item needs you before you download'
   );
   await expect(page.getByTestId('go-to-decision')).toHaveText('Go to it');
-  await expect(page.getByTestId('check-panel')).toBeHidden();
 
-  // Go to it opens the Check these panel with the required item.
   await page.getByTestId('go-to-decision').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
-  await expect(page.getByTestId('check-count-required')).toHaveText('1');
-  await expect(page.getByTestId('check-count-optional')).toHaveText('2 worth a look');
-  await page.getByTestId('check-close').click();
-  await expect(page.getByTestId('check-panel')).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        return el ? el.getAttribute('data-testid') : null;
+      })
+    )
+    .toBe('needs-you');
+  await expect(page.getByTestId('needs-you-question')).toHaveText('Is this a card number?');
+  await expect(page.getByTestId('needs-you-context')).toContainText('Row 13, Description');
 
-  // Decide the required item and reopen through the check bar.
-  await page.evaluate(async () => {
-    const d = window.__pii
-      .detections()
-      .find((x) => x.status === 'pending' && x.type === 'CARD_NUMBER');
-    await window.__pii.decide(d.id, 'apply');
-  });
+  await page.getByTestId('decide-change').click();
+  await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('status-blocked')).toBeHidden();
   await expect(page.getByTestId('status-ready')).toHaveText(
     /^Ready\. \d+ details changed\.$/
   );
 
-  await page.getByTestId('check-open').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
-  await expect(page.getByTestId('check-done-export')).toHaveCount(0);
-  await expect(page.getByTestId('check-done-back')).toHaveText('Back to your data');
-  await page.getByTestId('check-done-back').click();
-  await expect(page.getByTestId('check-panel')).toBeHidden();
-  await expect(page.getByTestId('review-step')).toBeVisible();
-  await expect(page.getByTestId('download-clean')).toBeEnabled();
-
-  // The cleaned download still matches the engine output.
   const dl = await downloadTo(page, 'download-clean');
   expect(dl.name).toBe('support-tickets-clean.csv');
   const output = await page.evaluate(() => window.__pii.output());
@@ -88,24 +76,26 @@ test('go-to-decision opens Check these and Back returns to your data', async ({ 
   await session.context.close();
 });
 
-test('the check panel lists required items first and can be closed with Escape', async ({
-  browser,
-}) => {
+test('the card keeps its item and Escape returns focus to the document', async ({ browser }) => {
   const session = await openTestPage(browser);
   const { page } = session;
   await page.evaluate(() =>
-    window.__pii.loadText('two-cards.txt', 'Card 4111 1111 1111 1112\nCard 4111 1111 1111 1113')
+    window.__pii.loadText(
+      'two-cards.txt',
+      'Card 4111 1111 1111 1112\nCard 4111 1111 1111 1113'
+    )
   );
   await expect(page.getByTestId('review-step')).toBeVisible();
   await expect(page.getByTestId('status-blocked')).toHaveText(
     '2 items need you before you download'
   );
+  await expect(page.getByTestId('needs-you-progress')).toHaveText('1 of 2');
   await page.getByTestId('go-to-decision').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
-  await expect(page.getByTestId('check-count-required')).toHaveText('2');
-  await expect(page.getByTestId('check-item')).toHaveCount(2);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('check-panel')).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement && document.activeElement.id))
+    .toBe('doc');
+  await expect(page.getByTestId('needs-you')).toBeVisible();
 
   expectClean(session);
   await session.context.close();

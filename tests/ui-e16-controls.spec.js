@@ -165,10 +165,6 @@ test('every control on every route and dialog uses the shared control system', a
         await auditControls(page, `${theme}@${width} term-dialog`);
         await page.getByTestId('term-close').click();
 
-        // Check panel.
-        await page.evaluate(() => window.__pii.openCheck());
-        await auditControls(page, `${theme}@${width} check-panel`);
-        await page.getByTestId('check-close').click();
 
         // Settings dialog plus its confirm dialog.
         await page.getByTestId('settings-open').click();

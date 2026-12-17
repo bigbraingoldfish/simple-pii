@@ -25,7 +25,6 @@ import {
   reportMarkdown,
   cleanName,
 } from '../engine/report.js';
-import { openCheck } from './check.js';
 import { mimeFor, downloadBytes } from './download.js';
 import { mountToast, showToast, hideToast } from './toast.js';
 
@@ -394,7 +393,10 @@ export function renderActionBar(
           'data-testid': 'go-to-decision',
           type: 'button',
           class: 'btn btn-quiet',
-          onclick: () => openCheck(),
+          onclick: () => {
+            const card = document.querySelector('[data-testid="needs-you"]');
+            if (card) card.focus();
+          },
         },
         ['Go to it']
       )

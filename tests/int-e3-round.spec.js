@@ -130,17 +130,11 @@ async function resetToAdd(page) {
 }
 
 async function decideAll(page) {
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 200; i += 1) {
     const gate = await page.evaluate(async () => window.__pii.canExport());
     if (!gate || !gate.mustDecide) break;
-    if (!(await page.getByTestId('check-panel').isVisible())) {
-      await page.getByTestId('check-open').click();
-    }
-    await page.getByTestId('check-item').first().getByTestId('check-apply').click();
+    await page.getByTestId('decide-change').click();
     await page.evaluate(() => window.__pii.whenIdle());
-  }
-  if (await page.getByTestId('check-panel').isVisible()) {
-    await page.getByTestId('check-close').click();
   }
 }
 
@@ -208,36 +202,29 @@ test('the tickets sample is cleaned in four clicks, in both themes', async ({ br
       await expect(page.getByTestId('review-step')).toBeVisible();
       expect(await page.evaluate(async () => window.scrollY)).toBe(0);
 
-      const openBox = await inViewport(page, 'check-open');
-      expect(openBox.y, `${theme}: Check these is inside the viewport`).toBeGreaterThanOrEqual(0);
-      expect(openBox.bottom, `${theme}: Check these fully visible`).toBeLessThanOrEqual(720);
+      const decideBox = await inViewport(page, 'decide-change');
+      expect(decideBox.y, `${theme}: the card's main button is inside the viewport`).toBeGreaterThanOrEqual(0);
+      expect(decideBox.bottom, `${theme}: the card's main button fully visible`).toBeLessThanOrEqual(720);
 
-      await countedClick(page, 'check-open');
-      await expect(page.getByTestId('check-panel')).toBeVisible();
-      expect(await page.evaluate(async () => window.scrollY)).toBe(0);
-
-      clickCount += 1;
-      await page.getByTestId('check-item').first().getByTestId('check-apply').click();
-      await expect(page.getByTestId('check-done-download')).toBeVisible();
+      await countedClick(page, 'decide-change');
+      await expect(page.getByTestId('needs-you-done')).toBeVisible();
+      await page.evaluate(() => window.__pii.whenIdle());
       await expect(page.getByTestId('status-blocked')).toBeHidden();
 
-      const doneBox = await inViewport(page, 'check-done-download');
+      const doneBox = await inViewport(page, 'download-clean');
       expect(doneBox.y, `${theme}: download button is inside the viewport`).toBeGreaterThanOrEqual(0);
       expect(doneBox.bottom, `${theme}: download button fully visible`).toBeLessThanOrEqual(720);
 
       const downloadPromise = page.waitForEvent('download');
-      await countedClick(page, 'check-done-download');
+      await countedClick(page, 'download-clean');
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toBe('support-tickets-clean.csv');
-      expect(clickCount).toBe(4);
+      expect(clickCount).toBe(3);
       expect(await page.evaluate(async () => window.scrollY)).toBe(0);
 
       const saved = await download.path();
       const bytes = fs.readFileSync(saved);
       expect(Buffer.compare(bytes, Buffer.from(engineCleaned('support-tickets.csv').bytes))).toBe(0);
-
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('check-panel')).toBeHidden();
     }
     expectQuiet(quiet);
   } finally {
@@ -455,33 +442,20 @@ test("the round's controls are named and every dialog keeps focus and closes on 
   try {
     await page.getByTestId('sample-tickets').click();
     await expect(page.getByTestId('review-step')).toBeVisible();
-    await page.getByTestId('check-open').click();
-    await expect(page.getByTestId('check-panel')).toBeVisible();
-
-    const listed = [
-      'check-open',
-      'check-panel',
-      'check-close',
-      'check-done-download',
-      'check-done-back',
-      'download-clean',
-    ];
-    for (const testId of listed) {
-      const handle = page.getByTestId(testId).first();
-      if (!(await handle.isVisible())) continue;
-      const tag = await handle.evaluate(async (el) => el.tagName.toLowerCase());
-      if (!['button', 'input', 'select'].includes(tag)) continue;
-      const name = await accessibleName(page, testId);
-      expect(name.length, `${testId} has an accessible name`).toBeGreaterThan(0);
-    }
-
-    for (let i = 0; i < 10; i += 1) {
+    await expect(page.getByTestId('needs-you')).toBeVisible();
+    await page.getByTestId('go-to-decision').focus();
+    let landed = null;
+    for (let i = 0; i < 80; i += 1) {
       await page.keyboard.press('Tab');
-      expect(await activeInside(page, 'check-panel'), `check panel focus ${i}`).toBe(true);
+      landed = await page.evaluate(() => {
+        const el = document.activeElement;
+        return el ? el.getAttribute('data-testid') : null;
+      });
+      if (landed === 'decide-change' || landed === 'decide-keep') break;
     }
+    expect(['decide-change', 'decide-keep']).toContain(landed);
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('check-panel')).toBeHidden();
-    expect(await page.evaluate(async () => document.activeElement.id)).toBe('check-open');
+    expect(await page.evaluate(async () => document.activeElement.id)).toBe('grid');
 
     await page.getByTestId('settings-open').click();
     await expect(page.getByTestId('settings-dialog')).toBeVisible();

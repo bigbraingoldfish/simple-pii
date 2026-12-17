@@ -31,8 +31,8 @@ import {
   listSources,
   selectSource as selectSourceStore,
   selectedRestoreMap,
+  undoLastChange,
 } from './ui/store.js';
-import { openCheck, isCheckOpen } from './ui/check.js';
 import { openTermDialog } from './ui/terms.js';
 import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
 import { renderDataset, treatmentOf } from './engine/treat.js';
@@ -406,12 +406,10 @@ Object.assign(window.__pii, {
     const built = await buildReportFor(entry);
     return built ? built.report : null;
   },
-  openCheck() {
-    openCheck();
+  async undo() {
+    await undoLastChange();
     refresh();
-  },
-  checkOpen() {
-    return isCheckOpen();
+    return true;
   },
   openTerms() {
     openTermDialog('');

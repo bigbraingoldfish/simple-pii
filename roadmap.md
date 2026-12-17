@@ -1155,7 +1155,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e20-rail.spec.js`, expect exit code 0; the test checks rows and counts against the reference values for every sample, changes and undoes a treatment, checks the locked types, and skips a column from the sheet.
   - **If this fails, the user sees:** Seventeen dropdowns before their data, or a label that says a value is removed when it is only masked.
 
-- [ ] `UI-E21` | CRITICAL | Decisions in context: the needs-you card with the sentence around the value, one count everywhere, a keyboard path that cannot skip a card number, and Undo for the last change only (branch: `phase/ui-e21`)
+- [x] `UI-E21` | CRITICAL | Decisions in context: the needs-you card with the sentence around the value, one count everywhere, a keyboard path that cannot skip a card number, and Undo for the last change only (branch: `phase/ui-e21`)
 
   > Test: Load the tickets sample and confirm the card above the data asks "Is this a card number?", shows the sentence from row 13, and that Mask it makes the status say Ready.
 

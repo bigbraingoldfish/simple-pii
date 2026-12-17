@@ -89,11 +89,9 @@ test('the action bar gates, downloads, and the Saved panel returns to the worksp
 
   // Go to it opens the existing Check these panel.
   await page.getByTestId('go-to-decision').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
-  await page.getByTestId('check-item').first().getByTestId('check-apply').click();
-  if (await page.getByTestId('check-close').isVisible()) {
-    await page.getByTestId('check-close').click();
-  }
+  await expect(page.getByTestId('needs-you')).toBeVisible();
+  await page.getByTestId('decide-change').click();
+  await page.evaluate(() => window.__pii.whenIdle());
 
   await expect(page.getByTestId('status-blocked')).toBeHidden();
   await expect(page.getByTestId('status-ready')).toHaveText(
@@ -256,10 +254,8 @@ test('screenshots', async ({ browser }, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath('ui-e18-action-bar.png') });
 
   await page.getByTestId('go-to-decision').click();
-  await page.getByTestId('check-item').first().getByTestId('check-apply').click();
-  if (await page.getByTestId('check-close').isVisible()) {
-    await page.getByTestId('check-close').click();
-  }
+  await page.getByTestId('decide-change').click();
+  await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('status-ready')).toBeVisible();
 
   await page.getByTestId('theme-toggle').click();

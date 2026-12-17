@@ -331,10 +331,6 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     expectAccessible(await page.evaluate(collectViolations), 'Review with finding popover open');
     await page.getByTestId('det-close').click();
 
-    await page.getByTestId('check-open').click();
-    await expect(page.getByTestId('check-panel')).toBeVisible();
-    expectAccessible(await page.evaluate(collectViolations), 'Review with Check these open');
-    await page.getByTestId('check-close').click();
 
     await page.getByTestId('term-open').click();
     await expect(page.getByTestId('term-dialog')).toBeVisible();
@@ -396,16 +392,18 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
       await ensureFileMenuOpen(page);
       await page.locator('[data-testid="file-item"][aria-current="true"]').click();
     }
-    await page.getByTestId('check-open').click();
-    const firstItem = page.getByTestId('check-item').first();
-    await expect(firstItem.getByTestId('check-type')).toContainText(/card number/i);
-    await page.keyboard.press('a');
-    await expect(page.getByTestId('check-snippet').first()).toHaveText('Dallas');
-    await page.keyboard.press('n');
-    await expect(page.getByTestId('check-snippet').first()).toHaveText('Austin');
-    await page.keyboard.press('n');
+    await page.getByTestId('go-to-decision').click();
+    await page.keyboard.press('c');
+    await expect(page.getByTestId('needs-you-done')).toBeVisible();
+    await page.evaluate(() => window.__pii.whenIdle());
+    await page.getByTestId('check-optional').click();
+    await expect(page.getByTestId('needs-you-context')).toContainText('Dallas');
+    await page.keyboard.press('k');
+    await expect(page.getByTestId('needs-you-context')).toContainText('Austin');
+    await page.evaluate(() => window.__pii.whenIdle());
+    await page.keyboard.press('k');
+    await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.getByTestId('status-blocked')).toBeHidden();
-    await page.getByTestId('check-close').click();
 
     // ---------- Part B: export the tickets ----------
     await expect(page.getByTestId('status-blocked')).toBeHidden();

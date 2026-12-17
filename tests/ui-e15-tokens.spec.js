@@ -416,7 +416,7 @@ test('found values use the mark, placeholders use the mono chip, and catalog col
     const files = [
       'src/ui/review.js',
       'src/ui/doc.js',
-      'src/ui/check.js',
+      'src/ui/needs.js',
       'src/styles.css',
     ];
     for (const rel of files) {

@@ -371,6 +371,7 @@ export const SAMPLES = {
 };
 
 async function loadBytesInto(name, bytes, opts) {
+  clearUndo();
   if (seededScanFailure) {
     seededScanFailure = false;
     throw Object.assign(new Error('Seeded scan failure'), { code: 'SCAN_FAILED' });
@@ -623,6 +624,33 @@ export function restoreSnapshot(snap) {
 let updateChain = Promise.resolve();
 let activeController = null;
 let generation = 0;
+let lastUndo = null;
+let undoRefresh = null;
+
+export function setUndo(apply, kind = 'other', entryId = null) {
+  lastUndo = { kind, entryId, apply };
+}
+
+export function undoInfo() {
+  return lastUndo ? { kind: lastUndo.kind, entryId: lastUndo.entryId } : null;
+}
+
+export function clearUndo() {
+  lastUndo = null;
+}
+
+export function setUndoRefresh(fn) {
+  undoRefresh = typeof fn === 'function' ? fn : null;
+}
+
+export async function undoLastChange() {
+  if (!lastUndo) return false;
+  const current = lastUndo;
+  lastUndo = null;
+  await current.apply();
+  if (typeof undoRefresh === 'function') undoRefresh();
+  return true;
+}
 
 export function whenIdle() {
   return updateChain;
@@ -636,7 +664,7 @@ export function cancelUpdate() {
   if (activeController) activeController.abort();
 }
 
-export function runMutation(apply, { signal, onProgress } = {}) {
+export function runMutation(apply, { signal, onProgress, undoKind, undoEntry } = {}) {
   const myGeneration = generation;
   const job = updateChain.then(async () => {
     if (myGeneration !== generation) return { cancelled: true };
@@ -668,9 +696,11 @@ export function runMutation(apply, { signal, onProgress } = {}) {
           },
         });
       }
+      setUndo(() => restoreSnapshot(snap), undoKind || 'other', undoEntry || null);
       return { cancelled: false };
     } catch (err) {
       restoreSnapshot(snap);
+      clearUndo();
       persistChoices();
       if (err && err.code === 'CANCELLED') return { cancelled: true };
       throw err;
@@ -695,7 +725,7 @@ export function decideOn(entry, detId, action, opts = {}) {
   return runMutation(() => {
     state.decisions[key] = action;
     return entry;
-  }, opts).then((res) =>
+  }, { ...opts, undoKind: 'decision', undoEntry: entry.ds.id }).then((res) =>
     res && res.cancelled ? { cancelled: true } : summaryOf(entry)
   );
 }
@@ -1166,6 +1196,7 @@ export async function buildReportFor(entry) {
 
 export function resetAll() {
   generation += 1;
+  clearUndo();
   resetDatasetIds();
   state.session = createSession();
   state.datasets = [];
