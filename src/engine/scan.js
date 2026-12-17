@@ -11,6 +11,7 @@ import { normalizeValue } from './treat.js';
 import { knownNameSets } from './names.js';
 
 export const CHUNK_CHARS = 262144;
+export const LANGUAGE_MIN_AVG_VALUE_CHARS = 40;
 
 export function textChunks(text) {
   const s = text == null ? '' : String(text);
@@ -466,6 +467,18 @@ function scanTextChunk(ds, knownNames, knownSets, terms, chunk, R) {
   return hits;
 }
 
+function averageValueLength(values) {
+  let sum = 0;
+  let count = 0;
+  for (const v of values) {
+    const s = String(v).trim();
+    if (s.length === 0) continue;
+    sum += s.length;
+    count += 1;
+  }
+  return count === 0 ? 0 : sum / count;
+}
+
 function collectNonEnglish(ds, columns, R) {
   if (ds.kind !== 'csv' && ds.kind !== 'tsv' && ds.kind !== 'json' && ds.kind !== 'jsonl') {
     return looksNonEnglish(ds.text, R);
@@ -475,32 +488,48 @@ function collectNonEnglish(ds, columns, R) {
   let length = 0;
   const push = (v) => {
     if (length >= limit) return;
-    const s = String(v);
+    const s = String(v).trim();
+    if (s.length === 0) return;
     parts.push(s);
     length += s.length + 1;
   };
+  const qualifying = [];
   if (ds.kind === 'csv' || ds.kind === 'tsv') {
     const dataRows = dataRowsOf(ds);
-    const byIndex = new Map(columns.map((c) => [c.index, c]));
-    const width = widthOf(dataRows);
-    for (const row of dataRows) {
-      for (let c = 0; c < width; c += 1) {
-        const col = byIndex.get(c);
-        if (!col || col.mode !== 'TEXT') continue;
-        const cell = row ? row[c] : null;
+    const textCols = columns
+      .filter((c) => c.mode === 'TEXT')
+      .sort((a, b) => a.index - b.index);
+    for (const col of textCols) {
+      const values = [];
+      for (const row of dataRows) {
+        const cell = row ? row[col.index] : null;
         if (cell == null) continue;
-        push(cell);
+        const s = String(cell).trim();
+        if (s.length > 0) values.push(s);
+      }
+      if (values.length > 0 && averageValueLength(values) > LANGUAGE_MIN_AVG_VALUE_CHARS) {
+        qualifying.push(values);
       }
     }
   } else {
-    const byPath = new Map(columns.map((c) => [c.path, c]));
-    for (const lit of ds.literals || []) {
-      const col = byPath.get(lit.path);
-      if (!col || col.mode !== 'TEXT' || lit.kind !== 'string') continue;
-      push(lit.value);
+    const textCols = columns.filter((c) => c.mode === 'TEXT');
+    for (const col of textCols) {
+      const values = [];
+      for (const lit of ds.literals || []) {
+        if (lit.kind !== 'string' || lit.path !== col.path) continue;
+        const s = String(lit.value).trim();
+        if (s.length > 0) values.push(s);
+      }
+      if (values.length > 0 && averageValueLength(values) > LANGUAGE_MIN_AVG_VALUE_CHARS) {
+        qualifying.push(values);
+      }
     }
   }
-  return looksNonEnglish(parts.join('\n'), R);
+  if (qualifying.length === 0) return false;
+  for (const values of qualifying) {
+    for (const v of values) push(v);
+  }
+  return looksNonEnglish(parts.join(' '), R);
 }
 
 function makeNameCollector() {

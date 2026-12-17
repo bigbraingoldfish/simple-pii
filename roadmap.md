@@ -945,7 +945,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e14-restore-sources.spec.js`, expect exit code 0; the test removes a cleaned file and restores from it, then unlocks a key from another file in a fresh tab and checks the selected source and the collision warning.
   - **If this fails, the user sees:** Placeholders that will not restore, or a different person's name put into the AI's answer.
 
-- [ ] `CORE-E15` | HIGH | The language note looks only at free text, so English tables of names, emails and IDs no longer trigger it (branch: `phase/core-e15`)
+- [x] `CORE-E15` | HIGH | The language note looks only at free text, so English tables of names, emails and IDs no longer trigger it (branch: `phase/core-e15`)
 
   > Test: Load a CSV whose columns are names, emails, phone numbers, order IDs and an English notes column, and confirm no language note appears.
 
