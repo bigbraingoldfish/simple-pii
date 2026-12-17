@@ -1370,3 +1370,267 @@
   - **User-observable:** A first-time visitor goes from opening the page to a cleaned file in three clicks, on a screen that looks like the design, in either theme, by mouse or keyboard.
   - **How we'll check:** run `npx playwright test tests/int-e5-round.spec.js`, expect exit code 0; the test runs every sample to a download counting clicks and scroll, saves the screenshot set, runs the keyboard path, and checks network, storage and contrast.
   - **If this fails, the user sees:** Extra steps, scrolling to find Download, or a screen that drifts from the design.
+
+- [ ] `UI-E28` | CRITICAL | Home and Your files: the logo goes home, Home lists the loaded files, the workspace moves to #/files, and Add a file sits in the action bar (branch: `phase/ui-e28`)
+
+  > Test: Load the tickets sample, click "Simple PII" at the top left, and confirm the start screen shows with the tickets file listed under Your files and an Open button that returns to it.
+
+  **Entry Criteria:**
+  `INT-E5` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Navigation, states. The shield mark and `app-name` are one `<a id="app-name" data-testid="app-name" href="#/">` on every route and width. `#/` and `#/files` both render `screen-clean`: `#/` shows `add-step` and `#/files` shows `review-step`; `#/files` with no file redirects to `#/`, and both redirects use `history.replaceState`. When files are loaded, `#/` also shows `home-files` "Your files" with one `home-file` per file (name; `<kind> · <file-switcher-meta text>`; status `1 item needs you` / `<n> items need you` in `--attn` when `canExport().mustDecide` is above 0, otherwise `Ready` in `--safe`; `home-file-open` "Open"; `home-file-remove` with aria-label `Remove <file name>`), and `back-to-review` is removed. Loading a file, paste or sample in the page, and `window.__pii.loadSample`, `loadText` and `select`, make that file active and go to `#/files`; `window.__pii.reset()` goes to `#/`. `nav-clean` reads "Your files", links to `#/files` when a file is loaded and to `#/` otherwise, and has `aria-current="page"` on `#/files`. `add-file` "Add a file" (`btn-secondary`, plus icon; icon only with aria-label `Add a file` below 760 px) sits right of `file-switcher` in `action-bar` and goes to `#/`; `add-another` in `file-menu` does the same. Removing the last file replaces `#/files` with `#/`, the `Removed <name>.` toast stays, and its Undo restores the file and returns to `#/files`. Browser Back from `#/files` returns to `#/` and Forward returns to the workspace with the same view and decisions; the Saved panel shows inside the workspace at `#/files`. A new `tests/helpers/ui.js` exports `loadSample(page, name)` (goes Home first when not on `#/`, clicks the chip and waits for `#/files`) and `goHome(page)`. Every earlier spec that expects the workspace or the Saved panel at `#/`, uses `nav-clean`, `back-to-review` or `add-another`, or removes the last file and uses its Undo is updated to these routes or helpers (including `tests/core-e10-no-values.spec.js`, `tests/core-e9-reserve.spec.js`, `tests/infra-e1-shell.spec.js`, `tests/int-e2-e2e.spec.js`, `tests/int-e3-round.spec.js`, `tests/int-e4-leak.spec.js`, `tests/ui-e12-feedback.spec.js`, `tests/ui-e13-wayfinding.spec.js`, `tests/ui-e14-language.spec.js`, `tests/ui-e16-controls.spec.js`, `tests/ui-e19-layout.spec.js`, `tests/ui-e24-saved.spec.js`, `tests/ui-e26-settings.spec.js` and `tests/ui-e27-phone.spec.js`), and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e28-home.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Asserts `app-name` is a link to `#/` on `#/`, `#/restore` and `#/about`. Loads tickets by its chip and asserts the hash is `#/files` and `action-bar` is visible; clicks `app-name` and asserts `add-step`, `home-files` and one `home-file` whose status reads `1 item needs you` (tickets has `canExport().mustDecide` 1); clicks `home-file-open` and asserts the workspace with the same view. Goes home, loads the email sample, goes home again and asserts two `home-file`s. Clicks `add-file` and asserts `#/`. Presses browser Back and Forward and asserts the routes, and that Back never lands on an empty hash. Asserts `window.__pii.loadSample('customers')` lands on `#/files` and `window.__pii.reset()` on `#/`. Removes the only file from the workspace and asserts `#/`, the `Removed` toast, and that its Undo returns to `#/files`. With no file loaded, visits `#/files` and asserts `#/`. Checks `nav-clean` text "Your files", its `href` before and after loading, and `aria-current` on `#/files`. At 390 px asserts `add-file` shows its icon only, has aria-label `Add a file`, and the page does not scroll sideways.
+
+  **Done Criteria:**
+  - [ ] Logo links home everywhere
+  - [ ] Home lists loaded files with status, Open and Remove
+  - [ ] Workspace at #/files, redirects with replaceState
+  - [ ] __pii loads go to the workspace, reset goes Home
+  - [ ] Your files nav and Add a file in the action bar
+  - [ ] Removing the last file keeps its Undo
+  - [ ] Shared test helpers and every affected spec updated
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The person can always click Simple PII to get home, add another file from there or from the bar above their data, and jump back into any file they loaded.
+  - **How we'll check:** run `npx playwright test tests/ui-e28-home.spec.js`, expect exit code 0; the test loads files, goes home by the logo and by Add a file, reopens files from Home, uses Back and Forward, removes and restores the last file, and checks the redirect.
+  - **If this fails, the user sees:** No way back to the start screen except a hidden menu item.
+
+- [ ] `UI-E29` | HIGH | Header and Settings: a proper cog, the light and dark choice moved into Settings with Match my computer, and a settings dialog laid out on one grid (branch: `phase/ui-e29`)
+
+  > Test: Open Settings from the cog, choose Dark under Appearance, close it, reload, and confirm the page is still dark and the header has no separate theme icon.
+
+  **Entry Criteria:**
+  `UI-E28` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Header and Settings, states. `theme-toggle` is removed; the header's right side holds `privacy-badge` and `settings-open` only, and below 760 px the header shows the logo, `nav-menu`, `privacy-badge` (icon only) and `settings-open`. `settings-open` draws, at 20 × 20 in `viewBox="0 0 24 24"` with `fill="none"`, `stroke="currentColor"` and `stroke-width="1.75"`, one `<path>` for the ring and eight square teeth (tips at radius 10, ring outer radius 7.5, one tooth at 12 o'clock and one every 45°) and one `<circle cx="12" cy="12" r="3">`. `settings-dialog` has the sections Appearance (`theme-seg` with `theme-light`, `theme-dark`, `theme-system`), Your settings (`remember-toggle`, its label, and the sentence `Your settings are remembered on this computer. Your data never is.`), Team rules (`rules-name` with its label above it, `rules-include-terms`, then `rules-export` and `rules-pick` relabelled "Import team rules" in one row, still opening the hidden `rules-import` input, then `rules-status`) and Saved data (`clear-saved` with the sentence `Removes your remembered choices, your light or dark choice and the notice flag from this browser.`), with `settings-close` "Close"; section headings are 18 px, text-field labels sit above their fields, and checkboxes keep their label to the right, vertically centred. `<html data-theme>` is always `light` or `dark`; `system` follows `prefers-color-scheme` live; with nothing stored the page uses `system`, `theme-system` is pressed, and nothing is written; `simple-pii:theme` is written only when an option is pressed, whether or not `remember-toggle` is on; `clear-saved` removes it and `theme-seg` then shows Match my computer. About's storage list says `simple-pii:theme ('light', 'dark' or 'system')`. `tests/helpers/ui.js` gains `setTheme(page, 'light' | 'dark' | 'system')`, which opens Settings, presses the option and closes it, and every earlier spec that clicked `theme-toggle` uses it (`tests/int-e1-large.spec.js`, `tests/ui-e16-controls.spec.js`, `tests/ui-e15-tokens.spec.js`, `tests/ui-e13-wayfinding.spec.js`, `tests/int-e2-e2e.spec.js`, `tests/int-e3-round.spec.js`, `tests/ui-e21-decisions.spec.js`, `tests/ui-e18-download.spec.js`, `tests/ui-e27-phone.spec.js`, `tests/ui-e14-language.spec.js`, `tests/ui-e11-table.spec.js`, `tests/int-e5-round.spec.js`, `tests/ui-e9-path.spec.js` and `tests/infra-e1-shell.spec.js`). The `tests/ui-e16-controls.spec.js` test "theme icons differ between themes…" is rewritten to assert the `settings-open` cog in both themes (the same shape; the stroke resolves to `--ink`), and the `theme-toggle` entry leaves the contrast map in `tests/ui-e14-language.spec.js`. Specs that assert the old settings layout, the "Choose rules file" label or the Saved data sentence (including `tests/ui-e7-settings.spec.js`, `tests/ui-e13-wayfinding.spec.js` and `tests/ui-e26-settings.spec.js`) are updated, the storage-key checks in `tests/ui-e17-start.spec.js`, `tests/int-e2-e2e.spec.js`, `tests/ui-e12-feedback.spec.js` and `tests/ui-e7-settings.spec.js` keep passing, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e29-settings-theme.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context with `colorScheme: 'light'`, waits for `window.__pii.ready`, and fails on any console error. Asserts no element with `data-testid="theme-toggle"` exists and the header's right side holds `privacy-badge` and `settings-open` only. Asserts the cog has one `circle` with `r="3"` and one `path`, and for k = 0…7 that `path.isPointInFill` is true at radius 9 on the angle k·45° from 12 o'clock and false at radius 9 on k·45° + 22.5°. Opens Settings and asserts the four section headings in order, `theme-system` pressed, `localStorage['simple-pii:theme']` absent, the `label[for="rules-name"]` bottom above the `rules-name` top, and that `remember-toggle` and `rules-include-terms` each share a vertical centre with their label text within 4 px. Presses `theme-dark` and asserts `data-theme="dark"` at once; reloads and asserts dark and `localStorage['simple-pii:theme'] === 'dark'`. Presses `theme-system`, emulates `colorScheme: 'dark'` and asserts `data-theme="dark"`, then `'light'` and asserts `light`. Presses `clear-saved` and asserts the key is gone and `theme-system` is pressed. Asserts `rules-export` and `rules-pick` share a top within 2 px and `rules-pick` reads "Import team rules". At 390 px asserts the header shows `nav-menu`, the logo, `privacy-badge` and `settings-open` with no sideways scroll.
+
+  **Done Criteria:**
+  - [ ] Header theme icon removed and a proper cog drawn
+  - [ ] Appearance in Settings with Match my computer by default, stored only when chosen, cleared by Clear saved data
+  - [ ] Settings dialog on one grid with aligned labels and button rows
+  - [ ] Theme helper used by every earlier spec, icon and contrast specs rewritten
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The header is calm, the settings cog looks right, and light, dark or match-my-computer is chosen in one tidy Settings dialog.
+  - **How we'll check:** run `npx playwright test tests/ui-e29-settings-theme.spec.js`, expect exit code 0; the test checks the header, the cog's eight teeth, the dialog layout, the three theme choices across reloads, system changes and Clear saved data, and the phone header.
+  - **If this fails, the user sees:** A lumpy gear, two theme controls, or a settings dialog with fields out of line.
+
+- [ ] `UI-E30` | CRITICAL | One meaning per colour: blue for changed, yellow only for needs a look, plain with a dotted underline for kept, no type tags inside values, a legend, and kept counts (branch: `phase/ui-e30`)
+
+  > Test: Load the tickets sample, switch to Original, and confirm changed values are blue, only Dallas, Austin and one card number are yellow, and marking Sam Rivera "Not sensitive anywhere" turns every Sam Rivera plain.
+
+  **Entry Criteria:**
+  `UI-E29` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, One meaning per colour, states. Every `out` has `data-status="applied"`, `title` `<type label>` and `aria-label` `<type label>, changed`. An applied `hl` has `background: var(--tok-bg); color: var(--tok); text-decoration: underline solid 2px var(--tok)`. A pending `hl` keeps today's look (`--mark` fill, dashed 2 px `--attn` bottom border, `?` after). An `ignored` or `kept` `hl` (`data-status="kept"` for every value of a type under a Keep treatment) has a transparent background, inherited colour, no border and `text-decoration: underline dotted 1px var(--muted)`. These hold in the Cleaned and Original views and in text, JSON and JSON Lines documents. `.hl::before`, `data-tag` and the short type tag table are removed; no `hl` or `out` has `::before` content and only a pending `hl` has `::after` content. `color-legend` in `preview-note` shows three swatches labelled "Changed", "Needs a look" and "Kept as is". `det-ignore` turns that value plain and shows the toast `Marked as not sensitive.` with Undo; `det-ignore-all` turns every value with the same text and type plain and shows `Marked <n> values not sensitive.` with Undo; `det-apply` shows `Changed it.` with Undo. `rail-count` reads `<n> found`, or `<n> found, <k> kept` when k is above 0 (k = the type's `ignored` values plus, under Keep, all its values), and a Numbers and secrets row reads `<label> <rail-count text>, <rule word>`. On Put values back, restored values (`mark.restore-hit`) use the applied style and unknown placeholders (`.restore-left-as-is`) `outline: 1.5px dashed var(--attn)`; `--mark` is not used on that screen. Every earlier spec that asserts yellow on applied or restored values, the old ignored style, type tags, a bare-number rail count or the old chip text (including `tests/ui-e2-review-table.spec.js`, `tests/ui-e11-table.spec.js`, `tests/ui-e15-tokens.spec.js`, `tests/ui-e20-rail.spec.js`, `tests/ui-e21-decisions.spec.js`, `tests/ui-e22-table.spec.js`, `tests/ui-e6-restore.spec.js`, `tests/ui-e25-restore.spec.js` and `tests/int-e5-round.spec.js`) is updated, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e30-colours.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. For tickets in light and dark, in both views, collects every `hl` and `out` in `grid` and asserts each one's computed background, colour, `text-decoration` and border match its `data-status` per the Exit Criteria; that no `hl` or `out` has `::before` content other than `none` or `normal`; that `::after` content appears only on pending `hl`s; and that `color-legend` has the three labels. Asserts the `hl[data-status="pending"]` ids are exactly the ids of `window.__pii.detections()` with `status === 'pending'` (tickets: `Dallas`, `4111 1111 1111 1112` and `Austin`). In Original, opens a Sam Rivera value, presses `det-ignore-all`, and asserts every Sam Rivera `hl` is plain with a dotted underline, the toast reads `Marked 12 values not sensitive.`, the Person name `rail-count` reads `62 found, 12 kept`, and the toast's Undo brings them back. Calls `window.__pii.setTreatment('NAME', 'keep')`, asserts every NAME value has `data-status="kept"` and the dotted style in both views, then sets it back to `placeholder`. Loads the email sample and checks the same style rules in `doc`. Cleans tickets, opens `#/restore`, types `Hi [NAME_1] and [NAME_40]`, and asserts the restored value has the `--tok-bg` background, `[NAME_40]` has a dashed outline, and no element on the screen computes `--mark` as its background.
+
+  **Done Criteria:**
+  - [ ] Blue for changed, yellow for needs a look, dotted for kept, in every view
+  - [ ] No type tags inside values; types in labels and titles
+  - [ ] Legend in the preview note
+  - [ ] Popover actions show toasts with Undo; Not sensitive anywhere covers every match
+  - [ ] Kept counts in the rail
+  - [ ] Put values back uses blue and a dashed outline only
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Yellow only ever means "look at this", blue means "we changed this", and a value the person called not sensitive stops asking for attention everywhere.
+  - **How we'll check:** run `npx playwright test tests/ui-e30-colours.spec.js`, expect exit code 0; the test reads every highlighted value's style against its status in both views and themes, uses Not sensitive anywhere and Keep, checks counts and Undo, and checks the restore colours.
+  - **If this fails, the user sees:** A page that stays yellow after they answer it, and no way to tell what needs them.
+
+- [ ] `UI-E31` | HIGH | Find what you click in tables: rail rows that select and filter their type, the same row style for both groups, and real buttons for the rail tools (branch: `phase/ui-e31`)
+
+  > Test: Load the tickets sample, click Card number in the rail, and confirm only the rows with a card number show, each card value has a dark outline, and Show all rows brings the rest back.
+
+  **Entry Criteria:**
+  `UI-E30` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Finding what you click in the rail, states, for CSV and TSV previews. Each Numbers and secrets row is a `<button data-testid="rail-chip" data-type>` holding `rail-label`, `rail-count` and `rail-rule`, styled like a People and contact details row, with no `rail-type` wrapper and no `rail-type-head` id, for every type including those with one allowed treatment; the static chip is removed. Clicking any `rail-type-head` or `rail-chip` sets `aria-pressed="true"` on it, filters the table to rows holding that type, shows `type-filter` in `preview-note` reading `Showing <n> rows with <type label>` (`1 row` when singular) with `type-filter-clear` "Show all rows", outlines every value of that type with 2 px `--ink` in both views, and scrolls the first into view. Clicking the same row again, `type-filter-clear`, or Escape while focus is in the rail or the preview and no popover, dialog or sheet is open clears it; selecting another type replaces it; a file switch clears it; `go-to-decision` clears it when the item's row is hidden; below 1180 px selecting a row closes the rail sheet. The pager and the `filter-changed` row filter apply together with the selected type. A selected row whose type allows more than one treatment shows its `treatment-seg`; a type with one allowed treatment selects and filters only. Selecting a type on the 6 MB file answers within a second. `term-open` and `columns-open` are `btn-secondary btn-sm` with a plus icon and a columns icon. `chooseTreatment` and `openRailEntry` in `tests/helpers/rail.js` press `type-filter-clear` afterwards when a filter is showing. Every earlier spec or helper that asserts the static chip, the chip markup or the old row behaviour (including `tests/helpers/rail.js`, `tests/ui-e2-review-table.spec.js`, `tests/ui-e11-table.spec.js`, `tests/ui-e14-language.spec.js` and `tests/ui-e20-rail.spec.js`) is updated, `tests/core-e16-large-actions.spec.js` measures a rail-row click on the 6 MB file, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e31-rail-find.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error. For tickets, for each `rail-type-head` and `rail-chip`: clicks it and asserts `aria-pressed="true"`, that every visible `grid` row holds a value with that `data-type`, that the number of visible rows (across pages) equals the number of distinct `row` values among `window.__pii.detections()` of that type (tickets: Phone number 8, Card number 2, Password or secret key 3), the `type-filter` text, that every value of that type has a 2 px outline and the rest have none; then clicks `type-filter-clear` and asserts all rows return. Asserts Password or secret key selects and filters with no `treatment-seg`, and Card number shows Mask and Remove. Asserts Escape with focus in the rail clears the selection, and Escape with `det-popover` open closes only the popover. Asserts `filter-changed` and a selected type apply together. At 1024 px asserts selecting a row closes the rail sheet. Asserts `term-open` and `columns-open` carry `btn-secondary`.
+
+  **Done Criteria:**
+  - [ ] One row style for both rail groups, every row a button
+  - [ ] Clicking a row filters the table to its type and outlines its values
+  - [ ] Clear by Show all rows, the same row again, scoped Escape, file switch
+  - [ ] Treatment control only where there is a choice
+  - [ ] Rail tools as real buttons, rail helpers leave no filter behind
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Clicking a kind of detail in the list shows exactly which rows hold it, for every kind, including the ones that are always removed.
+  - **How we'll check:** run `npx playwright test tests/ui-e31-rail-find.spec.js`, expect exit code 0; the test clicks every rail row, checks the filtered rows and outlines against the engine's findings, and checks clearing, Escape, the rail sheet and the tool buttons.
+  - **If this fails, the user sees:** A list they can click that does nothing visible to their data.
+
+- [ ] `UI-E32` | MEDIUM | Find what you click in documents: selecting a type shows only the lines or records that hold it, and outlines values in a JSON document (branch: `phase/ui-e32`)
+
+  > Test: Paste three lines where the first and third hold phone numbers, click Phone number in the rail, and confirm only those two lines show with their numbers outlined.
+
+  **Entry Criteria:**
+  `UI-E31` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Finding what you click in the rail, states, for documents. With a type selected: for plain text the document renders only the lines holding that type, each as `<div data-testid="doc-line" data-line="<1-based line>">`, in both panes of Side by side, and `type-filter` reads `Showing <n> lines with <type label>`; for JSON Lines only the `doc-block`s holding that type show and it reads `Showing <n> records with <type label>`; a single JSON document is not filtered, its values of that type are outlined, the first scrolls into view, and it reads `<n> values of <type label> outlined`. Singular forms are `1 line`, `1 record` and `1 value`. With no type selected the documents render exactly as before. Values of the selected type have the 2 px `--ink` outline in every view. Clearing works as in `UI-E31`. Every earlier spec that asserts document markup affected by this change (including `tests/ui-e3-review-doc.spec.js` and `tests/ui-e23-docs.spec.js`) keeps passing or is updated without weakening, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e32-doc-find.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Calls `window.__pii.loadText('note.txt', 'Call 312-555-0148 today.\nNo number here.\nOr 312-555-0199 later.\n')`, clicks the Phone number rail row, and asserts two `doc-line`s with `data-line` 1 and 3, each holding an outlined `[data-type="PHONE"]`, and `type-filter` `Showing 2 lines with Phone number`; switches to Side by side and asserts both panes show the same two lines; clears and asserts all three lines are back. Calls `window.__pii.loadText('people.jsonl', '{"n":"a","p":"312-555-0148"}\n{"n":"b","p":"none"}\n{"n":"c","p":"312-555-0199"}\n')`, selects Phone number, and asserts two `doc-block`s and `Showing 2 records with Phone number`. Loads the chats sample (JSON), selects a type, and asserts no content is hidden, every value of the type is outlined, and the `type-filter` text reads `<n> values of <type label> outlined` with n equal to the matching detections.
+
+  **Done Criteria:**
+  - [ ] Plain text shows only matching lines in both panes
+  - [ ] JSON Lines shows only matching records
+  - [ ] JSON documents outline and scroll without hiding
+  - [ ] Unfiltered documents unchanged
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** In an email, a chat or any text, clicking a kind of detail shows just the lines or records that hold it.
+  - **How we'll check:** run `npx playwright test tests/ui-e32-doc-find.spec.js`, expect exit code 0; the test filters a pasted text, a JSON Lines file and a JSON sample and checks lines, records, outlines and clearing.
+  - **If this fails, the user sees:** The list works for tables but does nothing for text.
+
+- [ ] `UI-E33` | HIGH | Readable table and text: Sans cells, chips and headers that never break mid-token, column widths with sideways scroll and a fixed first column, and plain text in Sans (branch: `phase/ui-e33`)
+
+  > Test: Load the customer list at 1280 wide and confirm no placeholder chip or header breaks across lines, the notes read in the normal font, and the table scrolls sideways with the first column fixed.
+
+  **Entry Criteria:**
+  `UI-E32` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Reading the data, states. Table cells and plain-text documents use `IBM Plex Sans`; `IBM Plex Mono` is used only for `out` chips, masked values and JSON and JSON Lines documents. `out` has `white-space: nowrap`. Header text breaks only at spaces and after underscores (a `<wbr>` after each `_`; `word-break: normal`; `overflow-wrap: normal`). From 760 px up, each column's minimum width is the largest of its widest `out` chip in the Cleaned view, its longest header segment and `10ch`, the same in both views; a column whose average value is longer than 40 characters still gets at least 30 % of the table width; when the columns need more room than the box, the table scrolls sideways inside its box with the first column `position: sticky; left: 0` and an opaque background. Plain text keeps line breaks with `white-space: pre-wrap`. The page itself still never scrolls sideways. Every earlier spec that asserts the replaced fonts or that the table box never scrolls (including `tests/ui-e15-tokens.spec.js`, `tests/ui-e22-table.spec.js`, `tests/ui-e11-table.spec.js` and `tests/int-e5-round.spec.js`) is updated, page-level no-sideways-scroll assertions are kept, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e33-reading.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. For tickets and customers at 1024x768, 1280x720 and 1440x900, in both views: asserts every `out` has one client rect; for each header, splits its text at spaces and after every `_` into segments, and for each segment asserts a `Range` over it yields rects that all share one rounded `top`; asserts cell text computes to `IBM Plex Sans` and `out` to `IBM Plex Mono`. For customers at 1024, 1280 and 1440 asserts the table box's `scrollWidth` is greater than its `clientWidth`, sets `scrollLeft = 200`, and asserts the first column's left edge moves at most 1 px; for tickets at 1280 and 1440 asserts `scrollWidth === clientWidth`. Asserts the page's `scrollWidth` equals the viewport width throughout. Loads the email sample and asserts `doc` uses `IBM Plex Sans` with `pre-wrap`; loads the chats sample and asserts `IBM Plex Mono`.
+
+  **Done Criteria:**
+  - [ ] Sans for cells and plain text, Mono only for chips and JSON
+  - [ ] Chips and headers that never break mid-token
+  - [ ] Column minimums, sideways scroll in the box, fixed first column
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Notes read like normal text, placeholders stay whole, and wide files scroll cleanly with the row label always in view.
+  - **How we'll check:** run `npx playwright test tests/ui-e33-reading.spec.js`, expect exit code 0; the test checks fonts, chip and header breaks at three widths, sideways scroll with a fixed first column, and the document fonts.
+  - **If this fails, the user sees:** `[NAME_1` on one line and `]` on the next, and notes in a code font.
+
+- [ ] `UI-E34` | MEDIUM | Workspace leftovers: a hidden skip link, the disclosure replaced by a link, a row filter switch, Undo in the card only for its decisions, and toasts that stay out of the way (branch: `phase/ui-e34`)
+
+  > Test: Load the tickets sample and confirm there is no visible Skip to table button, no What Simple PII doesn't check box above the data, and an All rows / Rows with personal details switch in its place.
+
+  **Entry Criteria:**
+  `UI-E33` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Leftovers, states, for the workspace and toasts. `skip-to-table` is visually hidden (clip pattern) until focused, then shows at the top left of `preview`. `coverage-note` is removed; `coverage-link` "What it doesn't check" sits at the end of `preview-note` and links to `#/about` at `not-checked`. The changed-rows checkbox becomes a `seg` whose `role="group"` element keeps `data-testid="filter-changed"`, with `rows-all` "All rows" (pressed by default) and `rows-changed` "Rows with personal details", applying together with a selected rail type. `decide-undo` shows in `needs-you` only while the latest change in the tab is a decision made in the card (`decide-change`, `decide-keep`, `c`, `k`) and undoes it; any later change hides it. `toast` is `position: fixed` 16 px from the left and bottom of the viewport (above `mobile-bar` below 760 px), at most 360 px wide; plain toasts close after 4 seconds and toasts with Undo after 8 seconds; going to another route closes them, except the redirect after removing the last file; an open dialog hides the toast, as today. Every earlier spec that uses the `filter-changed` checkbox, `coverage-note`, the visible skip link, `decide-undo` or the old toast placement and timing (including `tests/core-e16-large-actions.spec.js`, `tests/ui-e2-review-table.spec.js`, `tests/ui-e19-layout.spec.js`, `tests/ui-e23-docs.spec.js`, `tests/ui-e11-table.spec.js`, `tests/ui-e21-decisions.spec.js`, `tests/ui-e12-feedback.spec.js`, `tests/ui-e5-export.spec.js`, `tests/ui-e24-saved.spec.js` and `tests/auth-e1-key.spec.js`) is updated, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e34-leftovers.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Loads tickets and asserts `skip-to-table` has a bounding box under 2 px until focused by Tab, then is visible inside `preview`; asserts no `coverage-note`, and the `coverage-link` text and `href`. Calls `window.__pii.loadText('mixed.csv', 'n,note\n1,hello there\n2,write to maria@example.com\n3,nothing to see\n')`, presses `rows-changed` and asserts 1 row, then `rows-all` and asserts 3. On tickets asserts no `decide-undo` before a decision; decides the card with `decide-keep` and asserts `decide-undo` shows and reverts that decision; decides again, then marks a value Not sensitive in the popover and asserts `decide-undo` is gone and the toast offers Undo. Clicks `copy-clean` and asserts the `Cleaned text copied.` toast does not intersect `action-bar` and is hidden after 4.5 s. At 1280x720 on `#/restore`, clicks `restore-copy` after restoring text and asserts its toast does not intersect `restore-copy` or `restore-pick`. At 390x844 asserts a toast sits above `mobile-bar`.
+
+  **Done Criteria:**
+  - [ ] Skip link hidden until focused
+  - [ ] Disclosure replaced by a quiet link
+  - [ ] Row filter as a switch, together with a selected type
+  - [ ] Card Undo only while the card's decision is the latest change
+  - [ ] Toasts placed and timed
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The space above the data holds only what the person needs, and messages never cover the next thing they want to press.
+  - **How we'll check:** run `npx playwright test tests/ui-e34-leftovers.spec.js`, expect exit code 0; the test checks the skip link, the link, the row switch on a mixed file, Undo scope, and toast placement and timing.
+  - **If this fails, the user sees:** Odd buttons above the data, an Undo that undoes the wrong thing, or a message over the button they need.
+
+- [ ] `UI-E35` | MEDIUM | Put values back tidy-up: one warning beside Copy, a one-line source, and one results list (branch: `phase/ui-e35`)
+
+  > Test: Clean the tickets sample, open Put values back, type "Hi [Name_1] and [NAME_40]", and confirm one source line, one warning beside Copy, and one results list with the mismatch first.
+
+  **Entry Criteria:**
+  `UI-E34` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Leftovers, states, for `screen-restore`. The boxed warning above the panes is removed; `restore-warning`, whose text stays `notices.restoreWarning` from the rules file, sits in one row with `restore-copy`, vertically centred. `restore-source-bar` is one row (the check icon, `restore-source`, then `restore-key-link` at its end) at 1024 px and wider, and wraps the link under the sentence below that; `restore-key-link` stays visible when `restore-source` is hidden. `restore-normalized`, `restore-unknown` and `restore-mismatch` are `li` items of one `restore-results` list under the output, mismatch first, each with an icon and no box of its own; the list is hidden when empty. `restore-collision` stays above the panes. Every earlier spec that asserts the replaced layout (including `tests/ui-e6-restore.spec.js`, `tests/ui-e25-restore.spec.js`, `tests/core-e14-restore-sources.spec.js`, `tests/ui-e13-wayfinding.spec.js` and `tests/auth-e1-key.spec.js`) is updated, with every assertion about restored text, notice texts and normalised, unknown and mismatch results kept, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e35-restore-tidy.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. On a fresh tab opens `#/restore` and asserts `restore-key-link` is visible. Cleans tickets, opens `#/restore`, and asserts exactly one visible element whose text is `notices.restoreWarning` from `fixtures/rules-v1.json`, that it is `restore-warning`, and that its vertical centre is within 4 px of `restore-copy`'s. At 1280 asserts the check icon, `restore-source` and `restore-key-link` inside `restore-source-bar` have vertical centres within 4 px; at 390 asserts the link's top is below `restore-source`'s bottom. Types `Hi [Name_1] and [NAME_40]` (the highest NAME issued for tickets is 34) and asserts `restore-results` has three `li` with `restore-mismatch` first, and that none of them has a border of its own.
+
+  **Done Criteria:**
+  - [ ] One warning in a row with Copy, text from the rules file
+  - [ ] One-line source with the key link, key link always reachable
+  - [ ] One results list, mismatch first
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Put values back reads top to bottom without repeated warnings or a broken source line.
+  - **How we'll check:** run `npx playwright test tests/ui-e35-restore-tidy.spec.js`, expect exit code 0; the test checks the key link on a fresh tab, the warning, the source line at two widths, and the results list.
+  - **If this fails, the user sees:** The same warning twice and three red boxes for one answer.
+
+- [ ] `UI-E36` | MEDIUM | Home polish: the demo card in the new colours with clean spacing, and a one-line trust line (branch: `phase/ui-e36`)
+
+  > Test: Open Home and confirm the What you get back card shows blue-tinted values above and placeholder chips below, with no stray spaces before punctuation.
+
+  **Entry Criteria:**
+  `UI-E35` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 4, Leftovers, states, for Home. In `demo-card`, the "Your file" sentence marks Maria Gonzalez, (312) 555-0148 and 4111 1111 1111 1111 with the applied `hl` style, and "What you give the AI" shows `[NAME_1]`, `[PHONE_1]` and `**** 1111` as `out` chips; demo values use the `hl` and `out` classes with `data-status="applied"` but no `data-testid`; there is no visible gap before `.` or `,`, and no value wraps inside itself at 1180 px and wider. `trust-strip` reads `Runs in this browser tab. Nothing is uploaded. You check every change before you download.` on one line at 1280 px and wider; its settings line is removed (the remember sentence lives in Settings since `UI-E29`). Every earlier spec that asserts the old trust line (including `tests/ui-e1-add.spec.js`, `tests/ui-e14-language.spec.js`, `tests/ui-e17-start.spec.js` and `tests/ui-e26-settings.spec.js`) is updated, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e36-home.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error. Asserts `#demo-card .hl` has three elements with the applied style (`--tok-bg` background) and `#demo-card .out` three chips, each with one client rect and none with a `data-testid`; asserts the right edge of each value is within 3 px of the left edge of the following `.` or `,` character (measured with a `Range`). Asserts `trust-strip` text and that it occupies one line at 1280. Opens Settings and asserts the remember sentence is there. Repeats the demo-card style checks in dark.
+
+  **Done Criteria:**
+  - [ ] Demo card in the new colours with clean spacing
+  - [ ] One-line trust line
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The home screen's example matches what the person will see in their own data.
+  - **How we'll check:** run `npx playwright test tests/ui-e36-home.spec.js`, expect exit code 0; the test checks the demo card's styles, spacing and wrapping, and the trust line.
+  - **If this fails, the user sees:** An example that looks different from the real screen.
+
+- [ ] `INT-E6` | HIGH | Polish round check: home from every screen, one meaning per colour everywhere, rail finding for every type, no broken chips or headers, outputs unchanged, zero network requests (branch: `phase/int-e6`)
+
+  > Test: Run the polish round check and confirm every sample passes the colour, navigation, rail and reading checks in both themes, and the screenshot set is saved.
+
+  **Entry Criteria:**
+  `UI-E36` complete
+
+  **Exit Criteria:**
+  For every sample, in light and dark, at 1280x720 and 1440x900: `app-name` returns to Home from `#/files`, `#/restore`, `#/about` and the Saved panel; every `hl` and `out` matches the PRD colour table for its status in both views; every rail row selects and filters its type; no `out` and no header breaks mid-token; cleaned output equals `window.__pii.output().text` and the earlier rounds' expected outputs; the page makes no request other than the document and logs no console error. At 390x844 and 1024x768, in both themes, Home with files, the workspace with a selected rail type, Settings and Put values back do not scroll sideways, and Put values back shows restored values in the applied style and no `--mark`. After all flows `localStorage` holds only `simple-pii:` keys, `simple-pii:theme` is absent or one of `light`, `dark` or `system`, and no sample value appears in `localStorage`, `sessionStorage` or IndexedDB. Screenshots of Home with files, the workspace (Cleaned and Original), a selected rail type, Settings, the Saved panel and Put values back at 1440x900 in both themes, and the workspace at 390x844, are saved to `test-results/round4/`. `README.md` describes Home, Your files, Settings' Appearance and the colour legend. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/int-e6-polish.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in fresh browser contexts, records every request and console message, and fails on any request other than the page or any console error. Has one `test()` per sample and theme, each running the checks in the Exit Criteria for that sample at both sizes using `tests/helpers/ui.js`, and separate `test()`s for the 390x844 and 1024x768 checks, the storage check and the screenshot set, so no test exceeds the configured timeout. Asserts each screenshot file exists. Asserts `README.md` mentions `Your files`, `Match my computer` and `Needs a look`.
+
+  **Done Criteria:**
+  - [ ] Home reachable from every screen
+  - [ ] Colours, rail finding and reading rules hold for every sample and theme
+  - [ ] Narrow widths, storage and outputs checked, zero network requests
+  - [ ] Screenshot set saved
+  - [ ] README updated
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The whole tool reads as one finished product: easy to get home, colours that mean one thing, and a list that shows where things are.
+  - **How we'll check:** run `npx playwright test tests/int-e6-polish.spec.js`, expect exit code 0; the test runs every sample through navigation, colour, rail and reading checks in both themes, checks narrow widths and storage, and saves the screenshot set.
+  - **If this fails, the user sees:** One screen that still behaves like the old build.

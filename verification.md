@@ -17,10 +17,10 @@ web-app
 - PORT (config) — port for the local server, defaults to 4111 — used by all
 
 ## Public surface
-1. Open Simple PII as one self-contained page, in light or dark, that works offline and cannot connect to the internet
+1. Open Simple PII as one self-contained page, in light, dark or matching the computer, that works offline and cannot connect to the internet, and return to its home screen from anywhere
 2. See a first-visit notice about checking with legal or security before using it at work, and acknowledge it
 3. Add a CSV, TSV, JSON, JSON Lines, or text file, paste text, or open one of four samples, and get a plain-language message for files it cannot read
-4. See every finding highlighted with its type, the rule that found it, and its confidence, in a table or document view
+4. See every finding colour-coded as changed, needing a look, or kept, and see its type, the rule that found it, and its confidence, in a table or document view, filtered to one type from the findings list
 5. Choose how each type is changed (placeholder, mask, remove, or keep), set how each column is handled, and compare the original with the cleaned view
 6. Decide on uncertain findings in the needs-you card above the data, with the mouse or keyboard; uncertain card and bank details must be decided before download
 7. Add custom terms that must always be hidden, including from a text selection

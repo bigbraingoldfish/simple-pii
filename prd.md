@@ -778,6 +778,107 @@ These pairs reach 4.5:1 in both themes: `--ink`, `--ink-2` and `--muted` on `--p
 | RD3-16 | Settings and dialogs: remember that persists, team rules any time, focus trapped and returned, refused files named, an empty paste box. | UI-E26 | A-1, C-2, F-06, F-10, F-15, first-time 8 |
 | RD3-17 | The phone layout and the About page. | UI-E27 | R-1, R-2 |
 | RD3-18 | Round check against the references. | INT-E5 | all |
+## Polish Round 4: one home, one meaning per colour, find what you click
+
+Added 2026-12-17 after the owner used the Round 3 build and after a screen-by-screen check of it in light and dark at 1440, 1280 and 390 px, then proofread against the code. Round 3 delivered the layout, but six things still make it feel unfinished:
+
+1. **No way home.** The logo does nothing. The start screen can only be reached through the file menu's "Add another file", and "Clean a file" shows the workspace, so there is no obvious way to add a second file.
+2. **The settings gear is a lumpy blob, and the theme has its own icon.** The settings dialog's team-rules controls are out of line.
+3. **Yellow means three different things.** In the Original view every found value is yellow. In the Cleaned view only undecided values are. On Put values back, restored values are yellow. After "Not sensitive", the value loses its colour but keeps a type tag, while the other found values in the Original view stay yellow, so the page seems to keep asking for attention.
+4. **Clicking a type in the rail does not show where it is.** A row opens its treatment control and nothing else. A removed type cannot be clicked at all.
+5. **The table is hard to read.** Free text is set in the code font. Placeholder chips break in the middle (`[NAME_1` / `]`). Headers break mid-word (`custome` / `r_id`). The Original view puts a type tag inside every value, so values wrap.
+6. **Leftovers.** A visible "Skip to table" button, a "What Simple PII doesn't check" disclosure above the data, a tiny checkbox filter, an Undo in the needs-you card that undoes other actions, toasts that cover buttons, two copies of the restore warning, a broken source line on Put values back, and stray spaces in the start screen's example.
+
+Where this section disagrees with an earlier section, this section wins. Cleaned output, reports, restore results, notice texts from the rules file, storage keys and network behaviour do not change, except that `simple-pii:theme` may also hold `system`.
+
+### Navigation
+
+- The shield mark and `app-name` "Simple PII" become one link, `<a id="app-name" data-testid="app-name" href="#/">`, on every screen and at every width.
+- `#/` is **Home** and `#/files` is the **workspace**. Both render `screen-clean`: `#/` shows `add-step` (the start layout) and `#/files` shows `review-step`. `#/files` with no file loaded redirects to `#/`. Redirects (an empty hash to `#/`, and `#/files` with no file to `#/`) use `history.replaceState`, so browser Back never lands on a redirect.
+- When files are loaded, Home also shows `home-files` "Your files" under the sample chips, replacing `back-to-review`, which is removed. Each `home-file` card shows the file name, then `<kind> · <the file-switcher-meta text>` (for example `CSV · 24 rows · 11 columns`), then its status: `1 item needs you` or `<n> items need you` in `--attn` when `canExport().mustDecide` is above 0, otherwise `Ready` in `--safe`. Each card has `home-file-open` "Open" and `home-file-remove` (aria-label `Remove <file name>`). Opening a file makes it active and goes to `#/files`.
+- Loading a file, a paste or a sample, through the page or through `window.__pii.loadSample`, `loadText` or `select`, makes that file active and goes to `#/files`. `window.__pii.reset()` goes to `#/`.
+- The nav link `nav-clean` reads "Your files". It points to `#/files` when a file is loaded and to `#/` otherwise, and has `aria-current="page"` on `#/files`.
+- The action bar gains `add-file` "Add a file" (`btn-secondary`, a plus icon) right of `file-switcher`, which goes to `#/`. Below 760 px it shows only its plus icon, with aria-label `Add a file`. `add-another` in `file-menu` also goes to `#/`.
+- Removing the last file from the workspace replaces `#/files` with `#/`. The `Removed <name>.` toast stays, and its Undo restores the file and returns to `#/files`.
+- Browser Back and Forward move between Home and the workspace with the same view and decisions. The Saved panel shows inside the workspace at `#/files` and has no route of its own. Put values back stays at `#/restore` and About at `#/about`.
+
+### Header and Settings
+
+- `theme-toggle` is removed from the header. The header's right side holds `privacy-badge` and `settings-open` only. Below 760 px the header shows the logo, `nav-menu`, `privacy-badge` (icon only) and `settings-open`.
+- `settings-open` draws a standard cog at 20 × 20 px in `viewBox="0 0 24 24"`, with `fill="none"`, `stroke="currentColor"` and `stroke-width="1.75"`: one `<path>` for the ring and eight square teeth (tooth tips at radius 10, ring outer radius 7.5, one tooth centred at 12 o'clock and one every 45°), and one `<circle cx="12" cy="12" r="3">`.
+- `settings-dialog` is laid out on one grid: section headings at 18 px, 16 px between fields, and each section's buttons in one row under the fields they act on. A text field's label sits above it; a checkbox keeps its label to its right, vertically centred. Sections, in order:
+  - **Appearance**: `theme-seg` with `theme-light` "Light", `theme-dark` "Dark" and `theme-system` "Match my computer".
+  - **Your settings**: `remember-toggle` with its label "Remember my settings on this computer", and under it the sentence `Your settings are remembered on this computer. Your data never is.`
+  - **Team rules**: `rules-name` with its label above it, `rules-include-terms` under it, then one row with `rules-export` "Export team rules" (`btn-primary`) and `rules-pick` relabelled "Import team rules" (`btn-secondary`; it still opens the hidden file input `rules-import`), then `rules-status`.
+  - **Saved data**: `clear-saved` and the sentence `Removes your remembered choices, your light or dark choice and the notice flag from this browser.`
+  - `settings-close` "Close" closes the dialog.
+- `<html data-theme>` is always `light` or `dark`. `system` resolves through `prefers-color-scheme` and follows it live. With nothing stored the page uses `system` and writes nothing. `simple-pii:theme` is written (`light`, `dark` or `system`) only when the person presses an option, whether or not `remember-toggle` is on. `clear-saved` also removes it, and `theme-seg` then shows Match my computer.
+
+### One meaning per colour
+
+| What you see | Meaning | Cleaned view | Original view | Put values back |
+|---|---|---|---|---|
+| Blue (`--tok-bg` fill, `--tok` text) | Simple PII changed this | the replacement as a chip (`out`) | the original value (`hl`, `data-status="applied"`) with a `--tok-bg` fill and a 2 px `--tok` underline | each restored value (`mark.restore-hit`) |
+| Yellow (`--mark` fill, dashed `--attn` underline, `?` after) | Needs a look | an undecided or optional value (`hl`, `data-status="pending"`) | the same | not used |
+| Plain text, dotted `--muted` underline | Found and kept as it is | a value marked not sensitive (`data-status="ignored"`) or under a Keep treatment (`data-status="kept"`) | the same | not used |
+| Dashed `--attn` outline | Could not be filled | not used | not used | an unknown placeholder (`.restore-left-as-is`) |
+
+- Exact styles: every `out` has `data-status="applied"`, `title` `<type label>` and `aria-label` `<type label>, changed`. An applied `hl` has `background: var(--tok-bg); color: var(--tok); text-decoration: underline solid 2px var(--tok)`. A pending `hl` keeps today's look (`background: var(--mark)`, text `--ink` in light and `#FFE89A` in dark, a dashed 2 px `--attn` bottom border and a `?` after it). An `ignored` or `kept` `hl` has a transparent background, inherited colour, no border and `text-decoration: underline dotted 1px var(--muted)`. `.restore-left-as-is` has `outline: 1.5px dashed var(--attn)`.
+- There are no type tags inside values: `.hl::before` and `data-tag` are removed. No `hl` or `out` has `::before` content, and only a pending `hl` has `::after` content (`?`). The type stays in each value's `aria-label` and `title`, in `det-popover` and in the rail.
+- `color-legend` in `preview-note` shows three small swatches with the words "Changed", "Needs a look" and "Kept as is".
+- "Not sensitive" (`det-ignore`) turns that one value plain and shows the toast `Marked as not sensitive.` with Undo. "Not sensitive anywhere" (`det-ignore-all`) turns every value with the same text and type plain and shows `Marked <n> values not sensitive.` with Undo. "Change it" (`det-apply`) shows `Changed it.` with Undo.
+- `rail-count` reads `<n> found`, or `<n> found, <k> kept` when k is above 0, where k is that type's values with status `ignored` plus, under a Keep treatment, all its values. A Numbers and secrets row reads `<label> <rail-count text>, <rule word>` (for example `Card number 2 found, masked`).
+
+### Finding what you click in the rail
+
+- A Numbers and secrets row is a `<button data-testid="rail-chip" data-type>` holding `rail-label`, `rail-count` and `rail-rule` (the rule word: `masked`, `removed` or `kept`). It is styled like a People and contact details row, has no `rail-type` wrapper and no `rail-type-head` id, and is a button for every type, including types with one allowed treatment.
+- Clicking a `rail-type-head` or `rail-chip` **selects its type**: it gets `aria-pressed="true"`, every value of that type has a 2 px `--ink` outline in both views, and the first one scrolls into view. `type-filter` in `preview-note` names what is shown, with `type-filter-clear` "Show all rows".
+  - For CSV and TSV the preview shows only rows holding that type, and `type-filter` reads `Showing <n> rows with <type label>` (for example `Showing 8 rows with Phone number`).
+  - For plain text the document renders only the lines holding that type, each as `<div data-testid="doc-line" data-line="<1-based line>">`, in both panes of Side by side, and `type-filter` reads `Showing <n> lines with <type label>`.
+  - For JSON Lines only the `doc-block`s holding that type show, and it reads `Showing <n> records with <type label>`.
+  - A single JSON document is not filtered: values are outlined, the first scrolls into view, and it reads `<n> values of <type label> outlined`.
+  - Singular forms are `1 row`, `1 line`, `1 record` and `1 value`.
+- Clicking the selected row again, `type-filter-clear`, or Escape while focus is in the rail or the preview and no popover, dialog or sheet is open clears the selection. Selecting another type replaces it. The selection also clears on a file switch, and `go-to-decision` clears it when the item's row is hidden. Below 1180 px, selecting a row closes the rail sheet.
+- The pager and the changed-rows filter apply together with a selected type. Selecting a type on a 6 MB file answers within a second.
+- A selected row whose type allows more than one treatment also shows its `treatment-seg`, as before. A type with one allowed treatment selects and filters only.
+- `term-open` and `columns-open` become `btn-secondary btn-sm` with a plus icon and a columns icon.
+
+### Reading the data
+
+- Table cells and plain-text documents use IBM Plex Sans. IBM Plex Mono is used only for chips (`out`), masked values and JSON and JSON Lines documents. Plain text keeps its line breaks (`white-space: pre-wrap`).
+- A chip never breaks inside itself (`white-space: nowrap`). A header breaks only at spaces and after underscores (a `<wbr>` after each `_`, `word-break: normal`, `overflow-wrap: normal`), never inside a word.
+- From 760 px up, each column's minimum width is the largest of its widest `out` chip in the Cleaned view, its longest header segment and `10ch`, the same in both views. A column whose average value is longer than 40 characters gets at least 30 % of the table width. When the columns need more room than the box has, the table scrolls sideways inside its box, and the first column stays in place (`position: sticky; left: 0`, opaque background). The page itself never scrolls sideways.
+
+### Leftovers
+
+- `skip-to-table` is visually hidden (clip pattern) until it has keyboard focus, then appears at the top left of `preview`.
+- `coverage-note` (the disclosure) is removed. `coverage-link` moves to the end of `preview-note` as a quiet link "What it doesn't check" to About's `not-checked` section.
+- The changed-rows checkbox becomes a two-option `seg`, keeping `data-testid="filter-changed"` on its `role="group"` element: `rows-all` "All rows" (pressed by default) and `rows-changed` "Rows with personal details". It applies together with a selected rail type.
+- `decide-undo` shows in `needs-you` only while the latest change in the tab is a decision made in the card (`decide-change`, `decide-keep`, or the keys `c` and `k`), and undoes it. Any later change (popover, rail, terms, columns, files) hides it and is undone from its own toast. This keeps Round 3's single undo slot.
+- `toast` is `position: fixed`, 16 px from the left and bottom of the viewport (above `mobile-bar` below 760 px), and at most 360 px wide, so it never covers `action-bar`, `download-clean`, `restore-copy` or `restore-pick`. Plain toasts close after 4 seconds and toasts with Undo after 8 seconds. Going to another route closes them, except the redirect after removing the last file. An open dialog hides the toast, as today.
+- Put values back: one warning line, `restore-warning` (its text stays `notices.restoreWarning` from the rules file), in a row beside `restore-copy`, vertically centred; the boxed copy above the panes is removed. `restore-source-bar` is one row at 1024 px and wider: the check icon, `restore-source` (the sentence), then `restore-key-link` at its end; below 1024 px the link wraps under the sentence. `restore-key-link` stays visible when `restore-source` is hidden. `restore-normalized`, `restore-unknown` and `restore-mismatch` become `li` items of one `restore-results` list under the output, mismatch first, each with an icon and no box of its own; the list is hidden when empty. `restore-collision` stays above the panes.
+- Home: in `demo-card`, the "Your file" sentence marks Maria Gonzalez, (312) 555-0148 and 4111 1111 1111 1111 with the applied `hl` style, and "What you give the AI" shows `[NAME_1]`, `[PHONE_1]` and `**** 1111` as `out` chips. Demo values use the `hl` and `out` classes with `data-status="applied"` but no `data-testid`, and no value wraps inside itself or has a space before punctuation. `trust-strip` reads `Runs in this browser tab. Nothing is uploaded. You check every change before you download.` on one line at 1280 px and wider.
+
+### Rules for every phase in this round
+
+- Labels and `data-testid`s are the ones in this section and in the phase's Exit Criteria. Test ids not named as removed keep their names and meaning; `nav-clean`, `filter-changed`, `rail-chip`, `coverage-link` and `restore-warning` keep their ids with the new behaviour described here.
+- Every change holds in light and dark, at 390, 1024, 1280 and 1440 px.
+- Specs from earlier rounds that click `theme-toggle`, expect type tags or yellow on every found value, expect the workspace at `#/`, or assert a replaced label or layout are rewritten in the phase that changes the behaviour, using `tests/helpers/ui.js` for shared steps. No assertion about detection, outputs, reports, restore results, notice texts, storage or network is weakened, the page itself still never scrolls sideways, and no spec is skipped or deleted.
+- No new dependency and no new asset file.
+
+| ID | Requirement | Phase |
+|---|---|---|
+| RD4-1 | Home and Your files: the logo goes home, Home lists loaded files, the workspace at `#/files`, Add a file in the action bar, `__pii` loads go to the workspace | UI-E28 |
+| RD4-2 | Header and Settings: a proper cog, the theme moved into Settings with Match my computer, and a settings dialog on one grid | UI-E29 |
+| RD4-3 | One meaning per colour, no inline type tags, a legend, toasts for popover actions, and kept counts | UI-E30 |
+| RD4-4 | Rail rows that select and filter their type in tables, the same row style for both groups, and tool buttons | UI-E31 |
+| RD4-5 | Selecting a type in text, JSON Lines and JSON documents | UI-E32 |
+| RD4-6 | Readable table and text: Sans cells, unbroken chips and headers, column widths with sideways scroll and a fixed first column | UI-E33 |
+| RD4-7 | Workspace leftovers: skip link, disclosure, row switch, needs-you Undo, toasts | UI-E34 |
+| RD4-8 | Put values back tidy-up | UI-E35 |
+| RD4-9 | Home polish: demo card and trust line | UI-E36 |
+| RD4-10 | Round check | INT-E6 |
+
 ## Revision History
 
 | Turn | Date | Change |
@@ -788,5 +889,6 @@ These pairs reach 4.5:1 in both themes: `--ink`, `--ink-2` and `--muted` on `--p
 | 9 | 2026-12-10 | Rules 2026.12.2 and lexicon 2026.12.2: personal web links, disguised emails, split phone numbers, distant date-of-birth cues, accented names, "Thanks Name", place columns, long reference numbers |
 | 10 | 2026-12-10 | Cleanup Round 2 added from the independent review: large files, placeholders already in the input, JSON field names, byte-identical restore, safer reading (CORE-E8 to CORE-E12, INT-E4) |
 | 11 | 2026-12-15 | Redesign Round 3 added after three audits (first-time user, expert heuristics and accessibility, functional workflows) and a proofread: restore engine and sources, the language note, large-file actions, then fonts and tokens, controls, start screen, download from the workspace, layout, rail, decisions in context, table and document previews, Saved panel, Put values back, settings and dialogs, phone layout, and a round check against design references in `design/` (CORE-E13 to CORE-E16, UI-E15 to UI-E27, INT-E5) |
+| 12 | 2026-12-17 | Polish Round 4 added after the owner used the Round 3 build, a screen-by-screen check and a proofread against the code: Home and Your files, a proper settings cog with the theme moved into Settings, one meaning per colour, rail rows that find their type in tables and documents, readable tables, workspace leftovers, Put values back tidy-up, Home polish, and a round check (UI-E28 to UI-E36, INT-E6) |
 
 > ✅ PRD CONVERSION-READY
