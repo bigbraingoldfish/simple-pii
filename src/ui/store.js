@@ -26,7 +26,7 @@ import {
   reserveFrom,
   sourceEntries,
 } from '../engine/treat.js';
-import { restoreMapFromEntries } from '../engine/restore.js';
+import { restoreMapFromEntries, replyMatches } from '../engine/restore.js';
 import {
   summarize,
   countsByType,
@@ -121,6 +121,9 @@ export const state = {
   page: 1,
   headerOverride: {},
   restoreKeySaved: false,
+  restoreSources: [],
+  selectedSourceId: null,
+  nextKeySourceSeq: 1,
 };
 
 // Re-apply the choices stored on this computer to the current state. Used at
@@ -198,6 +201,148 @@ export function sessionRestoreMap() {
   return restoreMapFromEntries(sourceEntriesForTab());
 }
 
+// ---------- CORE-E14: restore sources ----------
+
+export function formatSourceTime(ms) {
+  const d = new Date(ms);
+  return (
+    String(d.getHours()).padStart(2, '0') +
+    ':' +
+    String(d.getMinutes()).padStart(2, '0')
+  );
+}
+
+export function formatSourceDate(iso) {
+  const s = String(iso == null ? '' : iso);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return formatSourceTime(Date.now());
+  return (
+    String(d.getFullYear()) +
+    '-' +
+    String(d.getMonth() + 1).padStart(2, '0') +
+    '-' +
+    String(d.getDate()).padStart(2, '0')
+  );
+}
+
+function distinctTokenCount(entries) {
+  return new Set((entries || []).map((e) => String(e[0]))).size;
+}
+
+function fileSourceFor(entry) {
+  const entries = sourceEntries(entry, state.treatments, R).map((e) => [
+    String(e[0]),
+    String(e[1]),
+  ]);
+  return {
+    id: 'file:' + entry.ds.id,
+    kind: 'file',
+    label: entry.ds.name + ', ' + formatSourceTime(entry.ds.loadedAt),
+    count: distinctTokenCount(entries),
+    entries,
+    sourceName: entry.ds.name,
+  };
+}
+
+export function captureFileSource(entry) {
+  if (!entry || !entry.ds) return null;
+  const source = fileSourceFor(entry);
+  const existing = state.restoreSources.findIndex((s) => s.id === source.id);
+  if (existing >= 0) {
+    state.restoreSources[existing] = source;
+    return source;
+  }
+  // File sources keep load order and stay in the file-kind block.
+  let insertAt = -1;
+  for (let i = 0; i < state.restoreSources.length; i += 1) {
+    if (state.restoreSources[i].kind === 'file') insertAt = i;
+  }
+  state.restoreSources.splice(insertAt + 1, 0, source);
+  return source;
+}
+
+export function syncFileSource(entry) {
+  if (!entry || !entry.ds) return null;
+  const id = 'file:' + entry.ds.id;
+  const index = state.restoreSources.findIndex((s) => s.id === id);
+  if (index < 0) return null;
+  const source = fileSourceFor(entry);
+  state.restoreSources[index] = source;
+  return source;
+}
+
+export function addKeySource(name, entries, createdAt) {
+  const pairs = (entries || []).map((e) => [String(e[0]), String(e[1])]);
+  const id = 'key:' + state.nextKeySourceSeq++;
+  const source = {
+    id,
+    kind: 'key',
+    label: String(name) + ', ' + formatSourceDate(createdAt),
+    count: distinctTokenCount(pairs),
+    entries: pairs,
+    sourceName: String(name),
+  };
+  state.restoreSources.push(source);
+  return id;
+}
+
+export function listSources() {
+  return state.restoreSources.map((s) => ({
+    id: s.id,
+    label: s.label,
+    count: s.count,
+    selected: s.id === state.selectedSourceId,
+  }));
+}
+
+export function selectSource(id) {
+  if (!state.restoreSources.some((s) => s.id === id)) return false;
+  state.selectedSourceId = id;
+  return true;
+}
+
+export function selectedSource() {
+  return state.restoreSources.find((s) => s.id === state.selectedSourceId) || null;
+}
+
+export function selectedRestoreMap() {
+  const source = selectedSource();
+  return source ? restoreMapFromEntries(source.entries) : new Map();
+}
+
+function firstValueForToken(source, token) {
+  for (const pair of source.entries || []) {
+    if (String(pair[0]) === token) return pair;
+  }
+  return null;
+}
+
+export function sourceCollisions(text) {
+  const s = String(text == null ? '' : text);
+  if (!s.trim()) return [];
+  const seen = new Set();
+  const tokens = [];
+  for (const m of replyMatches(s, R)) {
+    if (seen.has(m.token)) continue;
+    seen.add(m.token);
+    tokens.push(m.token);
+  }
+  const out = [];
+  for (const token of tokens) {
+    const definers = [];
+    for (const source of state.restoreSources) {
+      const pair = firstValueForToken(source, token);
+      if (pair) definers.push({ label: source.label, value: pair[1] });
+    }
+    if (definers.length < 2) continue;
+    const first = definers[0];
+    const other = definers.find((d) => d.value !== first.value);
+    if (other) out.push({ token, labels: [first.label, other.label] });
+  }
+  return out;
+}
+
 const KIND_BADGE = {
   csv: 'CSV',
   tsv: 'TSV',
@@ -237,6 +382,7 @@ async function loadBytesInto(name, bytes, opts) {
   const ds = loaded.dataset;
   // CORE-E9: literals already in the input must never be issued as placeholders.
   reserveFrom(state.session, ds.text, R);
+  ds.loadedAt = Date.now();
   ds.sha256 = await sha256Hex(bytes);
   let scanned;
   try {
@@ -265,6 +411,8 @@ async function loadBytesInto(name, bytes, opts) {
   };
   applySavedColumns(entry);
   state.datasets.push(entry);
+  captureFileSource(entry);
+  state.selectedSourceId = 'file:' + ds.id;
   state.activeId = ds.id;
   state.step = 'review';
   state.view = 'original';
@@ -283,6 +431,7 @@ export function setTreatment(type, treatment) {
   state.treatments[type] = treatment;
   state.chosenTreatments[type] = treatment;
   persistChoices();
+  for (const e of state.datasets) syncFileSource(e);
   return treatment;
 }
 
@@ -311,6 +460,7 @@ export function rescanEntry(entry) {
   entry.columns = scanned.columns;
   entry.nonEnglish = scanned.nonEnglish;
   assignPlaceholders(state.session, entry.detections, R);
+  syncFileSource(entry);
   return entry;
 }
 
@@ -767,6 +917,9 @@ export function resetAll() {
   state.page = 1;
   state.headerOverride = {};
   state.restoreKeySaved = false;
+  state.restoreSources = [];
+  state.selectedSourceId = null;
+  state.nextKeySourceSeq = 1;
   // Saved settings survive a reset: re-apply the stored choices and leave the
   // person's remember-off choice alone.
   applyStoredChoices();

@@ -15,6 +15,7 @@ import {
   loadSample,
   loadErrorMessage,
   warningMessages,
+  syncFileSource,
   resetAll,
   SAMPLES,
   setDelimiter,
@@ -243,6 +244,7 @@ export function removeFile(id) {
       state.datasets.splice(Math.min(index, state.datasets.length), 0, entry);
       state.activeId = entry.ds.id;
       state.step = 'review';
+      syncFileSource(entry);
       refresh();
     },
   });

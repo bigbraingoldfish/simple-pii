@@ -246,6 +246,7 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   await page2.getByTestId('key-pass').fill(PASSPHRASE);
   await page2.getByTestId('key-unlock').click();
   await expect(page2.getByTestId('key-status')).toContainText('Unlocked');
+  await page2.getByTestId('map-key').click();
 
   await page2.getByTestId('restore-input').fill(cleaned);
   await page2.getByTestId('restore-run').click();
