@@ -2,6 +2,14 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import {
+  chooseTreatment,
+  openRailEntry,
+  openColumnsSheet,
+  setColumnMode,
+  closeColumnsSheet,
+  ensureRailOpen,
+} from './helpers/rail.js';
 
 
 
@@ -30,6 +38,9 @@ async function ensureOriginal(page) {
 const here = dirname(fileURLToPath(import.meta.url));
 const reference = JSON.parse(readFileSync(resolve(here, '../fixtures/reference-values.json'), 'utf8'));
 const tickets = reference.samples.tickets;
+const rules = JSON.parse(readFileSync(resolve(here, '../fixtures/rules-v1.json'), 'utf8'));
+const prefixTypes = rules.catalog.filter((c) => c.prefix != null).map((c) => c.type);
+const chipTypes = rules.catalog.filter((c) => c.prefix == null).map((c) => c.type);
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
@@ -66,34 +77,52 @@ test('the Review step lists findings, shows highlights, and follows treatments',
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  // (1) Findings panel
+  // (1) Findings rail
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await expect(page.getByTestId('findings-summary')).toHaveText('119 items in 17 types');
+  await expect(page.getByTestId('rail-intro')).toHaveText(
+    'We found 119 personal details in 24 rows. Everything below is already handled with safe defaults.'
+  );
 
   const expectedTypes = Object.keys(tickets.counts);
-  const rows = page.locator('[data-testid="type-row"]');
-  await expect(rows).toHaveCount(expectedTypes.length);
-  expect(await rows.evaluateAll((els) => els.map((el) => el.dataset.type))).toEqual(expectedTypes);
+  const expectedPrefix = prefixTypes.filter((t) => tickets.counts[t] > 0);
+  const expectedChips = chipTypes.filter((t) => tickets.counts[t] > 0);
+  const types = page.locator('[data-testid="rail-type"]');
+  await expect(types).toHaveCount(expectedPrefix.length);
+  expect(await types.evaluateAll((els) => els.map((el) => el.dataset.type))).toEqual(
+    expectedPrefix
+  );
+  const chipsLoc = page.locator('[data-testid="rail-chip"]');
+  await expect(chipsLoc).toHaveCount(expectedChips.length);
+  expect(await chipsLoc.evaluateAll((els) => els.map((el) => el.dataset.type))).toEqual(
+    expectedChips
+  );
 
-  const counts = await page
-    .locator('[data-testid="type-row"]')
-    .evaluateAll((els) =>
-      Object.fromEntries(
-        els.map((el) => [el.dataset.type, el.querySelector('[data-testid="type-count"]').textContent])
-      )
-    );
-  for (const type of expectedTypes) {
-    expect(counts[type]).toBe(String(tickets.counts[type]));
+  const counts = await page.locator('[data-testid="rail-type"]').evaluateAll((els) =>
+    Object.fromEntries(
+      els.map((el) => [
+        el.dataset.type,
+        el.querySelector('[data-testid="rail-count"]').textContent,
+      ])
+    )
+  );
+  for (const type of expectedPrefix) {
+    expect(counts[type]).toBe(Number(tickets.counts[type]).toLocaleString('en-US'));
   }
 
-  const cardSelect = page.locator('[data-testid="treatment-select"][data-type="CARD_NUMBER"]');
-  await expect(cardSelect.locator('option')).toHaveText(['Mask', 'Remove']);
+  const cardChip = page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]');
+  await cardChip.click();
   await expect(
-    page.locator('[data-testid="type-row"][data-type="CARD_NUMBER"] [data-testid="type-lock"]')
-  ).toBeVisible();
+    page
+      .locator('[data-testid="treatment-seg"][data-type="CARD_NUMBER"] [data-testid="treatment-opt"]')
+  ).toHaveText(['Mask', 'Remove']);
+  const secretInfo = await page
+    .locator('[data-testid="rail-chip"][data-type="SECRET"]')
+    .evaluate((el) => ({ tag: el.tagName, role: el.getAttribute('role') }));
+  expect(secretInfo.tag).toBe('SPAN');
+  expect(secretInfo.role).toBeNull();
   await expect(
-    page.locator('[data-testid="type-row"][data-type="EMAIL"] [data-testid="type-example"]')
-  ).toHaveText('maria.gonzalez@example.com \u2192 [EMAIL_1]');
+    page.locator('[data-testid="rail-type"][data-type="EMAIL"] [data-testid="rail-example"]')
+  ).toHaveText('[EMAIL_1]');
 
   // (2) Original view
   await expect(page.locator('#grid tbody tr')).toHaveCount(24);
@@ -121,17 +150,11 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page.getByTestId('view-clean').click();
   expect(await cellText(page, 1, 7)).toBe(tickets.cleanedRows['1'][7]);
 
-  await page
-    .locator('[data-testid="treatment-select"][data-type="EMAIL"]')
-    .selectOption('mask');
-  await page.evaluate(() => window.__pii.whenIdle());
+  await chooseTreatment(page, 'EMAIL', 'mask');
   expect(await cellText(page, 1, 4)).toBe('m***@example.com');
   expect(await page.evaluate(async () => window.__pii.treatments().EMAIL)).toBe('mask');
 
-  await page
-    .locator('[data-testid="treatment-select"][data-type="EMAIL"]')
-    .selectOption('placeholder');
-  await page.evaluate(() => window.__pii.whenIdle());
+  await chooseTreatment(page, 'EMAIL', 'placeholder');
   expect(await cellText(page, 1, 4)).toBe('[EMAIL_1]');
 
   // The export API now applies the export gate: resolve the uncertain card
@@ -158,11 +181,14 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   expect(await page.evaluate(async () => window.__pii.output().text)).toContain('[EMAIL_1]');
   expect(await page.evaluate(async () => window.__pii.output().name)).toBe('support-tickets-clean.csv');
 
-  // (4) Columns panel
-  await expect(page.locator('[data-testid="column-row"]')).toHaveCount(11);
+  // (4) Columns sheet
+  await openColumnsSheet(page);
+  await expect(page.locator('#columns-sheet [data-testid="column-row"]')).toHaveCount(11);
   const chips = await page.evaluate(async () =>
     Object.fromEntries(
-      Array.from(document.querySelectorAll('[data-testid="column-row"]')).map((el) => [
+      Array.from(
+        document.querySelectorAll('#columns-sheet [data-testid="column-row"]')
+      ).map((el) => [
         el.dataset.col,
         el.querySelector('[data-testid="column-chip"]').textContent,
       ])
@@ -175,15 +201,15 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   const scannedAsText = ['0', '1', '2', '6', '7', '9', '10'];
   for (const col of scannedAsText) expect(chips[col]).toBe('Scanned as text');
 
-  await page.locator('[data-testid="column-mode"][data-col="8"]').selectOption('SKIP');
-  await page.evaluate(() => window.__pii.whenIdle());
+  await setColumnMode(page, '#columns-sheet [data-testid="column-mode"][data-col="8"]', 'SKIP');
   expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(95);
+  await closeColumnsSheet(page);
   await ensureOriginal(page);
   await expect(page.locator('#grid td[data-col="8"] [data-testid="hl"]')).toHaveCount(0);
 
-  await page.locator('[data-testid="column-mode"][data-col="8"]').selectOption('auto');
-  await page.evaluate(() => window.__pii.whenIdle());
+  await setColumnMode(page, '#columns-sheet [data-testid="column-mode"][data-col="8"]', 'auto');
   expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(119);
+  await closeColumnsSheet(page);
 
   // (5) Row filter
   await page.evaluate(async () =>
@@ -215,10 +241,12 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page.evaluate(async () => window.__pii.loadText('semi.csv', 'a;b\n1;2\n'));
   await ensureDetailsOpen(page);
   await expect(page.getByTestId('delimiter-select')).toHaveValue(';');
-  await expect(page.locator('[data-testid="column-row"]')).toHaveCount(2);
+  await openColumnsSheet(page);
+  await expect(page.locator('#columns-sheet [data-testid="column-row"]')).toHaveCount(2);
   await page.getByTestId('delimiter-select').selectOption(',');
   await page.evaluate(() => window.__pii.whenIdle());
-  await expect(page.locator('[data-testid="column-row"]')).toHaveCount(1);
+  await expect(page.locator('#columns-sheet [data-testid="column-row"]')).toHaveCount(1);
+  await closeColumnsSheet(page);
 
   // (9) Layout: at wide widths the rail sits left of the preview; below 1180px
   // the summary sits above the preview and opens the rail as a sheet.
@@ -229,11 +257,13 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('rail')).toBeVisible();
-  await expect(page.locator('#findings-panel .panel-body')).toBeVisible();
-  await expect(page.locator('#columns-panel .panel-body')).toBeVisible();
+  await expect(page.locator('#rail [data-testid="rail-people"]')).toBeVisible();
+  await expect(page.locator('#rail [data-testid="rail-numbers"]')).toBeVisible();
 
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 800 });
+    await ensureRailOpen(page);
+    await openColumnsSheet(page);
     const metrics = await page.evaluate(async () => {
       const rail = document.querySelector('[data-testid="rail"]').getBoundingClientRect();
       const preview = document.querySelector('[data-testid="preview"]').getBoundingClientRect();
@@ -252,6 +282,7 @@ test('the Review step lists findings, shows highlights, and follows treatments',
     expect(metrics.railWidth, `rail width at ${width}px`).toBeGreaterThanOrEqual(299);
     expect(metrics.docScrollWidth, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(width);
     expect(metrics.clipped, `clipped column selects at ${width}px`).toBe(0);
+    await closeColumnsSheet(page);
   }
 
   for (const width of [1100, 900]) {
@@ -277,12 +308,14 @@ test('the Review step lists findings, shows highlights, and follows treatments',
 
     await page.getByTestId('rail-summary').click();
     await expect(page.getByTestId('rail')).toBeVisible();
+    await openColumnsSheet(page);
     const clipped = await page.evaluate(async () =>
       [...document.querySelectorAll('[data-testid="column-mode"]')].filter(
         (s) => s.scrollWidth > s.clientWidth + 1
       ).length
     );
     expect(clipped, `clipped column selects in sheet at ${width}px`).toBe(0);
+    await closeColumnsSheet(page);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('rail')).toBeHidden();
   }

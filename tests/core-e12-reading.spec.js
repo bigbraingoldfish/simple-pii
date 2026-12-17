@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encryptKey } from '../src/engine/keyfile.js';
+import { openColumnsSheet, closeColumnsSheet } from './helpers/rail.js';
 
 
 async function ensureFileMenuOpen(page) {
@@ -84,10 +85,12 @@ test('repeated column names are treated as a header and labelled apart', async (
   expect(first).toBeTruthy();
   expect(second).toBeTruthy();
 
+  await openColumnsSheet(page);
   const columnNameTexts = await page
     .locator('[data-testid="column-row"] .column-name')
     .allTextContents();
   expect(columnNameTexts).toContain('name (2)');
+  await closeColumnsSheet(page);
 
   const out = await page.evaluate(async () => window.__pii.output());
   expect(out.ok).toBe(true);

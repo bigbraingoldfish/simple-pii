@@ -1,4 +1,11 @@
 import { test, expect } from '@playwright/test';
+import {
+  chooseTreatment,
+  openRailEntry,
+  openColumnsSheet,
+  setColumnMode,
+  closeColumnsSheet,
+} from './helpers/rail.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -78,11 +85,13 @@ test('treatments and column modes survive a reload without storing any values', 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('screen-clean')).toBeVisible();
 
-  await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
-  await page
-    .locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
-    .selectOption('SKIP');
-  await page.evaluate(() => window.__pii.whenIdle());
+  await chooseTreatment(page, 'EMAIL', 'mask');
+  await setColumnMode(
+    page,
+    '#columns-sheet [data-testid="column-mode"][aria-label="How to handle Agent"]',
+    'SKIP'
+  );
+  await closeColumnsSheet(page);
 
   const stored = await readStoredChoices(page);
   expect(stored).not.toBeNull();
@@ -99,15 +108,20 @@ test('treatments and column modes survive a reload without storing any values', 
   expect(await page.evaluate(async () => window.__pii.treatments().EMAIL)).toBe('mask');
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await expect(
-    page.locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
-  ).toHaveValue('SKIP');
   await expect(page.getByTestId('saved-choices-note')).toHaveText(
     'Used your saved choices for 1 column.'
   );
+  await openColumnsSheet(page);
   await expect(
-    page.locator('[data-testid="treatment-select"][data-type="EMAIL"]')
-  ).toHaveValue('mask');
+    page.locator('#columns-sheet [data-testid="column-mode"][aria-label="How to handle Agent"]')
+  ).toHaveValue('SKIP');
+  await closeColumnsSheet(page);
+  await openRailEntry(page, 'EMAIL');
+  await expect(
+    page.locator(
+      '[data-testid="treatment-seg"][data-type="EMAIL"] [data-testid="treatment-opt"][data-value="mask"][aria-pressed="true"]'
+    )
+  ).toHaveCount(1);
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -123,7 +137,7 @@ test('remembering off does not keep new choices', async ({ browser }) => {
   await page.getByTestId('remember-toggle').uncheck();
   await page.getByTestId('settings-close').click();
 
-  await page.locator('[data-testid="treatment-select"][data-type="PHONE"]').selectOption('remove');
+  await chooseTreatment(page, 'PHONE', 'remove');
 
   const stored = await readStoredChoices(page);
   expect(stored === null || stored.parsed.treatments.PHONE === undefined).toBe(true);
@@ -143,10 +157,13 @@ test('rules export writes treatments, columns, and optional terms', async ({
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
-  await page
-    .locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
-    .selectOption('SKIP');
+  await chooseTreatment(page, 'EMAIL', 'mask');
+  await setColumnMode(
+    page,
+    '#columns-sheet [data-testid="column-mode"][aria-label="How to handle Agent"]',
+    'SKIP'
+  );
+  await closeColumnsSheet(page);
 
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('settings-dialog')).toBeVisible();
@@ -209,9 +226,13 @@ test('rules import validates the file and applies allowed choices', async ({ bro
   );
   expect(await page.evaluate(async () => window.__pii.treatments().NAME)).toBe('mask');
   expect(await page.evaluate(async () => window.__pii.treatments().CARD_NUMBER)).toBe('mask');
+  await page.getByTestId('settings-close').click();
+  await openColumnsSheet(page);
   await expect(
-    page.locator('[data-testid="column-mode"][aria-label="How to handle Phone"]')
+    page.locator('#columns-sheet [data-testid="column-mode"][aria-label="How to handle Phone"]')
   ).toHaveValue('SKIP');
+  await closeColumnsSheet(page);
+  await page.getByTestId('settings-open').click();
 
   await page.getByTestId('rules-import').setInputFiles({
     name: 'not-rules.json',
@@ -232,7 +253,7 @@ test('clearing saved data removes every key and shows the first-visit notice aga
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
+  await chooseTreatment(page, 'EMAIL', 'mask');
   expect((await readStoredChoices(page)).parsed.treatments.EMAIL).toBe('mask');
 
   await page.getByTestId('settings-open').click();
@@ -261,12 +282,13 @@ test('reset() keeps the saved choices and the remember-off choice', async ({ bro
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
-  await page.evaluate(() => window.__pii.whenIdle());
-  await page
-    .locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
-    .selectOption('SKIP');
-  await page.evaluate(() => window.__pii.whenIdle());
+  await chooseTreatment(page, 'EMAIL', 'mask');
+  await setColumnMode(
+    page,
+    '#columns-sheet [data-testid="column-mode"][aria-label="How to handle Agent"]',
+    'SKIP'
+  );
+  await closeColumnsSheet(page);
 
   const stored = await readStoredChoices(page);
   expect(stored.parsed).toEqual({ treatments: { EMAIL: 'mask' }, columns: { agent: 'SKIP' } });
@@ -286,9 +308,11 @@ test('reset() keeps the saved choices and the remember-off choice', async ({ bro
   await expect(page.getByTestId('saved-choices-note')).toHaveText(
     'Used your saved choices for 1 column.'
   );
+  await openColumnsSheet(page);
   await expect(
-    page.locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
+    page.locator('#columns-sheet [data-testid="column-mode"][aria-label="How to handle Agent"]')
   ).toHaveValue('SKIP');
+  await closeColumnsSheet(page);
 
   // A remember-off choice is not silently re-enabled by reset().
   await page.getByTestId('settings-open').click();
@@ -302,7 +326,7 @@ test('reset() keeps the saved choices and the remember-off choice', async ({ bro
   // With remembering off, a new treatment change is not persisted.
   const before = (await readStoredChoices(page)).raw;
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await page.locator('[data-testid="treatment-select"][data-type="PHONE"]').selectOption('remove');
+  await chooseTreatment(page, 'PHONE', 'remove');
   expect((await readStoredChoices(page)).raw).toBe(before);
 
   expectClean(consoleErrors, pageErrors, requests);

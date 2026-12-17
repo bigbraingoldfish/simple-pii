@@ -9,6 +9,7 @@ import { withUpdate } from './update.js';
 import { renderDocPane, docTruncated } from './doc.js';
 import { renderCheckBar } from './check.js';
 import { showToast } from './toast.js';
+import { openTermDialog } from './terms.js';
 
 export const PAGE_SIZE = 50;
 
@@ -17,6 +18,21 @@ const TREATMENT_LABELS = {
   mask: 'Mask',
   remove: 'Remove',
   keep: 'Keep',
+};
+
+const TREATMENT_NOTE = {
+  placeholder:
+    'The same value gets the same placeholder everywhere, so the AI can still tell them apart.',
+  mask: 'Most of it is hidden; the last few characters stay.',
+  remove: 'It is taken out completely.',
+  keep: 'It stays as it is.',
+};
+
+const RAIL_WORD = {
+  placeholder: 'placeholder',
+  mask: 'masked',
+  remove: 'removed',
+  keep: 'kept',
 };
 
 function catalogEntry(type) {
@@ -117,133 +133,7 @@ function groupByType(detections) {
   return map;
 }
 
-// ---------- Findings panel ----------
-
-export function renderFindingsPanel(entry) {
-  const total = entry.detections.length;
-  const groups = groupByType(entry.detections);
-  const panel = h('section', {
-    id: 'findings-panel',
-    'data-testid': 'findings-panel',
-    class: 'findings-panel',
-    'aria-label': 'What we found',
-  });
-
-  panel.appendChild(h('h2', { text: 'What we found' }));
-  const body = h('div', { class: 'panel-body', id: 'findings-panel-body' });
-  panel.appendChild(body);
-  body.appendChild(
-    h('p', {
-      id: 'findings-summary',
-      'data-testid': 'findings-summary',
-      text:
-        fmt(total) +
-        (total === 1 ? ' item' : ' items') +
-        ' in ' +
-        fmt(groups.size) +
-        (groups.size === 1 ? ' type' : ' types'),
-    })
-  );
-
-  if (total === 0) {
-    body.appendChild(
-      h('p', {
-        id: 'no-findings',
-        'data-testid': 'no-findings',
-        text: "We didn't find anything we check for.",
-      })
-    );
-    body.appendChild(h('p', { class: 'no-findings-warning', text: R.notices.noFindingsWarning }));
-    return panel;
-  }
-
-  for (const cat of R.catalog) {
-    const dets = groups.get(cat.type);
-    if (!dets || dets.length === 0) continue;
-    const treatment = treatmentOf(cat.type, state.treatments, R);
-
-    const select = h(
-      'select',
-      {
-        class: 'treatment-select',
-        'data-testid': 'treatment-select',
-        'data-type': cat.type,
-        'aria-label': 'How to change ' + cat.label,
-        onchange: async (e) => {
-          const previous = treatmentOf(cat.type, state.treatments, R);
-          const choice = e.target.value;
-          const count = dets.length;
-          const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
-            setTreatment(cat.type, choice, { onProgress })
-          );
-          refreshHook();
-          if (result && result.cancelled) return;
-          showToast(
-            count +
-              ' ' +
-              cat.label.toLowerCase() +
-              ' items will now use ' +
-              (TREATMENT_LABELS[choice] || choice) +
-              '.',
-            {
-              duration: 8000,
-              undo: async () => {
-                await withUpdate(entry.ds.name, ({ onProgress }) =>
-                  setTreatment(cat.type, previous, { onProgress })
-                );
-                refreshHook();
-              },
-            }
-          );
-        },
-      },
-      cat.allowed.map((t) =>
-        h('option', { value: t, text: TREATMENT_LABELS[t] || t, selected: t === treatment })
-      )
-    );
-    select.value = treatment;
-
-    const example = dets.find((d) => d.status === 'applied') || dets[0];
-    const exTreatment = treatmentOf(example.type, state.treatments, R);
-    const exampleText =
-      String(example.value) + ' \u2192 ' + replacementFor(example, exTreatment, R);
-
-    const row = h(
-      'div',
-      { class: 'type-row', 'data-testid': 'type-row', 'data-type': cat.type },
-      [
-        h('span', {
-          class: 'type-dot',
-        }),
-        h('span', { class: 'type-label', text: cat.label }),
-        h('span', {
-          class: 'type-count',
-          'data-testid': 'type-count',
-          text: fmt(dets.length),
-        }),
-        select,
-        cat.restricted
-          ? h('span', {
-              class: 'type-lock',
-              'data-testid': 'type-lock',
-              title: 'Card, bank, password, and government ID values can only be masked or removed.',
-              text: 'Always removed',
-            })
-          : null,
-        h('code', {
-          class: 'type-example',
-          'data-testid': 'type-example',
-          text: exampleText,
-        }),
-      ]
-    );
-    body.appendChild(row);
-  }
-
-  return panel;
-}
-
-// ---------- Columns panel ----------
+// ---------- Findings rail ----------
 
 function chipText(mode) {
   if (mode === 'SKIP') return 'Skipped';
@@ -251,21 +141,290 @@ function chipText(mode) {
   return typeLabel(mode);
 }
 
-export function renderColumnsPanel(entry) {
-  const ds = entry.ds;
-  const panel = h('section', {
-    id: 'columns-panel',
-    'data-testid': 'columns-panel',
-    class: 'columns-panel',
-    'aria-label': 'Columns',
+function railUnit(ds) {
+  if (ds.kind === 'csv' || ds.kind === 'tsv') {
+    return fmt(tableShape(ds).rows.length) + ' rows';
+  }
+  if (ds.kind === 'json' || ds.kind === 'jsonl') {
+    return fmt(ds.records) + ' records';
+  }
+  return fmt(ds.text.length) + ' characters';
+}
+
+function renderRailIntro(entry) {
+  const total = entry.detections.length;
+  const intro = h('p', { id: 'rail-intro', 'data-testid': 'rail-intro', class: 'rail-intro' }, [
+    'We found ',
+    h('strong', { text: fmt(total) }),
+    (total === 1 ? ' personal detail' : ' personal details') +
+      ' in ' +
+      railUnit(entry.ds) +
+      '. Everything below is already handled with safe defaults.',
+  ]);
+  if (total !== 0) return intro;
+  return h('div', {}, [
+    intro,
+    h('p', {
+      id: 'no-findings',
+      'data-testid': 'no-findings',
+      class: 'no-findings-warning',
+      text: R.notices.noFindingsWarning,
+    }),
+  ]);
+}
+
+function renderTreatmentSeg(type, entry) {
+  const cat = catalogEntry(type);
+  const current = treatmentOf(type, state.treatments, R);
+  return h(
+    'div',
+    {
+      class: 'seg treatment-seg',
+      'data-testid': 'treatment-seg',
+      'data-type': type,
+      role: 'group',
+      'aria-label': 'How to change ' + cat.label,
+    },
+    cat.allowed.map((t) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          'data-testid': 'treatment-opt',
+          'data-value': t,
+          'aria-pressed': t === current ? 'true' : 'false',
+          class: 'btn btn-sm',
+          onclick: () => changeTreatment(type, t, entry),
+        },
+        [TREATMENT_LABELS[t] || t]
+      )
+    )
+  );
+}
+
+async function changeTreatment(type, choice, entry) {
+  const cat = catalogEntry(type);
+  const previous = treatmentOf(type, state.treatments, R);
+  if (choice === previous) return;
+  const count = entry.detections.filter((d) => d.type === type).length;
+  const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
+    setTreatment(type, choice, { onProgress })
+  );
+  refreshHook();
+  if (result && result.cancelled) return;
+  showToast(
+    count +
+      ' ' +
+      cat.label.toLowerCase() +
+      ' items will now use ' +
+      (TREATMENT_LABELS[choice] || choice) +
+      '.',
+    {
+      duration: 8000,
+      undo: async () => {
+        await withUpdate(entry.ds.name, ({ onProgress }) =>
+          setTreatment(type, previous, { onProgress })
+        );
+        refreshHook();
+      },
+    }
+  );
+}
+
+function renderRailPeople(entry, groups) {
+  const items = R.catalog.filter(
+    (cat) => cat.prefix != null && (groups.get(cat.type) || []).length > 0
+  );
+  if (items.length === 0) return null;
+  const section = h('section', {
+    'data-testid': 'rail-people',
+    class: 'rail-group',
   });
-  panel.appendChild(h('h2', { text: ds.kind === 'csv' || ds.kind === 'tsv' ? 'Columns' : 'Fields' }));
-  const body = h('div', { class: 'panel-body', id: 'columns-panel-body' });
-  panel.appendChild(body);
+  section.appendChild(h('h3', { text: 'People and contact details' }));
+  for (const cat of items) {
+    const dets = groups.get(cat.type);
+    const open = openRailKey === cat.type;
+    const treatment = treatmentOf(cat.type, state.treatments, R);
+    const example = dets.find((d) => d.status === 'applied') || dets[0];
+    const head = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn-quiet rail-type-head',
+        'data-testid': 'rail-type-head',
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': 'rail-type-body-' + cat.type,
+        onclick: () => {
+          openRailKey = openRailKey === cat.type ? null : cat.type;
+          refreshHook();
+        },
+      },
+      [
+        h('span', { class: 'rail-label', text: cat.label }),
+        h('span', { class: 'rail-count', 'data-testid': 'rail-count', text: fmt(dets.length) }),
+        h('code', {
+          class: 'rail-example',
+          'data-testid': 'rail-example',
+          text: replacementFor(example, treatment, R),
+        }),
+      ]
+    );
+    const body = h(
+      'div',
+      {
+        'data-testid': 'rail-type-body',
+        id: 'rail-type-body-' + cat.type,
+        hidden: !open,
+      },
+      [
+        renderTreatmentSeg(cat.type, entry),
+        h('p', {
+          'data-testid': 'treatment-note',
+          class: 'treatment-note',
+          text: TREATMENT_NOTE[treatment],
+        }),
+      ]
+    );
+    section.appendChild(
+      h(
+        'div',
+        {
+          'data-testid': 'rail-type',
+          'data-type': cat.type,
+          'data-open': open ? 'true' : 'false',
+        },
+        [head, body]
+      )
+    );
+  }
+  return section;
+}
+
+function renderRailNumbers(entry, groups) {
+  const items = R.catalog.filter(
+    (cat) => cat.prefix == null && (groups.get(cat.type) || []).length > 0
+  );
+  if (items.length === 0) return null;
+  const section = h('section', {
+    'data-testid': 'rail-numbers',
+    class: 'rail-group',
+  });
+  section.appendChild(h('h3', { text: 'Numbers and secrets' }));
+  section.appendChild(
+    h('p', {
+      class: 'rail-caption',
+      text: 'These are never swapped for placeholders.',
+    })
+  );
+  const list = h('div', { class: 'rail-number-list' });
+  for (const cat of items) {
+    const dets = groups.get(cat.type);
+    const open = openRailKey === cat.type;
+    const treatment = treatmentOf(cat.type, state.treatments, R);
+    const text =
+      cat.label + ' ' + fmt(dets.length) + ', ' + (RAIL_WORD[treatment] || treatment);
+    const children = [];
+    if (cat.allowed.length > 1) {
+      children.push(
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn-quiet rail-chip',
+            'data-testid': 'rail-chip',
+            'data-type': cat.type,
+            'aria-expanded': open ? 'true' : 'false',
+            onclick: () => {
+              openRailKey = openRailKey === cat.type ? null : cat.type;
+              refreshHook();
+            },
+          },
+          [text]
+        )
+      );
+      if (open) children.push(renderTreatmentSeg(cat.type, entry));
+    } else {
+      children.push(
+        h(
+          'span',
+          {
+            class: 'rail-chip is-static',
+            'data-testid': 'rail-chip',
+            'data-type': cat.type,
+          },
+          [text]
+        )
+      );
+    }
+    list.appendChild(h('div', { class: 'rail-number-item' }, children));
+  }
+  section.appendChild(list);
+  return section;
+}
+
+function renderRailTools(entry) {
+  const children = [
+    h(
+      'button',
+      {
+        id: 'term-open',
+        'data-testid': 'term-open',
+        type: 'button',
+        class: 'btn btn-quiet',
+        onclick: () => openTermDialog(''),
+      },
+      ['Add a word to always remove']
+    ),
+    h('p', {
+      class: 'rail-hint',
+      text: 'Or select any text in your data and choose Remove this.',
+    }),
+  ];
+  if (entry.ds.kind !== 'text') {
+    children.push(
+      h(
+        'button',
+        {
+          id: 'columns-open',
+          'data-testid': 'columns-open',
+          type: 'button',
+          class: 'btn btn-quiet',
+          onclick: () => {
+            columnsSheetOpen = true;
+            refreshHook();
+          },
+        },
+        ['Column settings']
+      )
+    );
+  }
+  return h('section', { 'data-testid': 'rail-tools', class: 'rail-tools' }, children);
+}
+
+function renderColumnsSheet(entry) {
+  const sheet = h(
+    'div',
+    {
+      id: 'columns-sheet',
+      'data-testid': 'columns-sheet',
+      class: 'overlay',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'columns-sheet-title',
+    },
+    []
+  );
+  sheet.addEventListener('click', (e) => {
+    if (e.target !== sheet) return;
+    columnsSheetOpen = false;
+    refreshHook();
+  });
+  const inner = h('div', { class: 'sheet' });
+  inner.appendChild(h('h2', { id: 'columns-sheet-title', text: 'Column settings' }));
 
   for (const c of entry.columns) {
     const key = columnKey(c);
-    const stored = state.modes[ds.id] || {};
+    const stored = state.modes[entry.ds.id] || {};
     const selected = Object.prototype.hasOwnProperty.call(stored, key) ? c.mode : 'auto';
 
     const select = h(
@@ -313,7 +472,7 @@ export function renderColumnsPanel(entry) {
       if (next) select.title = next.title;
     });
 
-    body.appendChild(
+    inner.appendChild(
       h('div', { class: 'column-row', 'data-testid': 'column-row', 'data-col': key }, [
         h('span', { class: 'column-name', text: c.name }),
         h('span', { class: 'column-chip', 'data-testid': 'column-chip', text: chipText(c.mode) }),
@@ -322,7 +481,23 @@ export function renderColumnsPanel(entry) {
     );
   }
 
-  return panel;
+  inner.appendChild(
+    h(
+      'button',
+      {
+        'data-testid': 'columns-sheet-close',
+        type: 'button',
+        class: 'btn btn-secondary',
+        onclick: () => {
+          columnsSheetOpen = false;
+          refreshHook();
+        },
+      },
+      ['Close']
+    )
+  );
+  sheet.appendChild(inner);
+  return sheet;
 }
 
 // ---------- Toolbar and pager ----------
@@ -594,6 +769,8 @@ let openHandler = null;
 let pendingFocusId = null;
 
 let railOpen = false;
+let openRailKey = null;
+let columnsSheetOpen = false;
 let lastRailFileId = null;
 let railEscapeHandler = null;
 let railMedia = null;
@@ -618,6 +795,8 @@ export function renderReviewStep(entry, refresh) {
   if (lastRailFileId !== entry.ds.id) {
     lastRailFileId = entry.ds.id;
     railOpen = false;
+    openRailKey = null;
+    columnsSheetOpen = false;
   }
 
   const body = h('div', { class: 'review-body' });
@@ -654,8 +833,14 @@ export function renderReviewStep(entry, refresh) {
     ]
   );
 
-  const railChildren = [renderFindingsPanel(entry)];
-  if (!isText) railChildren.push(renderColumnsPanel(entry));
+  const groups = groupByType(entry.detections);
+  const railChildren = [renderRailIntro(entry)];
+  const people = renderRailPeople(entry, groups);
+  if (people) railChildren.push(people);
+  const numbers = renderRailNumbers(entry, groups);
+  if (numbers) railChildren.push(numbers);
+  railChildren.push(renderRailTools(entry));
+  if (columnsSheetOpen && !isText) railChildren.push(renderColumnsSheet(entry));
   const rail = h(
     'aside',
     {
@@ -700,7 +885,14 @@ export function renderReviewStep(entry, refresh) {
 
   if (railEscapeHandler) document.removeEventListener('keydown', railEscapeHandler);
   railEscapeHandler = (event) => {
-    if (event.key === 'Escape' && railOpen) {
+    if (event.key !== 'Escape') return;
+    if (columnsSheetOpen) {
+      event.preventDefault();
+      columnsSheetOpen = false;
+      refreshHook();
+      return;
+    }
+    if (railOpen) {
       event.preventDefault();
       closeRail({ focusSummary: true });
     }

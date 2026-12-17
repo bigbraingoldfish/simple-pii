@@ -119,8 +119,8 @@ test('large CSV shows a moving progress bar, keeps the page responsive, and fini
 
   await expect(page.getByTestId('page-info')).toHaveText('Rows 1\u201350 of 24,000');
   await expect(page.locator('#grid tbody tr')).toHaveCount(50);
-  await expect(page.locator('[data-testid="findings-summary"]')).toHaveText(
-    '119,000 items in 17 types'
+  await expect(page.locator('[data-testid="rail-intro"]')).toHaveText(
+    'We found 119,000 personal details in 24,000 rows. Everything below is already handled with safe defaults.'
   );
 
   expectOnlyDocumentRequests(requests);

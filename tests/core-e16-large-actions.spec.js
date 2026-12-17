@@ -1,6 +1,12 @@
 // CORE-E16: every action after loading a large file answers within a second or
 // shows progress with Cancel, and the preview/filter use indexed lookups.
 import { test, expect } from '@playwright/test';
+import {
+  openRailEntry,
+  openColumnsSheet,
+  closeColumnsSheet,
+  ensureRailOpen,
+} from './helpers/rail.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -266,12 +272,14 @@ test('large file actions settle within a second and undo restores the output', a
   expect(info.length).toBeGreaterThan(csv.length - 200000);
 
   // Change the city column to Skip, then undo.
-  const citySelector = '[data-testid="column-mode"][data-col="3"]';
+  const citySelector = '#columns-sheet [data-testid="column-mode"][data-col="3"]';
+  await openColumnsSheet(page);
   await measureClick(page, citySelector, 'SKIP');
   await page.getByTestId('toast-undo').click();
   await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('scan-progress')).toBeHidden();
   expect(await sameAsRecorded(page)).toBe(true);
+  await closeColumnsSheet(page);
 
   // Add a term, cancel the rescan, confirm the term is gone.
   await page.evaluate(() => {
@@ -334,7 +342,9 @@ test('large file actions settle within a second and undo restores the output', a
 
   // Change the NAME treatment to mask, then undo.
   const previousName = await page.evaluate(() => window.__pii.treatments().NAME);
-  await measureClick(page, '[data-testid="treatment-select"][data-type="NAME"]', 'mask');
+  await ensureRailOpen(page);
+  await openRailEntry(page, 'NAME');
+  await measureClick(page, '[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-opt"][data-value="mask"]');
   await page.getByTestId('toast-undo').click();
   await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('scan-progress')).toBeHidden();

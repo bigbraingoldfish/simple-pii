@@ -128,7 +128,7 @@ test('the action bar gates, downloads, and the Saved panel returns to the worksp
   await expect(page.getByTestId('download-report-md')).toHaveText('Download report');
   await expect(page.getByTestId('download-report-json')).toHaveText('JSON');
   await expect(page.getByTestId('save-key-open')).toHaveText('Save a restore key');
-  await expect(page.getByTestId('findings-panel')).toBeHidden();
+  await expect(page.getByTestId('rail')).toHaveCount(0);
   await expect(page.locator('#grid')).toBeHidden();
 
   // Download both reports.
@@ -165,10 +165,10 @@ test('the action bar gates, downloads, and the Saved panel returns to the worksp
   // Back to the workspace restores the same decisions.
   await page.getByTestId('done-back').click();
   await expect(page.getByTestId('done-panel')).toBeHidden();
-  if (!(await page.getByTestId('findings-summary').isVisible())) {
+  if (!(await page.getByTestId('rail-intro').isVisible())) {
     await expect(page.getByTestId('rail')).toBeVisible();
   }
-  await expect(page.getByTestId('findings-summary')).toBeVisible();
+  await expect(page.getByTestId('rail-intro')).toBeVisible();
   await expect(page.getByTestId('status-ready')).toHaveText(readyText);
   const statusesAfter = await page.evaluate(() =>
     window.__pii.detections().map((d) => [d.id, d.status])

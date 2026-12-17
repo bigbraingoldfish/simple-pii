@@ -376,29 +376,42 @@ test('found values use the mark, placeholders use the mono chip, and catalog col
       });
     }
 
-    const dot = await page
-      .locator('[data-testid="type-row"] .type-dot')
-      .first()
-      .evaluate((el) => {
-        const cs = getComputedStyle(el);
-        return {
-          inline: el.getAttribute('style') || '',
+    for (const theme of ['light', 'dark']) {
+      await ensureTheme(page, theme);
+      const toHex = (rgb) => {
+        const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb);
+        if (!m) return rgb;
+        return (
+          '#' +
+          [m[1], m[2], m[3]]
+            .map((n) => Number(n).toString(16).padStart(2, '0'))
+            .join('')
+            .toUpperCase()
+        );
+      };
+      const rail = await page.evaluate(() => {
+        const row = document.querySelector('[data-testid="rail-type"]');
+        const example = row.querySelector('[data-testid="rail-example"]');
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--tok)';
+        probe.style.backgroundColor = 'var(--tok-bg)';
+        document.body.appendChild(probe);
+        const ps = getComputedStyle(probe);
+        const cs = getComputedStyle(example);
+        const out = {
+          inline: row.getAttribute('style'),
+          color: cs.color,
           background: cs.backgroundColor,
+          tok: ps.color,
+          tokBg: ps.backgroundColor,
         };
+        probe.remove();
+        return out;
       });
-    expect(dot.inline).not.toContain('background-color');
-    const muted = await page.evaluate(() => {
-      const v = getComputedStyle(document.documentElement)
-        .getPropertyValue('--muted')
-        .trim();
-      const probe = document.createElement('span');
-      probe.style.color = v;
-      document.body.appendChild(probe);
-      const out = getComputedStyle(probe).color;
-      probe.remove();
-      return out;
-    });
-    expect(dot.background).toBe(muted);
+      expect(rail.inline, `${theme} rail-type inline style`).toBeNull();
+      expect(toHex(rail.color), `${theme} rail example colour`).toBe(toHex(rail.tok));
+      expect(toHex(rail.background), `${theme} rail example background`).toBe(toHex(rail.tokBg));
+    }
 
     const files = [
       'src/ui/review.js',
