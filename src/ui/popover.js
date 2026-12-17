@@ -1,9 +1,10 @@
 // Finding details popover: explains why a value was flagged and lets the person
 // change it or mark it not sensitive.
-import { h, trapFocusTab } from './dom.js';
+import { h, fmt, trapFocusTab } from './dom.js';
 import { R, state, activeEntry, decideOn, ignoreEverywhereOn } from './store.js';
 import { withUpdate } from './update.js';
 import { treatmentOf, replacementFor } from '../engine/treat.js';
+import { showToast } from './toast.js';
 
 let current = null;
 let listeners = null;
@@ -136,12 +137,14 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
           'data-testid': 'det-apply',
           class: 'btn btn-primary',
           onclick: async () => {
+            let res = null;
             if (entry) {
               const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
-              await withUpdate(name, ({ onProgress }) =>
-                decideOn(entry, det.id, 'apply', { onProgress })
+              res = await withUpdate(name, ({ onProgress }) =>
+                decideOn(entry, det.id, 'apply', { onProgress, undoKind: 'popover' })
               );
             }
+            if (!(res && res.cancelled)) showToast('Changed it.', { undo: true });
             finish();
           },
         },
@@ -157,12 +160,14 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
         'data-testid': 'det-ignore',
         class: 'btn btn-secondary',
         onclick: async () => {
+          let res = null;
           if (entry) {
             const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
-            await withUpdate(name, ({ onProgress }) =>
-              decideOn(entry, det.id, 'ignore', { onProgress })
+            res = await withUpdate(name, ({ onProgress }) =>
+              decideOn(entry, det.id, 'ignore', { onProgress, undoKind: 'popover' })
             );
           }
+          if (!(res && res.cancelled)) showToast('Marked as not sensitive.', { undo: true });
           finish();
         },
       },
@@ -177,11 +182,25 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
         'data-testid': 'det-ignore-all',
         class: 'btn btn-secondary',
         onclick: async () => {
+          let res = null;
           if (entry) {
             const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
-            await withUpdate(name, ({ onProgress }) =>
-              ignoreEverywhereOn(entry, det.id, { onProgress })
+            const n = Math.max(
+              1,
+              state.datasets.reduce(
+                (sum, e) =>
+                  sum +
+                  (e.detections || []).filter((d) => d.type === det.type && d.norm === det.norm)
+                    .length,
+                0
+              )
             );
+            res = await withUpdate(name, ({ onProgress }) =>
+              ignoreEverywhereOn(entry, det.id, { onProgress, undoKind: 'popover' })
+            );
+            if (!(res && res.cancelled)) {
+              showToast('Marked ' + fmt(n) + ' values not sensitive.', { undo: true });
+            }
           }
           finish();
         },

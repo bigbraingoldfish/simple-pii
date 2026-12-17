@@ -60,33 +60,6 @@ const CONFIDENCE_LABELS = {
   manual: 'Your term',
 };
 
-// Short, display-only type tags. They are rendered through CSS ::before, so the
-// highlight text, the cleaned file, the copied text and __pii results all stay
-// byte-identical.
-export const SHORT_TYPE_TAG = {
-  SECRET: 'SECRET',
-  GIFT_CARD: 'GIFT',
-  CARD_NUMBER: 'CARD',
-  CARD_CVV: 'CVV',
-  PIN: 'PIN',
-  IBAN: 'IBAN',
-  BANK_ACCOUNT: 'BANK',
-  SSN: 'SSN',
-  NINO: 'NI',
-  CARD_EXPIRY: 'EXPIRY',
-  BANK_CODE: 'ROUTING',
-  EMAIL: 'EMAIL',
-  PHONE: 'PHONE',
-  ADDRESS: 'ADDRESS',
-  POSTCODE: 'POSTCODE',
-  DOB: 'DOB',
-  IP: 'IP',
-  URL: 'LINK',
-  NAME: 'NAME',
-  ID: 'ID',
-  TERM: 'TERM',
-};
-
 const COLUMN_LABELS = {
   SECRET: 'Secret',
   GIFT_CARD: 'Gift card',
@@ -233,6 +206,29 @@ async function changeTreatment(type, choice, entry) {
   );
 }
 
+function railCountText(dets, treatment) {
+  const n = dets.length;
+  const k = treatment === 'keep' ? n : dets.filter((d) => d.status === 'ignored').length;
+  return fmt(n) + ' found' + (k > 0 ? ', ' + fmt(k) + ' kept' : '');
+}
+
+function renderColorLegend() {
+  return h('div', { id: 'color-legend', 'data-testid': 'color-legend', class: 'color-legend' }, [
+    h('span', { class: 'legend-item' }, [
+      h('span', { class: 'legend-swatch legend-changed', 'aria-hidden': 'true' }),
+      'Changed',
+    ]),
+    h('span', { class: 'legend-item' }, [
+      h('span', { class: 'legend-swatch legend-attn', 'aria-hidden': 'true' }),
+      'Needs a look',
+    ]),
+    h('span', { class: 'legend-item' }, [
+      h('span', { class: 'legend-swatch legend-kept', 'aria-hidden': 'true' }),
+      'Kept as is',
+    ]),
+  ]);
+}
+
 function renderRailPeople(entry, groups) {
   const items = R.catalog.filter(
     (cat) => cat.prefix != null && (groups.get(cat.type) || []).length > 0
@@ -263,7 +259,7 @@ function renderRailPeople(entry, groups) {
       },
       [
         h('span', { class: 'rail-label', text: cat.label }),
-        h('span', { class: 'rail-count', 'data-testid': 'rail-count', text: fmt(dets.length) }),
+        h('span', { class: 'rail-count', 'data-testid': 'rail-count', text: railCountText(dets, treatment) }),
         h('code', {
           class: 'rail-example',
           'data-testid': 'rail-example',
@@ -323,8 +319,13 @@ function renderRailNumbers(entry, groups) {
     const dets = groups.get(cat.type);
     const open = openRailKey === cat.type;
     const treatment = treatmentOf(cat.type, state.treatments, R);
-    const text =
-      cat.label + ' ' + fmt(dets.length) + ', ' + (RAIL_WORD[treatment] || treatment);
+    const chipContent = [
+      h('span', { class: 'rail-label', text: cat.label }),
+      ' ',
+      h('span', { class: 'rail-count', 'data-testid': 'rail-count', text: railCountText(dets, treatment) }),
+      ', ',
+      h('span', { class: 'rail-rule', 'data-testid': 'rail-rule', text: RAIL_WORD[treatment] || treatment }),
+    ];
     const children = [];
     if (cat.allowed.length > 1) {
       children.push(
@@ -341,7 +342,7 @@ function renderRailNumbers(entry, groups) {
               refreshHook();
             },
           },
-          [text]
+          chipContent
         )
       );
       if (open) children.push(renderTreatmentSeg(cat.type, entry));
@@ -354,7 +355,7 @@ function renderRailNumbers(entry, groups) {
             'data-testid': 'rail-chip',
             'data-type': cat.type,
           },
-          [text]
+          chipContent
         )
       );
     }
@@ -605,12 +606,14 @@ function appendSegments(td, value, dets, clean, onOpen = null, { table = false }
           class: 'out',
           'data-testid': 'out',
           'data-type': d.type,
+          'data-status': 'applied',
+          title: typeLabel(d.type),
+          'aria-label': typeLabel(d.type) + ', changed',
         };
         if (table) {
           chipAttrs['data-id'] = d.id;
           chipAttrs.role = 'button';
           chipAttrs.tabindex = '-1';
-          chipAttrs['aria-label'] = typeLabel(d.type) + ' placeholder';
         }
         const chip = h('span', chipAttrs, [replacementFor(d, treatment, R)]);
         if (table) {
@@ -645,6 +648,8 @@ function appendSegments(td, value, dets, clean, onOpen = null, { table = false }
 // Shared highlight element used by table cells and document panes.
 export function makeMark(det, { text = null, onOpen = null, tabbable = true } = {}) {
   const body = text == null ? String(det.value == null ? '' : det.value) : String(text);
+  const status =
+    treatmentOf(det.type, state.treatments, R) === 'keep' ? 'kept' : det.status;
   const mark = h(
     'mark',
     {
@@ -653,8 +658,7 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true } = 
       'data-id': det.id,
       'data-type': det.type,
       'data-conf': det.confidence,
-      'data-status': det.status,
-      'data-tag': SHORT_TYPE_TAG[det.type] || String(det.type),
+      'data-status': status,
       'data-detection': det.id,
       tabindex: tabbable ? '0' : '-1',
       role: 'button',
@@ -1607,6 +1611,7 @@ export function renderReviewStep(entry, refresh) {
   );
   const previewNote = h('div', { id: 'preview-note', 'data-testid': 'preview-note' }, [
     skipToTable,
+    renderColorLegend(),
     isTable
       ? h('label', { class: 'filter-label' }, [filterChanged, ' Only rows with changes'])
       : null,

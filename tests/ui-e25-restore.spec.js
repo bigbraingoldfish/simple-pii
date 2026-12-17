@@ -148,6 +148,33 @@ test('(b) a reply fills what it can and names what it cannot', async ({ browser 
   const marks = page.locator('#restore-output mark.restore-hit');
   await expect(marks).toHaveCount(1);
   await expect(marks.first()).toHaveText('Maria Gonzalez');
+
+  const restoreColours = await page.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const probe = document.createElement('span');
+    document.body.appendChild(probe);
+    probe.style.backgroundColor = 'var(--tok-bg)';
+    const tokBg = getComputedStyle(probe).backgroundColor;
+    probe.style.backgroundColor = 'var(--mark)';
+    const markBg = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const hit = document.querySelector('#restore-output mark.restore-hit');
+    const screen = document.getElementById('screen-restore');
+    const usingMark = screen
+      ? Array.from(screen.querySelectorAll('*')).some(
+          (el) => getComputedStyle(el).backgroundColor === markBg
+        )
+      : false;
+    return {
+      hitBackground: hit ? getComputedStyle(hit).backgroundColor : null,
+      tokBg,
+      usingMark,
+      hasMarkToken: Boolean(cs.getPropertyValue('--mark').trim()),
+    };
+  });
+  expect(restoreColours.hitBackground).toBe(restoreColours.tokBg);
+  expect(restoreColours.usingMark).toBe(false);
+
   await expect(page.getByTestId('restore-stats')).toHaveText('1 filled, 1 not recognised');
   await expect(page.getByTestId('restore-normalized')).toBeVisible();
   await expect(page.getByTestId('restore-normalized')).toContainText('[Name_1]');

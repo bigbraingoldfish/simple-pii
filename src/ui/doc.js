@@ -189,9 +189,11 @@ function makeOutChip(det, text, onOpen) {
       'data-testid': 'out',
       'data-type': det.type,
       'data-id': det.id,
+      'data-status': 'applied',
+      title: typeLabel,
+      'aria-label': typeLabel + ', changed',
       role: 'button',
       tabindex: '-1',
-      'aria-label': typeLabel + ' placeholder',
     },
     [text]
   );

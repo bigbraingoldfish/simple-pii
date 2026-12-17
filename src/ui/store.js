@@ -788,7 +788,7 @@ export function decideOn(entry, detId, action, opts = {}) {
   return runMutation(() => {
     state.decisions[key] = action;
     return entry;
-  }, { ...opts, undoKind: 'decision', undoEntry: entry.ds.id }).then((res) =>
+  }, { ...opts, undoKind: opts.undoKind || 'decision', undoEntry: entry.ds.id }).then((res) =>
     res && res.cancelled ? { cancelled: true } : summaryOf(entry)
   );
 }

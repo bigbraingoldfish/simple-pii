@@ -1426,7 +1426,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e29-settings-theme.spec.js`, expect exit code 0; the test checks the header, the cog's eight teeth, the dialog layout, the three theme choices across reloads, system changes and Clear saved data, and the phone header.
   - **If this fails, the user sees:** A lumpy gear, two theme controls, or a settings dialog with fields out of line.
 
-- [ ] `UI-E30` | CRITICAL | One meaning per colour: blue for changed, yellow only for needs a look, plain with a dotted underline for kept, no type tags inside values, a legend, and kept counts (branch: `phase/ui-e30`)
+- [x] `UI-E30` | CRITICAL | One meaning per colour: blue for changed, yellow only for needs a look, plain with a dotted underline for kept, no type tags inside values, a legend, and kept counts (branch: `phase/ui-e30`)
 
   > Test: Load the tickets sample, switch to Original, and confirm changed values are blue, only Dallas, Austin and one card number are yellow, and marking Sam Rivera "Not sensitive anywhere" turns every Sam Rivera plain.
 
