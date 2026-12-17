@@ -1,6 +1,6 @@
 // Export step: summary of what will change, what stays, the before-you-share
 // box, the work reminder, the cleaned-file and report actions, and the toast.
-import { h, fmt, trapFocusTab } from './dom.js';
+import { h, trapFocusTab } from './dom.js';
 import {
   R,
   state,
@@ -11,49 +11,19 @@ import {
   sourceEntriesForTab,
 } from './store.js';
 import { encryptKey } from '../engine/keyfile.js';
-import { treatmentOf } from '../engine/treat.js';
-import { canExport, countsByType, summarize, reportName, reportMarkdown, redactedColumns } from '../engine/report.js';
+import {
+  canExport,
+  summarize,
+  reportName,
+  reportMarkdown,
+  cleanName,
+} from '../engine/report.js';
 import { openCheck } from './check.js';
 import { mimeFor, downloadBytes } from './download.js';
 import { mountToast, showToast, hideToast } from './toast.js';
 
 export { mimeFor, downloadBytes };
 export { mountToast, showToast, hideToast };
-
-const TREATMENT_WORD = {
-  placeholder: 'Placeholder',
-  mask: 'Mask',
-  remove: 'Remove',
-  keep: 'Keep',
-};
-
-function keptLine(summary) {
-  const clauses = [];
-  if (summary.keptByYou > 0) {
-    const n = summary.keptByYou;
-    clauses.push(
-      fmt(n) +
-        ' item' +
-        (n === 1 ? '' : 's') +
-        ' left unchanged because you chose to keep ' +
-        (n === 1 ? 'it' : 'them') +
-        '.'
-    );
-  }
-  if (summary.leftForReview > 0) {
-    const n = summary.leftForReview;
-    clauses.push(
-      fmt(n) +
-        ' item' +
-        (n === 1 ? '' : 's') +
-        ' still need' +
-        (n === 1 ? 's' : '') +
-        ' your decision.'
-    );
-  }
-  if (clauses.length === 0) return 'Nothing was left unchanged.';
-  return clauses.join(' ');
-}
 
 export async function copyText(text) {
   let copied = false;
@@ -83,45 +53,23 @@ export async function copyText(text) {
   window.__pii.lastCopied = text;
 }
 
-function blockedMessage(n) {
-  return decideReason(n);
-}
-
 async function withGate(entry, fn) {
   try {
     await fn();
   } catch (err) {
     if (err && err.code === 'EXPORT_BLOCKED') {
       const n = canExport(entry.detections, R).mustDecide || 0;
-      showToast(blockedMessage(n));
+      showToast('Decide on ' + n + ' item' + (n === 1 ? '' : 's') + ' first');
     } else {
       showToast("Sorry, that didn't work.");
     }
   }
 }
 
-function decideReason(n) {
-  return 'Decide on ' + n + ' item' + (n === 1 ? '' : 's') + ' first';
-}
-
-export function renderExportStep(entry) {
+export function renderActionBar(entry, { onDownloaded } = {}) {
   const gate = canExport(entry.detections, R);
-  const n = gate.mustDecide;
   const summary = summarize(entry.detections, state.treatments, R);
-  const types = countsByType(entry.detections, state.treatments, R);
-
-  const section = h('section', {
-    id: 'export-step-body',
-    'data-testid': 'export-step-body',
-    class: 'export-step-body',
-  });
-
-  // ---------- Primary actions first ----------
-  const primary = h('div', {
-    id: 'export-primary-actions',
-    'data-testid': 'export-primary-actions',
-    class: 'export-primary-actions',
-  });
+  const n = gate.mustDecide;
 
   const downloadClean = h(
     'button',
@@ -129,7 +77,7 @@ export function renderExportStep(entry) {
       id: 'download-clean',
       'data-testid': 'download-clean',
       type: 'button',
-      class: 'btn btn-primary btn-lg',
+      class: 'btn btn-primary',
       disabled: !gate.ok,
     },
     ['Download cleaned file']
@@ -140,205 +88,62 @@ export function renderExportStep(entry) {
       id: 'copy-clean',
       'data-testid': 'copy-clean',
       type: 'button',
-      class: 'btn btn-secondary btn-lg',
+      class: 'btn btn-secondary',
       disabled: !gate.ok,
     },
-    ['Copy cleaned text']
+    ['Copy text']
   );
-  const reason = h(
-    'div',
-    {
-      id: 'export-blocked-reason',
-      'data-testid': 'export-blocked-reason',
-      class: 'export-blocked-reason',
-      role: 'alert',
-      hidden: gate.ok,
-    },
-    [
+
+  const statusLine = h('div', {
+    id: 'status-line',
+    'data-testid': 'status-line',
+    class: 'action-bar-status',
+  });
+
+  if (n > 0) {
+    statusLine.appendChild(
       h('span', {
-        id: 'export-blocked-text',
-        'data-testid': 'export-blocked-text',
-        text: decideReason(n),
-      }),
+        id: 'status-blocked',
+        'data-testid': 'status-blocked',
+        text:
+          n +
+          ' item' +
+          (n === 1 ? '' : 's') +
+          ' ' +
+          (n === 1 ? 'needs' : 'need') +
+          ' you before you download',
+      })
+    );
+    statusLine.appendChild(
       h(
         'button',
         {
-          id: 'export-open-check',
-          'data-testid': 'export-open-check',
+          id: 'go-to-decision',
+          'data-testid': 'go-to-decision',
           type: 'button',
+          class: 'btn btn-quiet',
           onclick: () => openCheck(),
         },
-        ['Open Check these']
-      ),
-    ]
-  );
-
-  primary.appendChild(downloadClean);
-  primary.appendChild(copyClean);
-  primary.appendChild(reason);
-  section.appendChild(primary);
-
-  // ---------- Headline ----------
-  section.appendChild(
-    h('p', {
-      id: 'export-headline',
-      'data-testid': 'export-headline',
-      class: 'export-headline',
-      text:
-        "We'll change " +
-        fmt(summary.changed) +
-        ' of ' +
-        fmt(summary.detected) +
-        (summary.detected === 1 ? ' item' : ' items'),
-    })
-  );
-
-  section.appendChild(
-    h('p', {
-      id: 'export-kept',
-      'data-testid': 'export-kept',
-      text: keptLine(summary),
-    })
-  );
-
-  // ---------- Collapsible details (built lazily) ----------
-  const details = h('div', {
-    id: 'export-details',
-    'data-testid': 'export-details',
-    class: 'export-details',
-    hidden: true,
-  });
-  let detailsBuilt = false;
-
-  const buildDetails = () => {
-    const typeList = h('ul', { class: 'export-types' });
-    for (const row of types) {
-      typeList.appendChild(
-        h(
-          'li',
-          { class: 'export-type', 'data-testid': 'export-type', dataset: { type: row.type } },
-          [
-            h('span', { class: 'export-type-label', text: row.label }),
-            h('span', { class: 'export-type-count', text: fmt(row.detected) }),
-            h('span', {
-              class: 'export-type-treatment',
-              text: TREATMENT_WORD[row.treatment] || row.treatment,
-            }),
-          ]
-        )
-      );
-    }
-    details.appendChild(typeList);
-
-    const table = h('table');
-    table.appendChild(h('caption', { text: 'By type' }));
-    const thead = h('thead');
-    const headRow = h('tr');
-    for (const label of ['Type', 'Found', 'Changed', 'Treatment']) {
-      headRow.appendChild(h('th', { text: label }));
-    }
-    thead.appendChild(headRow);
-    table.appendChild(thead);
-    const tbody = h('tbody');
-    for (const row of types) {
-      tbody.appendChild(
-        h('tr', { 'data-testid': 'report-preview-row', dataset: { type: row.type } }, [
-          h('td', { text: row.label }),
-          h('td', { text: fmt(row.detected) }),
-          h('td', { text: fmt(row.changed) }),
-          h('td', { text: TREATMENT_WORD[row.treatment] || row.treatment }),
-        ])
-      );
-    }
-    table.appendChild(tbody);
-    details.appendChild(table);
-    detailsBuilt = true;
-  };
-
-  const detailsToggle = h(
-    'button',
-    {
-      id: 'export-details-toggle',
-      'data-testid': 'export-details-toggle',
-      type: 'button',
-      'aria-expanded': 'false',
-      'aria-controls': 'export-details',
-      onclick: () => {
-        const open = detailsToggle.getAttribute('aria-expanded') === 'true';
-        if (!open && !detailsBuilt) buildDetails();
-        detailsToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
-        detailsToggle.textContent = open ? 'Show details' : 'Hide details';
-        details.hidden = open;
-      },
-    },
-    ['Show details']
-  );
-
-  section.appendChild(detailsToggle);
-  section.appendChild(details);
-
-  // ---------- Before you share: what was not checked ----------
-  const risk = h('section', {
-    id: 'residual-risk',
-    'data-testid': 'residual-risk',
-    class: 'residual-risk',
-  });
-  risk.appendChild(h('h3', { text: 'Before you share' }));
-  const notChecked = h('ul');
-  for (const item of R.notices.notChecked) notChecked.appendChild(h('li', { text: item }));
-  risk.appendChild(notChecked);
-  risk.appendChild(h('p', { class: 'residual-reminder', text: R.notices.noFindingsWarning }));
-  if (entry.nonEnglish) {
-    risk.appendChild(
-      h('p', {
-        id: 'residual-language',
-        'data-testid': 'residual-language',
-        text: R.notices.languageWarning,
+        ['Go to it']
+      )
+    );
+    downloadClean.setAttribute('aria-describedby', 'status-blocked');
+  } else {
+    statusLine.appendChild(
+      h('span', {
+        id: 'status-ready',
+        'data-testid': 'status-ready',
+        text: 'Ready. ' + String(summary.changed) + ' details changed.',
       })
     );
   }
-  section.appendChild(risk);
-
-  // ---------- Work reminder ----------
-  const work = h('section', {
-    id: 'work-reminder',
-    'data-testid': 'work-reminder',
-    class: 'work-reminder',
-  });
-  work.appendChild(h('p', { text: R.notices.workReminder }));
-  work.appendChild(h('a', { href: '#/about', text: 'What to ask your team' }));
-  section.appendChild(work);
-
-  // ---------- Secondary actions ----------
-  const actions = h('div', { class: 'export-actions' });
-  const reportJson = h(
-    'button',
-    {
-      id: 'download-report-json',
-      'data-testid': 'download-report-json',
-      type: 'button',
-      class: 'btn btn-secondary',
-      disabled: !gate.ok,
-    },
-    ['Report (.json)']
-  );
-  const reportMd = h(
-    'button',
-    {
-      id: 'download-report-md',
-      'data-testid': 'download-report-md',
-      type: 'button',
-      class: 'btn btn-secondary',
-      disabled: !gate.ok,
-    },
-    ['Report (.md)']
-  );
 
   downloadClean.addEventListener('click', () =>
     withGate(entry, async () => {
       const out = await exportCleaned();
       downloadBytes(out.name, out.bytes, mimeFor(entry.ds.kind));
       showToast('Downloaded ' + out.name);
+      if (onDownloaded) onDownloaded(entry);
     })
   );
 
@@ -348,6 +153,64 @@ export function renderExportStep(entry) {
       await copyText(out.text);
       showToast('Cleaned text copied.');
     })
+  );
+
+  return h(
+    'div',
+    {
+      id: 'action-bar',
+      'data-testid': 'action-bar',
+      class: 'action-bar',
+    },
+    [downloadClean, copyClean, statusLine]
+  );
+}
+
+export function renderDonePanel(entry, { onBack } = {}) {
+  const saveKey = h(
+    'button',
+    {
+      id: 'save-key-open',
+      'data-testid': 'save-key-open',
+      type: 'button',
+      class: 'btn btn-secondary',
+      disabled: state.session.byToken.size === 0,
+      onclick: openKeyDialog,
+    },
+    ['Save a restore key']
+  );
+  const reportMd = h(
+    'button',
+    {
+      id: 'download-report-md',
+      'data-testid': 'download-report-md',
+      type: 'button',
+      class: 'btn btn-secondary',
+    },
+    ['Download report']
+  );
+  const reportJson = h(
+    'button',
+    {
+      id: 'download-report-json',
+      'data-testid': 'download-report-json',
+      type: 'button',
+      class: 'btn btn-secondary',
+    },
+    ['JSON']
+  );
+  const back = h(
+    'button',
+    {
+      id: 'done-back',
+      'data-testid': 'done-back',
+      type: 'button',
+      class: 'btn btn-quiet',
+      onclick: () => {
+        if (onBack) onBack();
+      },
+    },
+    ['Back to ' + entry.ds.name]
   );
 
   reportJson.addEventListener('click', () =>
@@ -367,77 +230,31 @@ export function renderExportStep(entry) {
     withGate(entry, async () => {
       const built = await buildReportFor(entry);
       const name = reportName(entry.ds.name, 'md');
-      downloadBytes(name, new TextEncoder().encode(reportMarkdown(built.report)), 'text/markdown');
+      downloadBytes(
+        name,
+        new TextEncoder().encode(reportMarkdown(built.report)),
+        'text/markdown'
+      );
       showToast('Downloaded ' + name);
     })
   );
 
-  actions.appendChild(reportJson);
-  actions.appendChild(reportMd);
-  if (state.session.byToken.size > 0) {
-    actions.appendChild(
-      h(
-        'button',
-        {
-          id: 'save-key-open',
-          'data-testid': 'save-key-open',
-          type: 'button',
-          class: 'btn btn-secondary',
-          onclick: openKeyDialog,
-        },
-        ['Save restore key\u2026']
-      )
-    );
-  }
-  section.appendChild(actions);
-
-  // ---------- Report preview: counts only ----------
-  const preview = h('section', {
-    id: 'report-preview',
-    'data-testid': 'report-preview',
-  });
-  const dl = h('dl', {
-    id: 'export-summary',
-    'data-testid': 'export-summary',
-    class: 'report-summary',
-  });
-  const previewRows = [
-    ['Found', summary.detected],
-    ['Changed', summary.changed],
-    ['Kept by you', summary.keptByYou],
-    ['Not sure, left as they were', summary.leftForReview],
-    ['From terms you added', summary.terms],
-    ['Must decide', summary.mustDecide],
-  ];
-  for (const [label, value] of previewRows) {
-    dl.appendChild(h('dt', { text: label }));
-    dl.appendChild(h('dd', { 'data-testid': 'report-preview-value', text: fmt(value) }));
-  }
-  preview.appendChild(dl);
-
-  const cols = redactedColumns(entry.columns || [], R);
-  if (cols.length > 0) {
-    const list = h('ul', {
-      id: 'report-preview-columns',
-      'data-testid': 'report-preview-columns',
-    });
-    for (const c of cols) {
-      let handling;
-      if (c.mode === 'TEXT') handling = 'scanned as text';
-      else if (c.mode === 'SKIP') handling = 'skipped';
-      else handling = `${c.mode} (${treatmentOf(c.mode, state.treatments, R)})`;
-      list.appendChild(
-        h('li', {
-          'data-testid': 'report-preview-column',
-          text: `${c.name}: ${handling}`,
-        })
-      );
-    }
-    preview.appendChild(list);
-  }
-  section.appendChild(preview);
-
-  return section;
+  return h(
+    'section',
+    {
+      id: 'done-panel',
+      'data-testid': 'done-panel',
+      class: 'done-panel',
+    },
+    [
+      h('h2', {
+        id: 'done-title',
+        'data-testid': 'done-title',
+        text: 'Saved ' + cleanName(entry.ds.name),
+      }),
+      h('div', { class: 'done-actions' }, [saveKey, reportMd, reportJson, back]),
+    ]
+  );
 }
 
 // ---------- Save restore key dialog ----------

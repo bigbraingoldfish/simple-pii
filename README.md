@@ -17,8 +17,8 @@ The built `dist/index.html` can also be opened directly from disk (`file://`): a
 
 1. Open http://localhost:4111/ and drop in a file, paste text, or choose one of the four samples.
 2. Review the findings; choose how each type is changed.
-3. Press **Check these** to decide anything uncertain, then **Download cleaned file** in that panel (or press **Next: Export**).
-4. On Export, download the cleaned file, copy the cleaned text, or download a JSON or Markdown report.
+3. The bar above your data says whether anything needs a decision. If it does, press **Go to it** to open **Check these** and decide the uncertain findings.
+4. Press **Download cleaned file** in the bar to save the cleaned file. The Saved panel that follows also offers **Copy text**, JSON and Markdown report downloads, and **Save a restore key**.
 
 ## Before you use it at work
 

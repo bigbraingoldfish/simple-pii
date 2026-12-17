@@ -288,7 +288,6 @@ test('the Restore screen gives back every byte of a cleaned file', async ({
     const expected = cleanCase(item.bytes, item.name);
     const expectedCleanedBytes = Buffer.from(encodeText(expected.cleaned, expected.ds.bom));
 
-    await page.getByTestId('step-export').click();
     const [cleanDownload] = await Promise.all([
       page.waitForEvent('download'),
       page.getByTestId('download-clean').click(),
@@ -348,7 +347,11 @@ test('a saved and reopened restore key restores the same bytes', async ({
     cleanedByCase.push(Buffer.from(encodeText(out.text, dsBom)));
   }
 
-  await page.getByTestId('step-export').click();
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-clean').click(),
+  ]);
+  await expect(page.getByTestId('done-panel')).toBeVisible();
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
   await page.getByTestId('key-pass-1').fill(PASSPHRASE);

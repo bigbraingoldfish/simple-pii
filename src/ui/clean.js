@@ -26,7 +26,13 @@ import { renderReviewStep, setReviewStepHandlers } from './review.js';
 import { withUpdate, cancelCurrentUpdate } from './update.js';
 import { mountCheckPanel, syncCheck, openCheck, syncCheckCounts, setCheckHandlers } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
-import { renderExportStep, mountToast, showToast, hideToast } from './export.js';
+import {
+  renderActionBar,
+  renderDonePanel,
+  mountToast,
+  showToast,
+  hideToast,
+} from './export.js';
 import {
   renderAddStep,
   renderPasteDialog,
@@ -62,10 +68,6 @@ let busy = false;
 let pendingOpenAsText = null;
 let activeFile = null;
 
-function stepButton(id, label, extra = []) {
-  return h('button', { id, 'data-testid': id, type: 'button' }, [label, ...extra]);
-}
-
 export function mountCleanScreen(root) {
   const fileList = h('ul', { id: 'file-list', 'data-testid': 'file-list' });
   const addAnother = h(
@@ -83,48 +85,6 @@ export function mountCleanScreen(root) {
     { id: 'file-sidebar', 'data-testid': 'file-sidebar', class: 'file-sidebar' },
     [h('h2', { id: 'file-list-heading', text: 'Your files' }), fileList, addAnother]
   );
-
-  const checkBadge = h('span', {
-    id: 'check-badge',
-    'data-testid': 'check-badge',
-    hidden: true,
-  });
-  const stepAdd = stepButton('step-add', '1 Add data');
-  const stepReview = stepButton('step-review', '2 Review', [checkBadge]);
-  const stepExport = stepButton('step-export', '3 Export');
-  stepReview.disabled = true;
-  stepExport.disabled = true;
-
-  const stepper = h('div', { id: 'stepper', 'data-testid': 'stepper', role: 'group', 'aria-label': 'Steps' }, [
-    stepAdd,
-    stepReview,
-    stepExport,
-  ]);
-
-  const stepperHint = h('p', {
-    id: 'stepper-hint',
-    'data-testid': 'stepper-hint',
-    class: 'stepper-hint',
-    text: 'Start by adding a file or trying a sample',
-  });
-
-  stepAdd.addEventListener('click', () => setStep('add'));
-  stepReview.addEventListener('click', () => {
-    if (!stepReview.disabled) setStep('review');
-  });
-  stepExport.addEventListener('click', () => {
-    if (!stepExport.disabled) setStep('export');
-  });
-
-  const addStep = renderAddStep({
-    pickFile,
-    onFiles,
-    onSample,
-    onPaste,
-    onOpenAsText,
-    onCancel,
-    onNoticeAck: acknowledgeNotice,
-  });
 
   const fileBarExtra = h('span', { id: 'file-bar-extra', class: 'file-bar-extra' });
   const reviewBody = h('div', { id: 'review-body', 'data-testid': 'review-body' });
@@ -160,6 +120,15 @@ export function mountCleanScreen(root) {
       reviewBody,
     ]
   );
+  const addStep = renderAddStep({
+    pickFile,
+    onFiles,
+    onSample,
+    onPaste,
+    onOpenAsText,
+    onCancel,
+    onNoticeAck: acknowledgeNotice,
+  });
 
   const progress = renderProgress();
 
@@ -178,15 +147,9 @@ export function mountCleanScreen(root) {
     ]
   );
 
-  const exportStep = h('section', {
-    id: 'export-step',
-    'data-testid': 'export-step',
-    hidden: true,
-  });
-
   const layout = h('div', { class: 'clean-layout' }, [
     sidebar,
-    h('div', { class: 'clean-main' }, [stepperHint, stepper, addStep, reviewStep, exportStep, progress]),
+    h('div', { class: 'clean-main' }, [addStep, reviewStep, progress]),
   ]);
 
   root.appendChild(layout);
@@ -203,8 +166,8 @@ export function mountCleanScreen(root) {
     onNoticeAck: acknowledgeNotice,
   });
 
-  setReviewStepHandlers({ onExport: () => setStep('export'), onOpenCheck: () => openCheck() });
-  setCheckHandlers({ onExport: () => setStep('export') });
+  setReviewStepHandlers({ onOpenCheck: () => openCheck() });
+  setCheckHandlers({});
 
   mountCheckPanel();
   mountTermDialog({ refresh });
@@ -216,7 +179,8 @@ export function mountCleanScreen(root) {
 }
 
 export function setStep(step) {
-  state.step = step;
+  state.step = step === 'review' ? 'review' : 'add';
+  if (state.step !== 'review') state.doneFor = null;
   refresh();
   // Each step starts at its own top: the previous step may have been scrolled.
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
@@ -228,6 +192,7 @@ function cycleActiveFile() {
   if (state.datasets.length <= 1) return;
   const i = state.datasets.findIndex((e) => e.ds.id === state.activeId);
   state.activeId = state.datasets[(i + 1) % state.datasets.length].ds.id;
+  state.doneFor = null;
   refresh();
 }
 
@@ -235,6 +200,7 @@ export function selectFile(id) {
   if (!datasetEntry(id)) return;
   state.activeId = id;
   state.step = 'review';
+  state.doneFor = null;
   refresh();
 }
 
@@ -243,6 +209,7 @@ export function removeFile(id) {
   if (index < 0) return;
   const entry = state.datasets[index];
   state.datasets.splice(index, 1);
+  if (state.doneFor === id) state.doneFor = null;
   if (state.activeId === id) {
     state.activeId = state.datasets.length ? state.datasets[state.datasets.length - 1].ds.id : null;
     state.step = state.datasets.length ? 'review' : 'add';
@@ -342,41 +309,6 @@ export function refresh() {
   }
 
   const entry = activeEntry();
-  const stepAdd = document.getElementById('step-add');
-  const stepReview = document.getElementById('step-review');
-  const stepExport = document.getElementById('step-export');
-
-  if (stepAdd) {
-    if (state.step === 'add') stepAdd.setAttribute('aria-current', 'step');
-    else stepAdd.removeAttribute('aria-current');
-  }
-  if (stepReview) {
-    stepReview.disabled = state.datasets.length === 0;
-    if (state.datasets.length === 0) {
-      stepReview.setAttribute('title', 'Add a file first');
-      stepReview.setAttribute('aria-description', 'Add a file first');
-    } else {
-      stepReview.removeAttribute('title');
-      stepReview.removeAttribute('aria-description');
-    }
-    if (state.step === 'review' && entry) stepReview.setAttribute('aria-current', 'step');
-    else stepReview.removeAttribute('aria-current');
-  }
-  if (stepExport) {
-    stepExport.disabled = !entry;
-    if (!entry) {
-      stepExport.setAttribute('title', 'Add a file first');
-      stepExport.setAttribute('aria-description', 'Add a file first');
-    } else {
-      stepExport.removeAttribute('title');
-      stepExport.removeAttribute('aria-description');
-    }
-    if (state.step === 'export' && entry) stepExport.setAttribute('aria-current', 'step');
-    else stepExport.removeAttribute('aria-current');
-  }
-
-  const hint = document.getElementById('stepper-hint');
-  if (hint) hint.hidden = state.datasets.length > 0;
   syncCheckCounts(entry);
 
   const addEl = document.getElementById('add-step');
@@ -385,42 +317,38 @@ export function refresh() {
   const reviewEl = document.getElementById('review-step');
   const showReview = state.step === 'review' && Boolean(entry);
   if (reviewEl) reviewEl.hidden = !showReview;
+  const showDone = showReview && state.doneFor === entry.ds.id;
 
-  const exportEl = document.getElementById('export-step');
-  const showExport = state.step === 'export' && Boolean(entry);
-  if (exportEl) {
-    exportEl.hidden = !showExport;
-    if (showExport) {
-      clear(exportEl);
-      const built = renderExportStep(entry);
-      for (const child of Array.from(built.childNodes)) exportEl.appendChild(child);
+  if (reviewEl) {
+    const oldBar = reviewEl.querySelector(':scope > #action-bar');
+    if (showReview) {
+      const bar = renderActionBar(entry, {
+        onDownloaded: () => {
+          state.doneFor = entry.ds.id;
+          refresh();
+        },
+      });
+      if (oldBar) oldBar.remove();
+      reviewEl.insertBefore(bar, reviewEl.firstChild);
+    } else if (oldBar) {
+      oldBar.remove();
     }
   }
 
   const activeIndex = entry
     ? Math.max(0, state.datasets.findIndex((e) => e.ds.id === entry.ds.id)) + 1
     : 0;
-  if ((showReview || showExport) && state.datasets.length > 1) {
+  if (showReview && state.datasets.length > 1) {
     const textEl = activeFile.querySelector('#active-file-text');
     if (textEl) {
       textEl.textContent =
-        (showExport ? 'Exporting: ' : 'Reviewing: ') +
-        entry.ds.name +
-        ' (' +
-        activeIndex +
-        ' of ' +
-        state.datasets.length +
-        ')';
+        'Reviewing: ' + entry.ds.name + ' (' + activeIndex + ' of ' + state.datasets.length + ')';
     }
     const switcher = activeFile.querySelector('#file-switcher');
     if (switcher) switcher.disabled = state.datasets.length <= 1;
     activeFile.hidden = false;
-    if (showExport && exportEl) {
-      exportEl.insertBefore(activeFile, exportEl.firstChild);
-    } else if (showReview) {
-      const reviewStepEl = document.getElementById('review-step');
-      if (reviewStepEl) reviewStepEl.insertBefore(activeFile, document.getElementById('file-bar'));
-    }
+    const reviewStepEl = document.getElementById('review-step');
+    if (reviewStepEl) reviewStepEl.insertBefore(activeFile, document.getElementById('file-bar'));
   } else {
     activeFile.hidden = true;
     activeFile.remove();
@@ -471,11 +399,23 @@ export function refresh() {
       const oldCheckBar = reviewStepEl && reviewStepEl.querySelector(':scope > #check-bar');
       if (oldCheckBar) oldCheckBar.remove();
       clear(body);
-      body.appendChild(renderReviewStep(entry, refresh));
-      // Lift the Check-these bar to the top of the Review step so it is the
-      // first keyboard stop after the stepper; the table keeps the full width.
-      const checkBar = body.querySelector('#check-bar');
-      if (checkBar && reviewStepEl) reviewStepEl.insertBefore(checkBar, reviewStepEl.firstChild);
+      if (showDone) {
+        body.appendChild(
+          renderDonePanel(entry, {
+            onBack: () => {
+              state.doneFor = null;
+              refresh();
+            },
+          })
+        );
+      } else {
+        body.appendChild(renderReviewStep(entry, refresh));
+        const checkBar = body.querySelector('#check-bar');
+        const bar = reviewStepEl && reviewStepEl.querySelector(':scope > #action-bar');
+        if (checkBar && reviewStepEl && bar) {
+          reviewStepEl.insertBefore(checkBar, bar.nextSibling);
+        }
+      }
     }
   }
 

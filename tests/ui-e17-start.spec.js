@@ -192,13 +192,18 @@ test('the notice link reaches the not-checked section', async ({ browser }) => {
   await page.getByTestId('notice-what-link').click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/about');
   await expect(page.getByTestId('screen-about')).toBeVisible();
-  const inViewport = await page.evaluate(() => {
-    const el = document.getElementById('not-checked');
-    if (!el) return false;
-    const r = el.getBoundingClientRect();
-    return r.top < window.innerHeight && r.bottom > 0;
-  });
-  expect(inViewport).toBe(true);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const el = document.getElementById('not-checked');
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          return r.top < window.innerHeight && r.bottom > 0;
+        }),
+      { message: 'the notice link scrolls the not-checked section into view' }
+    )
+    .toBe(true);
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
   await context.close();

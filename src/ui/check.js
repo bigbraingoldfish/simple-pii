@@ -272,11 +272,6 @@ function onDoneDownload() {
   })();
 }
 
-function onDoneExport() {
-  closeCheck();
-  if (checkHandlers && typeof checkHandlers.onExport === 'function') checkHandlers.onExport();
-}
-
 function renderDoneBlock() {
   return h(
     'div',
@@ -300,13 +295,13 @@ function renderDoneBlock() {
       h(
         'button',
         {
-          id: 'check-done-export',
-          'data-testid': 'check-done-export',
+          id: 'check-done-back',
+          'data-testid': 'check-done-back',
           type: 'button',
           class: 'btn btn-secondary',
-          onclick: onDoneExport,
+          onclick: () => closeCheck(),
         },
-        ['Go to Export']
+        ['Back to your data']
       ),
     ]
   );
@@ -482,12 +477,6 @@ export function syncCheckCounts(entry) {
       'aria-label',
       'Check these: ' + required + ' that must be decided, ' + optional + ' worth a look'
     );
-  }
-  const badge = document.getElementById('check-badge');
-  if (badge) {
-    badge.textContent = String(required);
-    badge.hidden = required === 0;
-    badge.setAttribute('data-danger', required > 0 ? 'true' : 'false');
   }
 }
 

@@ -206,7 +206,11 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   // ---------- save a restore key ----------
   await page.getByTestId('nav-clean').click();
   await expect(page.getByTestId('screen-clean')).toBeVisible();
-  await page.getByTestId('step-export').click();
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-clean').click(),
+  ]);
+  await expect(page.getByTestId('done-panel')).toBeVisible();
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
   await page.getByTestId('key-pass-1').fill(PASSPHRASE);

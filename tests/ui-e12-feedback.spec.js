@@ -162,10 +162,14 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   // ---------- (f) A dialog hides a showing toast ----------
   await page.evaluate(async () => window.__pii.reset());
   await page.evaluate(async () => window.__pii.loadSample('customers'));
-  await page.getByTestId('step-export').click();
   await page.getByTestId('copy-clean').click();
   await expect(page.getByTestId('toast')).toHaveText('Cleaned text copied.');
   await expect(page.getByTestId('toast')).toBeVisible();
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-clean').click(),
+  ]);
+  await expect(page.getByTestId('done-panel')).toBeVisible();
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
   await expect(page.getByTestId('toast')).toBeHidden();

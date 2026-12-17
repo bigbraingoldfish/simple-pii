@@ -111,7 +111,11 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   const customerName = await page2.evaluate(async () => window.__pii.restore('[NAME_1]').text);
   expect(customerName).not.toBe('Maria Gonzalez');
 
-  await page2.getByTestId('step-export').click();
+  await Promise.all([
+    page2.waitForEvent('download'),
+    page2.getByTestId('download-clean').click(),
+  ]);
+  await expect(page2.getByTestId('done-panel')).toBeVisible();
   await page2.getByTestId('save-key-open').click();
   await expect(page2.getByTestId('key-dialog')).toBeVisible();
   await page2.getByTestId('key-pass-1').fill(PASSPHRASE);

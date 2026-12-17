@@ -67,13 +67,13 @@ test('Restore explains itself and the empty file list is honest', async ({ brows
   await context.close();
 });
 
-test('two files: Review and Export name the active file', async ({ browser }) => {
+test('two files: Review names the active file', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await page.getByTestId('sample-tickets').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
 
-  await page.getByTestId('step-add').click();
+  await page.getByTestId('add-another').click();
   await page.getByTestId('sample-chats').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
 
@@ -89,14 +89,10 @@ test('two files: Review and Export name the active file', async ({ browser }) =>
   await page.getByTestId('file-switcher').click();
   await expect(page.locator('#file-bar-name')).toHaveText('support-tickets.csv');
 
-  await page.getByTestId('step-export').click();
-  await expect(page.getByTestId('export-step')).toBeVisible();
-  await expect(active).toContainText(/^Exporting: /);
-
   // ---------- dark theme keeps the same wayfinding ----------
   await page.getByTestId('theme-toggle').click();
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
-  await expect(active).toContainText(/^Exporting: /);
+  await expect(active).toContainText(/^Reviewing: /);
 
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('restore-heading')).toHaveText('Put real values back');

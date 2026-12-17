@@ -1,6 +1,6 @@
 // Review step: findings panel, columns panel, toolbar, and highlighted preview.
 import { h, clear, fmt } from './dom.js';
-import { R, state, setTreatment, setColumnMode, mustDecideCount } from './store.js';
+import { R, state, setTreatment, setColumnMode } from './store.js';
 import { tableShape, cellKey } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
@@ -402,31 +402,6 @@ function renderToolbar(entry) {
     },
   });
 
-  const decideCount = mustDecideCount(entry);
-  const goLabel =
-    decideCount > 0
-      ? 'Decide on ' + decideCount + (decideCount === 1 ? ' item' : ' items') + ' first'
-      : 'Next: Export';
-  const goExport = h(
-    'button',
-    {
-      id: 'go-export',
-      'data-testid': 'go-export',
-      type: 'button',
-      class: 'btn btn-primary',
-      'aria-label': decideCount > 0 ? goLabel + ', then export' : 'Next: Export',
-      onclick: () => {
-        const n = mustDecideCount(entry);
-        if (n > 0) {
-          if (stepHandlers && stepHandlers.onOpenCheck) stepHandlers.onOpenCheck();
-        } else if (stepHandlers && stepHandlers.onExport) {
-          stepHandlers.onExport();
-        }
-      },
-    },
-    [goLabel]
-  );
-
   const skipToTable = h(
     'button',
     {
@@ -454,7 +429,6 @@ function renderToolbar(entry) {
     ]),
     isTable ? h('label', { class: 'filter-label' }, [filter, ' Only rows with changes']) : null,
     h('span', { class: 'toolbar-spacer' }),
-    goExport,
   ]);
 }
 

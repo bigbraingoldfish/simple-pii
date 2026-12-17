@@ -116,6 +116,7 @@ export const state = {
   terms: [],
   modes: {},
   step: 'add',
+  doneFor: null,
   view: 'original',
   filterChanged: false,
   page: 1,
@@ -1167,6 +1168,7 @@ export function resetAll() {
   state.terms = [];
   state.modes = {};
   state.step = 'add';
+  state.doneFor = null;
   state.view = 'original';
   state.filterChanged = false;
   state.page = 1;

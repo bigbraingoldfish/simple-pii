@@ -118,7 +118,6 @@ async function ensureTheme(page, target) {
 async function resetToAdd(page) {
   await page.evaluate(async () => window.__pii.reset());
   await page.getByTestId('nav-clean').click();
-  await page.getByTestId('step-add').click();
   await expect(page.getByTestId('add-step')).toBeVisible();
 }
 
@@ -212,7 +211,7 @@ test('the tickets sample is cleaned in four clicks, in both themes', async ({ br
       clickCount += 1;
       await page.getByTestId('check-item').first().getByTestId('check-apply').click();
       await expect(page.getByTestId('check-done-download')).toBeVisible();
-      await expect(page.getByTestId('check-badge')).toBeHidden();
+      await expect(page.getByTestId('status-blocked')).toBeHidden();
 
       const doneBox = await inViewport(page, 'check-done-download');
       expect(doneBox.y, `${theme}: download button is inside the viewport`).toBeGreaterThanOrEqual(0);
@@ -252,12 +251,10 @@ test('every sample exports the engine bytes and restores to the original', async
     const { context, page, ...quiet } = await openTestPage(browser);
     try {
       await resetToAdd(page);
-      await page.getByTestId('step-add').click();
       await page.getByTestId(`sample-${key}`).click();
       await expect(page.getByTestId('review-step')).toBeVisible();
       await decideAll(page);
 
-      await page.getByTestId('step-export').click();
       const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('download-clean').click();
       const download = await downloadPromise;
@@ -331,11 +328,9 @@ test('no request leaves the page and no personal value is stored', async ({ brow
     ];
     for (const [key, file] of samples) {
       await resetToAdd(page);
-      await page.getByTestId('step-add').click();
       await page.getByTestId(`sample-${key}`).click();
       await expect(page.getByTestId('review-step')).toBeVisible();
       await decideAll(page);
-      await page.getByTestId('step-export').click();
       const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('download-clean').click();
       const download = await downloadPromise;
@@ -460,7 +455,7 @@ test("the round's controls are named and every dialog keeps focus and closes on 
       'check-panel',
       'check-close',
       'check-done-download',
-      'check-done-export',
+      'check-done-back',
       'download-clean',
     ];
     for (const testId of listed) {
@@ -490,7 +485,14 @@ test("the round's controls are named and every dialog keeps focus and closes on 
     await expect(page.getByTestId('settings-dialog')).toBeHidden();
     expect(await page.evaluate(async () => document.activeElement.id)).toBe('settings-open');
 
-    await page.getByTestId('step-export').click();
+    await decideAll(page);
+    if (!(await page.getByTestId('done-panel').isVisible())) {
+      await Promise.all([
+        page.waitForEvent('download'),
+        page.getByTestId('download-clean').click(),
+      ]);
+      await expect(page.getByTestId('done-panel')).toBeVisible();
+    }
     await page.getByTestId('save-key-open').click();
     await expect(page.getByTestId('key-dialog')).toBeVisible();
     for (let i = 0; i < 10; i += 1) {
@@ -549,7 +551,6 @@ test('contrast is at least 4.5 in both themes and the page never scrolls sideway
       await expect(page.getByTestId('review-step')).toBeVisible();
       await measure('Review ' + theme);
 
-      await page.getByTestId('step-export').click();
       await measure('Export ' + theme);
 
       await page.getByTestId('nav-restore').click();
@@ -563,11 +564,10 @@ test('contrast is at least 4.5 in both themes and the page never scrolls sideway
       for (const width of [900, 1280, 1440]) {
         await page.setViewportSize({ width, height: 800 });
         await page.getByTestId('nav-clean').click();
-        await page.getByTestId('step-add').click();
+        await page.getByTestId('add-another').click();
         await assertNoSidewaysScroll(page, `Add ${width}`);
-        await page.getByTestId('step-review').click();
+        await page.locator('[data-testid="file-item"][aria-current="true"]').click();
         await assertNoSidewaysScroll(page, `Review ${width}`);
-        await page.getByTestId('step-export').click();
         await assertNoSidewaysScroll(page, `Export ${width}`);
         await page.getByTestId('nav-restore').click();
         await assertNoSidewaysScroll(page, `Restore ${width}`);
@@ -593,7 +593,7 @@ async function assertNoSidewaysScroll(page, label) {
 
 test('the README describes the new path', async () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  expect(readme).toContain('Next: Export');
+  expect(readme).toContain('Go to it');
   expect(readme).toContain('Check these');
   expect(readme).toContain('npm start');
   expect(readme).toContain('http://localhost:4111');
