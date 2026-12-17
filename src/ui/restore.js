@@ -3,7 +3,8 @@
 import { h, clear } from './dom.js';
 import { R, state, sessionRestoreMap } from './store.js';
 import {
-  restoreText,
+  restoreReply,
+  replyMatches,
   restoreDocument,
   restoreMapFromEntries,
   nextOriginal,
@@ -230,7 +231,7 @@ export function mountRestoreScreen(root) {
 
   // ---------- Run-button availability ----------
 
-  const hasRestoreSource = () => state.session.byToken.size > 0 || Boolean(keyEntries);
+  const hasRestoreSource = () => sessionRestoreMap().size > 0 || Boolean(keyEntries);
   const syncRunState = () => {
     runButton.disabled = !hasRestoreSource() || textarea.value.trim().length === 0;
     if (hint) hint.hidden = !runButton.disabled;
@@ -285,27 +286,32 @@ export function mountRestoreScreen(root) {
     const map = mapForRestore();
     const text = textarea.value;
     const skip = state.session.reserved;
-    const result = restoreText(text, map, R, { skip });
+    const result = restoreReply(text, map, R, { skip });
+    const matches = replyMatches(text, R, { skip });
 
     clear(output);
-    const re = new RegExp(R.placeholderRe.source, 'g');
     const cursors = new Map();
     let last = 0;
-    for (const m of text.matchAll(re)) {
-      const token = m[0];
-      if (m.index > last) output.appendChild(document.createTextNode(text.slice(last, m.index)));
-      const original = nextOriginal(cursors, map, token);
-      if (original !== null && !(skip && skip.has(token))) {
-        output.appendChild(h('mark', { class: 'restore-hit', text: original }));
-      } else {
-        output.appendChild(document.createTextNode(token));
+    for (const match of matches) {
+      if (match.start > last) {
+        output.appendChild(document.createTextNode(text.slice(last, match.start)));
       }
-      last = m.index + token.length;
+      if (map.has(match.token)) {
+        const original = nextOriginal(cursors, map, match.token);
+        if (original !== null) {
+          output.appendChild(h('mark', { class: 'restore-hit', text: String(original) }));
+        } else {
+          output.appendChild(document.createTextNode(match.raw));
+        }
+      } else {
+        output.appendChild(document.createTextNode(match.raw));
+      }
+      last = match.end;
     }
     if (last < text.length) output.appendChild(document.createTextNode(text.slice(last)));
 
     stats.textContent =
-      'Restored ' + result.restored + (result.restored === 1 ? ' placeholder.' : ' placeholders.');
+      'Restored ' + result.filled + (result.filled === 1 ? ' placeholder.' : ' placeholders.');
     stats.hidden = false;
 
     if (result.unknown.length > 0) {
@@ -372,7 +378,7 @@ export function refreshRestore() {
   if (!label) return;
   const span = label.querySelector('.map-session-text');
   if (!span) return;
-  const n = state.session.byToken.size;
+  const n = sessionRestoreMap().size;
   span.textContent = 'This tab: ' + n + (n === 1 ? ' placeholder' : ' placeholders');
 
   const keyLabelEl = document.getElementById('map-key');

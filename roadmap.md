@@ -892,7 +892,7 @@
   - **How we'll check:** run `npx playwright test tests/int-e4-leak.spec.js`, expect exit code 0; the test generates five files with a known list of planted values, cleans them in the engine and on the page, searches every output and store for those values, and restores each file.
   - **If this fails, the user sees:** A value the tool claims to remove is still in a cleaned file or a report.
 
-- [ ] `CORE-E13` | CRITICAL | Restore engine: only output placeholders enter a source, replies are matched when the AI rewrote a placeholder, and replies from another file are flagged (branch: `phase/core-e13`)
+- [x] `CORE-E13` | CRITICAL | Restore engine: only output placeholders enter a source, replies are matched when the AI rewrote a placeholder, and replies from another file are flagged (branch: `phase/core-e13`)
 
   > Test: In a Node shell, call `restoreReply("Call [Name_1] about [NAME_40]", map, R)` with a map holding NAME_1 to NAME_17 and confirm `filled` is 1, `normalized` lists `[Name_1]`, `unknown` lists `[NAME_40]` and `mismatch` is true.
 

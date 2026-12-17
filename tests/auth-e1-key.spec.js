@@ -97,6 +97,9 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await decidePending(page, 'NAME', 'ignore');
   await decidePending(page, 'NAME', 'ignore');
 
+  const cleaned = await page.evaluate(() => window.__pii.output());
+  expect(cleaned.ok).toBe(true);
+
   await page.getByTestId('step-export').click();
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
@@ -134,9 +137,20 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   }
   const decrypted = await decryptKey(fs.readFileSync(keyPath, 'utf8'), PASSPHRASE);
   const keyTokens = [...new Set(decrypted.map((e) => e[0]))];
-  expect(keyTokens).toEqual(placeholders.map(([token]) => token));
-  for (const [token, value] of placeholders) {
-    expect(decrypted.find((e) => e[0] === token)[1]).toBe(value);
+  const sourceTokens = [
+    ...new Set(
+      (cleaned.text.match(/\[[A-Z]+_\d+\]/g) || []).filter((t) =>
+        placeholders.some(([token]) => token === t)
+      )
+    ),
+  ];
+  expect(sourceTokens.length).toBe(70);
+  expect(keyTokens.slice().sort()).toEqual(sourceTokens.slice().sort());
+  for (const token of keyTokens) {
+    const values = decrypted.filter((e) => e[0] === token).map((e) => e[1]);
+    const ph = placeholders.find(([t]) => t === token);
+    expect(ph).toBeTruthy();
+    expect(values[0]).toBe(ph[1]);
   }
 
   expect((await page.evaluate(() => window.__pii.report())).restoreKeySaved).toBe(true);
@@ -169,7 +183,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await page2.getByTestId('key-pass').fill(PASSPHRASE);
   await page2.getByTestId('key-unlock').click();
   await expect(page2.getByTestId('key-status')).toHaveText(
-    'Unlocked 73 placeholders from simple-pii-restore-key.json.'
+    'Unlocked 70 placeholders from simple-pii-restore-key.json.'
   );
   await expect(page2.locator('#map-key-radio')).toBeChecked();
   await expect(page2.getByTestId('map-key')).toHaveAttribute('aria-disabled', 'false');
