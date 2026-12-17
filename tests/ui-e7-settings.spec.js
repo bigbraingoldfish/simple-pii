@@ -29,7 +29,7 @@ function expectClean(consoleErrors, pageErrors, requests) {
 }
 
 async function readStoredChoices(page) {
-  return page.evaluate((key) => {
+  return page.evaluate(async (key) => {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     try {
@@ -75,13 +75,14 @@ test('treatments and column modes survive a reload without storing any values', 
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('screen-clean')).toBeVisible();
 
   await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
   await page
     .locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
     .selectOption('SKIP');
+  await page.evaluate(() => window.__pii.whenIdle());
 
   const stored = await readStoredChoices(page);
   expect(stored).not.toBeNull();
@@ -95,9 +96,9 @@ test('treatments and column modes survive a reload without storing any values', 
 
   await page.reload();
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  expect(await page.evaluate(() => window.__pii.treatments().EMAIL)).toBe('mask');
+  expect(await page.evaluate(async () => window.__pii.treatments().EMAIL)).toBe('mask');
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(
     page.locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
   ).toHaveValue('SKIP');
@@ -115,7 +116,7 @@ test('treatments and column modes survive a reload without storing any values', 
 test('remembering off does not keep new choices', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
 
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('remember-toggle')).toBeChecked();
@@ -129,8 +130,8 @@ test('remembering off does not keep new choices', async ({ browser }) => {
 
   await page.reload();
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  expect(await page.evaluate(() => window.__pii.treatments().PHONE)).not.toBe('remove');
-  expect(await page.evaluate(() => window.__pii.treatments().PHONE)).toBe('placeholder');
+  expect(await page.evaluate(async () => window.__pii.treatments().PHONE)).not.toBe('remove');
+  expect(await page.evaluate(async () => window.__pii.treatments().PHONE)).toBe('placeholder');
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -141,7 +142,7 @@ test('rules export writes treatments, columns, and optional terms', async ({
 }, testInfo) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
   await page
     .locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
@@ -164,7 +165,7 @@ test('rules export writes treatments, columns, and optional terms', async ({
   });
 
   await page.getByTestId('rules-include-terms').check();
-  await page.evaluate(() => window.__pii.addTerm('SPRING25'));
+  await page.evaluate(async () => await window.__pii.addTerm('SPRING25'));
 
   const withTerms = await readRulesDownload(
     page,
@@ -187,7 +188,7 @@ test('rules export writes treatments, columns, and optional terms', async ({
 test('rules import validates the file and applies allowed choices', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.getByTestId('settings-open').click();
 
   const rulesFile = {
@@ -206,8 +207,8 @@ test('rules import validates the file and applies allowed choices', async ({ bro
   await expect(page.getByTestId('rules-status')).toHaveText(
     'Loaded rules: 1 treatment, 1 column, 1 term.'
   );
-  expect(await page.evaluate(() => window.__pii.treatments().NAME)).toBe('mask');
-  expect(await page.evaluate(() => window.__pii.treatments().CARD_NUMBER)).toBe('mask');
+  expect(await page.evaluate(async () => window.__pii.treatments().NAME)).toBe('mask');
+  expect(await page.evaluate(async () => window.__pii.treatments().CARD_NUMBER)).toBe('mask');
   await expect(
     page.locator('[data-testid="column-mode"][aria-label="How to handle Phone"]')
   ).toHaveValue('SKIP');
@@ -230,7 +231,7 @@ test('clearing saved data removes every key and shows the first-visit notice aga
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
   expect((await readStoredChoices(page)).parsed.treatments.EMAIL).toBe('mask');
 
@@ -241,11 +242,11 @@ test('clearing saved data removes every key and shows the first-visit notice aga
   await expect(page.getByTestId('rules-status')).toHaveText('Saved choices cleared.');
 
   expect(
-    await page.evaluate(() =>
+    await page.evaluate(async () =>
       Object.keys(localStorage).filter((key) => key.startsWith('simple-pii:'))
     )
   ).toEqual([]);
-  expect(await page.evaluate(() => window.__pii.treatments().EMAIL)).toBe('placeholder');
+  expect(await page.evaluate(async () => window.__pii.treatments().EMAIL)).toBe('placeholder');
   await expect(page.getByTestId('remember-toggle')).not.toBeChecked();
 
   await page.goto(ORIGIN);
@@ -259,27 +260,29 @@ test('clearing saved data removes every key and shows the first-visit notice aga
 test('reset() keeps the saved choices and the remember-off choice', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
+  await page.evaluate(() => window.__pii.whenIdle());
   await page
     .locator('[data-testid="column-mode"][aria-label="How to handle Agent"]')
     .selectOption('SKIP');
+  await page.evaluate(() => window.__pii.whenIdle());
 
   const stored = await readStoredChoices(page);
   expect(stored.parsed).toEqual({ treatments: { EMAIL: 'mask' }, columns: { agent: 'SKIP' } });
 
-  await page.evaluate(() => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.reset());
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
 
   // The saved choices survive the reset and are still in storage untouched.
-  expect(await page.evaluate(() => window.__pii.treatments().EMAIL)).toBe('mask');
+  expect(await page.evaluate(async () => window.__pii.treatments().EMAIL)).toBe('mask');
   expect((await readStoredChoices(page)).parsed).toEqual({
     treatments: { EMAIL: 'mask' },
     columns: { agent: 'SKIP' },
   });
 
   // Load the sample again: the saved column mode still applies.
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('saved-choices-note')).toHaveText(
     'Used your saved choices for 1 column.'
   );
@@ -291,14 +294,14 @@ test('reset() keeps the saved choices and the remember-off choice', async ({ bro
   await page.getByTestId('settings-open').click();
   await page.getByTestId('remember-toggle').uncheck();
   await page.getByTestId('settings-close').click();
-  await page.evaluate(() => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.reset());
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('remember-toggle')).not.toBeChecked();
   await page.getByTestId('settings-close').click();
 
   // With remembering off, a new treatment change is not persisted.
   const before = (await readStoredChoices(page)).raw;
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.locator('[data-testid="treatment-select"][data-type="PHONE"]').selectOption('remove');
   expect((await readStoredChoices(page)).raw).toBe(before);
 

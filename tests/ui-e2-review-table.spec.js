@@ -43,7 +43,7 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   // (1) Findings panel
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('findings-summary')).toHaveText('119 items in 17 types');
 
   const expectedTypes = Object.keys(tickets.counts);
@@ -77,14 +77,14 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(119);
   await expect(page.locator('[data-testid="hl"][data-status="pending"]')).toHaveCount(3);
 
-  const cellMarks = await page.evaluate(() =>
+  const cellMarks = await page.evaluate(async () =>
     Array.from(
       document.querySelectorAll('#grid td[data-row="1"][data-col="7"] [data-testid="hl"]')
     ).map((el) => el.dataset.type)
   );
   expect(cellMarks).toEqual(['CARD_NUMBER', 'CARD_EXPIRY', 'CARD_CVV', 'NAME']);
 
-  const markAttrs = await page.evaluate(() =>
+  const markAttrs = await page.evaluate(async () =>
     Array.from(document.querySelectorAll('[data-testid="hl"]')).every(
       (el) => el.getAttribute('tabindex') === '0' && el.getAttribute('role') === 'button'
     )
@@ -98,17 +98,19 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page
     .locator('[data-testid="treatment-select"][data-type="EMAIL"]')
     .selectOption('mask');
+  await page.evaluate(() => window.__pii.whenIdle());
   expect(await cellText(page, 1, 4)).toBe('m***@example.com');
-  expect(await page.evaluate(() => window.__pii.treatments().EMAIL)).toBe('mask');
+  expect(await page.evaluate(async () => window.__pii.treatments().EMAIL)).toBe('mask');
 
   await page
     .locator('[data-testid="treatment-select"][data-type="EMAIL"]')
     .selectOption('placeholder');
+  await page.evaluate(() => window.__pii.whenIdle());
   expect(await cellText(page, 1, 4)).toBe('[EMAIL_1]');
 
   // The export API now applies the export gate: resolve the uncertain card
   // number the tickets sample ships with before reading the cleaned text.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const restricted = [
       'SECRET',
       'GIFT_CARD',
@@ -122,17 +124,17 @@ test('the Review step lists findings, shows highlights, and follows treatments',
     ];
     for (const d of window.__pii.detections()) {
       if (d.status === 'pending' && restricted.includes(d.type)) {
-        window.__pii.decide(d.id, 'apply');
+        await window.__pii.decide(d.id, 'apply');
       }
     }
   });
 
-  expect(await page.evaluate(() => window.__pii.output().text)).toContain('[EMAIL_1]');
-  expect(await page.evaluate(() => window.__pii.output().name)).toBe('support-tickets-clean.csv');
+  expect(await page.evaluate(async () => window.__pii.output().text)).toContain('[EMAIL_1]');
+  expect(await page.evaluate(async () => window.__pii.output().name)).toBe('support-tickets-clean.csv');
 
   // (4) Columns panel
   await expect(page.locator('[data-testid="column-row"]')).toHaveCount(11);
-  const chips = await page.evaluate(() =>
+  const chips = await page.evaluate(async () =>
     Object.fromEntries(
       Array.from(document.querySelectorAll('[data-testid="column-row"]')).map((el) => [
         el.dataset.col,
@@ -148,14 +150,16 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   for (const col of scannedAsText) expect(chips[col]).toBe('Scanned as text');
 
   await page.locator('[data-testid="column-mode"][data-col="8"]').selectOption('SKIP');
-  expect(await page.evaluate(() => window.__pii.summary().detected)).toBe(95);
+  await page.evaluate(() => window.__pii.whenIdle());
+  expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(95);
   await expect(page.locator('#grid td[data-col="8"] [data-testid="hl"]')).toHaveCount(0);
 
   await page.locator('[data-testid="column-mode"][data-col="8"]').selectOption('auto');
-  expect(await page.evaluate(() => window.__pii.summary().detected)).toBe(119);
+  await page.evaluate(() => window.__pii.whenIdle());
+  expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(119);
 
   // (5) Row filter
-  await page.evaluate(() =>
+  await page.evaluate(async () =>
     window.__pii.loadText('f.csv', 'id,note\n1,hello\n2,call 312-555-0148\n3,fine\n')
   );
   await page.getByTestId('filter-changed').check();
@@ -163,7 +167,7 @@ test('the Review step lists findings, shows highlights, and follows treatments',
 
   // (6) Paging through 120 rows
   const rows120 = 'id,note\n' + Array.from({ length: 120 }, (_, i) => `${i + 1},row ${i + 1}`).join('\n') + '\n';
-  await page.evaluate((text) => window.__pii.loadText('big.csv', text), rows120);
+  await page.evaluate(async (text) => window.__pii.loadText('big.csv', text), rows120);
   await expect(page.getByTestId('page-info')).toHaveText('Rows 1\u201350 of 120');
   await page.getByTestId('page-next').click();
   await expect(page.getByTestId('page-info')).toHaveText('Rows 51\u2013100 of 120');
@@ -172,22 +176,24 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await expect(page.getByTestId('page-next')).toBeDisabled();
 
   // (7) Header toggle
-  await page.evaluate(() => window.__pii.loadText('two.csv', 'jane@example.com,Jane\nbob@example.com,Bob\n'));
+  await page.evaluate(async () => window.__pii.loadText('two.csv', 'jane@example.com,Jane\nbob@example.com,Bob\n'));
   await expect(page.getByTestId('header-toggle')).not.toBeChecked();
-  expect(await page.evaluate(() => window.__pii.detections().length)).toBe(4);
+  expect(await page.evaluate(async () => window.__pii.detections().length)).toBe(4);
   await page.getByTestId('header-toggle').check();
+  await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('page-info')).toHaveText('Rows 1\u20131 of 1');
 
   // (8) Delimiter select
-  await page.evaluate(() => window.__pii.loadText('semi.csv', 'a;b\n1;2\n'));
+  await page.evaluate(async () => window.__pii.loadText('semi.csv', 'a;b\n1;2\n'));
   await expect(page.getByTestId('delimiter-select')).toHaveValue(';');
   await expect(page.locator('[data-testid="column-row"]')).toHaveCount(2);
   await page.getByTestId('delimiter-select').selectOption(',');
+  await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.locator('[data-testid="column-row"]')).toHaveCount(1);
 
   // (9) Layout: the table takes the full width and the panels sit above it
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('panel-toggle-findings')).toBeVisible();
   await expect(page.locator('#findings-panel .panel-body')).toBeHidden();
   await expect(page.locator('#columns-panel .panel-body')).toBeHidden();
@@ -198,7 +204,7 @@ test('the Review step lists findings, shows highlights, and follows treatments',
 
   for (const width of [1440, 1280, 1100, 900]) {
     await page.setViewportSize({ width, height: 800 });
-    const metrics = await page.evaluate(() => {
+    const metrics = await page.evaluate(async () => {
       const panel = document.querySelector('[data-testid="findings-panel"]').getBoundingClientRect();
       const grid = document.querySelector('[data-testid="grid"]').getBoundingClientRect();
       const selects = [...document.querySelectorAll('[data-testid="column-mode"]')];

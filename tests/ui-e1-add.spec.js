@@ -50,7 +50,7 @@ test('first-visit notice traps focus, ignores Escape, and remembers acknowledgem
   expect(await paragraphs.allTextContents()).toEqual(rules.notices.notice.paragraphs);
 
   for (let i = 0; i < 6; i += 1) await page.keyboard.press('Tab');
-  const focused = await page.evaluate(() => {
+  const focused = await page.evaluate(async () => {
     const el = document.activeElement;
     if (!el) return null;
     const modalEl = document.getElementById('notice-modal');
@@ -67,7 +67,7 @@ test('first-visit notice traps focus, ignores Escape, and remembers acknowledgem
 
   await page.getByTestId('notice-ack').click();
   await expect(modal).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('simple-pii:notice:v1'))).toBe('1');
+  expect(await page.evaluate(async () => localStorage.getItem('simple-pii:notice:v1'))).toBe('1');
 
   await page.reload();
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
@@ -80,7 +80,7 @@ test('Add step shows the drop zone, samples, and trust strip without network use
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  expect(await page.evaluate(() => window.__pii.ready)).toBe(true);
+  expect(await page.evaluate(async () => window.__pii.ready)).toBe(true);
   await expect(page.getByTestId('dropzone')).toBeVisible();
   await expect(page.getByTestId('choose-file')).toBeVisible();
   await expect(page.getByTestId('paste-open')).toBeVisible();
@@ -121,10 +121,10 @@ test('the Support tickets sample loads and opens Review', async ({ browser }) =>
   await expect(page.getByTestId('file-bar')).toContainText('support-tickets.csv');
   await expect(page.getByTestId('file-bar')).toContainText('24 rows \u00b7 11 columns');
 
-  expect(await page.evaluate(() => window.__pii.datasets())).toEqual([
+  expect(await page.evaluate(async () => window.__pii.datasets())).toEqual([
     { id: 'f1', name: 'support-tickets.csv', kind: 'csv', rows: 24, columns: 11 },
   ]);
-  const summary = await page.evaluate(() => window.__pii.summary());
+  const summary = await page.evaluate(async () => window.__pii.summary());
   expect(summary.detected).toBe(119);
   expect(summary.byType.EMAIL).toBe(26);
   await context.close();
@@ -138,11 +138,11 @@ test('a second file is added and stays selectable', async ({ browser }) => {
   await upload(page, 'customer-list.csv', sampleBuffer('customer-list.csv'));
   await expect(page.getByTestId('file-item')).toHaveCount(2);
   await expect(page.getByTestId('file-item').nth(1)).toContainText('customer-list.csv');
-  expect(await page.evaluate(() => window.__pii.summary().detected)).toBe(102);
-  expect(await page.evaluate(() => window.__pii.active())).toBe('f2');
+  expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(102);
+  expect(await page.evaluate(async () => window.__pii.active())).toBe('f2');
 
   await page.getByTestId('file-item').first().click();
-  expect(await page.evaluate(() => window.__pii.summary().detected)).toBe(119);
+  expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(119);
   await context.close();
 });
 
@@ -159,7 +159,7 @@ test('pasting text loads a text file with the expected findings', async ({ brows
   await expect(page.getByTestId('file-item').first()).toContainText('pasted-text.txt', {
     timeout: 15000,
   });
-  const found = await page.evaluate(() =>
+  const found = await page.evaluate(async () =>
     window.__pii.detections().map((d) => ({ type: d.type, value: d.value }))
   );
   expect(found).toContainEqual({ type: 'NAME', value: 'Jane' });
@@ -203,7 +203,7 @@ test('an unclosed quote is reported with its line and opens as plain text', asyn
   await page.getByTestId('open-as-text').click();
   await expect(page.getByTestId('file-item')).toHaveCount(1);
   await expect(page.getByTestId('file-item').first()).toContainText('broken.csv');
-  const datasets = await page.evaluate(() => window.__pii.datasets());
+  const datasets = await page.evaluate(async () => window.__pii.datasets());
   expect(datasets[0].kind).toBe('text');
   await context.close();
 });
@@ -244,11 +244,11 @@ test('removing a file and resetting the tab both work', async ({ browser }) => {
   await page.getByTestId('sample-tickets').click();
   await expect(page.getByTestId('file-item')).toHaveCount(1);
 
-  await page.evaluate(() => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.reset());
   await expect(page.getByTestId('file-item')).toHaveCount(0);
   await expect(page.getByTestId('add-step')).toBeVisible();
 
-  const loaded = await page.evaluate(() => window.__pii.loadText('x.csv', 'a,b\n1,2\n'));
+  const loaded = await page.evaluate(async () => window.__pii.loadText('x.csv', 'a,b\n1,2\n'));
   expect(loaded).toEqual({ id: 'f1', kind: 'csv', rows: 1, columns: 2 });
   await context.close();
 });
@@ -256,13 +256,13 @@ test('removing a file and resetting the tab both work', async ({ browser }) => {
 test('the Add step does not scroll sideways or react to stray keys', async ({ browser }) => {
   const { context, page } = await openTestPage(browser, { viewport: { width: 900, height: 800 } });
 
-  const scroll = await page.evaluate(() => ({
+  const scroll = await page.evaluate(async () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
   expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
 
-  const before = await page.evaluate(() => ({
+  const before = await page.evaluate(async () => ({
     active: window.__pii.active(),
     files: document.querySelectorAll('[data-testid="file-item"]').length,
     reviewHidden: document.getElementById('review-step').hidden,
@@ -272,7 +272,7 @@ test('the Add step does not scroll sideways or react to stray keys', async ({ br
   await page.keyboard.press('F2');
   await page.keyboard.press('Escape');
 
-  const after = await page.evaluate(() => ({
+  const after = await page.evaluate(async () => ({
     active: window.__pii.active(),
     files: document.querySelectorAll('[data-testid="file-item"]').length,
     reviewHidden: document.getElementById('review-step').hidden,

@@ -23,6 +23,7 @@ import {
   UNLOAD_GUARD,
 } from './store.js';
 import { renderReviewStep, setReviewStepHandlers } from './review.js';
+import { withUpdate, cancelCurrentUpdate } from './update.js';
 import { mountCheckPanel, syncCheck, openCheck, syncCheckCounts, setCheckHandlers } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
 import { maybeStartTour } from './tour.js';
@@ -489,8 +490,11 @@ function renderFileBarControls(entry) {
       id: 'delimiter-select',
       'data-testid': 'delimiter-select',
       'aria-label': 'Delimiter',
-      onchange: (e) => {
-        setDelimiter(entry, e.target.value);
+      onchange: async (e) => {
+        const value = e.target.value;
+        await withUpdate(entry.ds.name, ({ onProgress }) =>
+          setDelimiter(entry, value, { onProgress })
+        );
         refresh();
       },
     },
@@ -503,8 +507,11 @@ function renderFileBarControls(entry) {
     id: 'header-toggle',
     'data-testid': 'header-toggle',
     checked: Boolean(ds.header),
-    onchange: (e) => {
-      setHeaderOverride(entry, e.target.checked);
+    onchange: async (e) => {
+      const checked = e.target.checked;
+      await withUpdate(entry.ds.name, ({ onProgress }) =>
+        setHeaderOverride(entry, checked, { onProgress })
+      );
       refresh();
     },
   });
@@ -621,6 +628,7 @@ function onOpenAsText() {
 
 function onCancel() {
   if (controller) controller.abort();
+  cancelCurrentUpdate();
 }
 
 function applyFirstVisitNotice() {

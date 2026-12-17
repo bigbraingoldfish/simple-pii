@@ -294,23 +294,30 @@ export function closePasteDialog() {
   refs.paste.hidden = true;
 }
 
-export function showProgress({ name, bytes } = {}) {
+export function showProgress({ name, bytes, mode = 'checking' } = {}) {
   if (!refs.progress) return;
   refs.progressName = name || '';
+  refs.progressMode = mode;
   refs.progress.hidden = false;
   refs.progress.setAttribute('aria-valuenow', '0');
+  refs.progress.classList.toggle('progress-update', mode === 'updating');
+  const prefix = mode === 'updating' ? 'Updating ' : 'Checking ';
   if (refs.progressText) {
-    refs.progressText.textContent = 'Checking ' + refs.progressName + '\u2026 0%';
+    refs.progressText.textContent = prefix + refs.progressName + '\u2026 0%';
   }
-  if (refs.largeNote) refs.largeNote.hidden = !(Number(bytes) >= 5242880);
+  if (refs.largeNote) {
+    if (mode === 'updating') refs.largeNote.hidden = true;
+    else refs.largeNote.hidden = !(Number(bytes) >= 5242880);
+  }
 }
 
 export function updateProgress(fraction) {
   if (!refs.progress) return;
   const pct = Math.max(0, Math.min(100, Math.round((Number(fraction) || 0) * 100)));
   refs.progress.setAttribute('aria-valuenow', String(pct));
+  const prefix = refs.progressMode === 'updating' ? 'Updating ' : 'Checking ';
   if (refs.progressText) {
-    refs.progressText.textContent = 'Checking ' + (refs.progressName || '') + '\u2026 ' + pct + '%';
+    refs.progressText.textContent = prefix + (refs.progressName || '') + '\u2026 ' + pct + '%';
   }
 }
 

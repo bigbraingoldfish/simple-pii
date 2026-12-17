@@ -35,6 +35,25 @@ export function decisionKey(d) {
   return [d.row ?? '', d.col ?? '', d.start, d.end, d.type].join(':');
 }
 
+export function cellKey(row, col) {
+  return String(row) + '\u0000' + String(col);
+}
+
+export function buildCellIndex(detections) {
+  const map = new Map();
+  for (const d of detections || []) {
+    if (d.row == null || d.col == null) continue;
+    const key = cellKey(d.row, d.col);
+    let list = map.get(key);
+    if (!list) {
+      list = [];
+      map.set(key, list);
+    }
+    list.push(d);
+  }
+  return map;
+}
+
 // Append without spreading an array into a call: spreading a large item list
 // throws RangeError once a chunk or a row set produces more than ~65,000 args.
 function pushAll(target, items) {
@@ -714,10 +733,12 @@ export function scanDataset(ds, opts = {}, R) {
     }
   }
   finalizeDetections(detections, opts, R);
+  const byCell = buildCellIndex(detections);
   return {
     detections,
     columns,
     nonEnglish: collectNonEnglish(ds, columns, R),
+    byCell,
   };
 }
 
@@ -798,9 +819,11 @@ export async function scanAsync(
 
   emit(1, true);
   finalizeDetections(detections, opts, R);
+  const byCell = buildCellIndex(detections);
   return {
     detections,
     columns,
     nonEnglish: collectNonEnglish(ds, columns, R),
+    byCell,
   };
 }

@@ -2,6 +2,7 @@
 import { h, clear } from './dom.js';
 import { R, addTerm, removeTerm, termsSnapshot, activeEntry } from './store.js';
 import { hideToast } from './toast.js';
+import { withUpdate } from './update.js';
 
 const TERM_TYPES = [
   ['Other', 'TERM'],
@@ -70,8 +71,10 @@ export function syncTermList() {
             'data-testid': 'term-remove',
             type: 'button',
             'aria-label': 'Remove term ' + term.text,
-            onclick: () => {
-              removeTerm(term.text);
+            onclick: async () => {
+              await withUpdate(activeEntry()?.ds.name || 'this file', ({ onProgress }) =>
+                removeTerm(term.text, { onProgress })
+              );
               syncTermList();
               if (typeof refreshFn === 'function') refreshFn();
             },
@@ -130,10 +133,13 @@ export function mountTermDialog(options = {}) {
       'data-testid': 'term-add',
       type: 'button',
       disabled: true,
-      onclick: () => {
-        const text = textInput.value;
-        if (!text.trim()) return;
-        addTerm(text, typeSelect.value);
+      onclick: async () => {
+        const text = textInput.value.trim();
+        if (!text) return;
+        const type = typeSelect.value;
+        await withUpdate(activeEntry()?.ds.name || 'this file', ({ onProgress }) =>
+          addTerm(text, type, { onProgress })
+        );
         textInput.value = '';
         textInput.setSelectionRange(0, 0);
         textInput.focus();

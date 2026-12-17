@@ -177,17 +177,17 @@ test('no personal value reaches a report, storage or the rules file', async ({
   if (!(await remember.isChecked())) await remember.check();
   await page.getByTestId('settings-close').click();
 
-  const columnPath = await page.evaluate((email) => {
+  const columnPath = await page.evaluate(async (email) => {
     const entry = window.__pii.datasets()[0];
     const cols = window.__pii.columns(entry.id);
     const found = cols.find((c) => String(c.index).includes(email));
     return found ? found.index : null;
   }, EMAIL);
   expect(columnPath).toBe('owners.' + EMAIL + '.role');
-  await page.evaluate((p) => window.__pii.setColumnMode(p, 'SKIP'), columnPath);
+  await page.evaluate(async (p) => await window.__pii.setColumnMode(p, 'SKIP'), columnPath);
 
   // A non-personal change so the rules file is worth exporting.
-  await page.evaluate(() => window.__pii.setTreatment('PHONE', 'mask'));
+  await page.evaluate(async () => await window.__pii.setTreatment('PHONE', 'mask'));
   await page.getByTestId('step-export').click();
   await expect(page.getByTestId('report-preview')).toBeVisible();
   const previewText = await page.getByTestId('report-preview').innerText();
@@ -221,7 +221,7 @@ test('no personal value reaches a report, storage or the rules file', async ({
   const rulesText = fs.readFileSync(rulesPath, 'utf8');
   await page.getByTestId('settings-close').click();
 
-  const storage = await page.evaluate(() =>
+  const storage = await page.evaluate(async () =>
     Object.entries(localStorage).map(([k, v]) => k + '=' + v)
   );
 
@@ -233,7 +233,7 @@ test('no personal value reaches a report, storage or the rules file', async ({
   }
   expect(jsonReportText).toContain('[redacted field 1]');
   expect(mdReportText).toContain('[redacted field 1]');
-  const columns = await page.evaluate((email) =>
+  const columns = await page.evaluate(async (email) =>
     window.__pii.columns().find((c) => String(c.index).includes(email)), EMAIL);
   expect(columns.mode).toBe('SKIP');
 
@@ -252,7 +252,7 @@ test('__pii.output applies the export gate and the API takes a dataset id', asyn
   await page.getByTestId('paste-submit').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
 
-  const blocked = await page.evaluate(() => window.__pii.output());
+  const blocked = await page.evaluate(async () => window.__pii.output());
   expect(blocked.ok).toBe(false);
   expect(blocked.code).toBe('EXPORT_BLOCKED');
   expect(blocked.text).toBeNull();
@@ -260,54 +260,54 @@ test('__pii.output applies the export gate and the API takes a dataset id', asyn
   expect(blockedText).not.toContain('4732183943471922');
   expect(blockedText).not.toContain('4732 1839 4347 1922');
 
-  const pendingId = await page.evaluate(() => {
+  const pendingId = await page.evaluate(async () => {
     const d = window.__pii.detections().find((x) => x.type === 'CARD_NUMBER');
     return d ? d.id : null;
   });
   expect(pendingId).not.toBeNull();
-  await page.evaluate((id) => window.__pii.decide(id, 'apply'), pendingId);
+  await page.evaluate(async (id) => await window.__pii.decide(id, 'apply'), pendingId);
 
-  const allowed = await page.evaluate(() => window.__pii.output());
+  const allowed = await page.evaluate(async () => window.__pii.output());
   expect(allowed.ok).toBe(true);
   expect(typeof allowed.text).toBe('string');
   expect(allowed.text.length).toBeGreaterThan(0);
 
   // ---------- dataset ids ----------
-  const firstId = await page.evaluate(() => window.__pii.loadSample('tickets').then((r) => r.id));
-  const secondId = await page.evaluate(() =>
+  const firstId = await page.evaluate(async () => window.__pii.loadSample('tickets').then((r) => r.id));
+  const secondId = await page.evaluate(async () =>
     window.__pii.loadSample('customers').then((r) => r.id)
   );
   expect(firstId).not.toBe(secondId);
 
   // The tickets sample ships an uncertain card number: decide it, as a person
   // would in Check these, then the gate opens.
-  await page.evaluate((id) => {
+  await page.evaluate(async (id) => {
     for (const d of window.__pii.detections(id)) {
-      if (d.status === 'pending') window.__pii.decide(d.id, 'apply', id);
+      if (d.status === 'pending') await window.__pii.decide(d.id, 'apply', id);
     }
   }, firstId);
 
-  const gateForFirst = await page.evaluate((id) => window.__pii.canExport(id), firstId);
+  const gateForFirst = await page.evaluate(async (id) => window.__pii.canExport(id), firstId);
   expect(gateForFirst).toEqual({ ok: true, mustDecide: 0 });
 
-  const exported = await page.evaluate((id) => window.__pii.exportCleaned(id), firstId);
+  const exported = await page.evaluate(async (id) => window.__pii.exportCleaned(id), firstId);
   expect(exported.name).toBe('support-tickets-clean.csv');
 
-  const activeGate = await page.evaluate((id) => ({
+  const activeGate = await page.evaluate(async (id) => ({
     byId: window.__pii.canExport(id),
     active: window.__pii.canExport(),
     activeId: window.__pii.active(),
   }), firstId);
   expect(activeGate.active).toEqual(activeGate.byId);
 
-  const before = await page.evaluate((ids) => ({
+  const before = await page.evaluate(async (ids) => ({
     first: window.__pii.columns(ids.first).map((c) => c.mode),
     second: window.__pii.columns(ids.second).map((c) => c.mode),
   }), { first: firstId, second: secondId });
 
-  await page.evaluate((id) => window.__pii.setColumnMode('10', 'SKIP', id), firstId);
+  await page.evaluate(async (id) => await window.__pii.setColumnMode('10', 'SKIP', id), firstId);
 
-  const after = await page.evaluate((ids) => ({
+  const after = await page.evaluate(async (ids) => ({
     first: window.__pii.columns(ids.first).map((c) => c.mode),
     second: window.__pii.columns(ids.second).map((c) => c.mode),
   }), { first: firstId, second: secondId });

@@ -17,12 +17,12 @@ async function openTestPage(browser, viewport = { width: 1280, height: 720 }) {
 
 async function decideAllMustDecide(page) {
   for (let i = 0; i < 3; i += 1) {
-    const must = await page.evaluate(() => window.__pii.canExport().mustDecide);
+    const must = await page.evaluate(async () => window.__pii.canExport().mustDecide);
     if (must === 0) break;
     await page.getByTestId('check-item').first().getByTestId('check-apply').click();
   }
   await expect
-    .poll(() => page.evaluate(() => window.__pii.canExport().mustDecide))
+    .poll(() => page.evaluate(async () => window.__pii.canExport().mustDecide))
     .toBe(0);
 }
 
@@ -95,10 +95,10 @@ test('blocked Export puts the reason beside the disabled Download', async ({ bro
   await expect(reason).toContainText('Decide on 1 item first');
 
   expect(
-    await page.evaluate(() => document.getElementById('download-clean').parentElement.id)
+    await page.evaluate(async () => document.getElementById('download-clean').parentElement.id)
   ).toBe('export-primary-actions');
   expect(
-    await page.evaluate(() => document.getElementById('export-blocked-reason').parentElement.id)
+    await page.evaluate(async () => document.getElementById('export-blocked-reason').parentElement.id)
   ).toBe('export-primary-actions');
 
   await page.getByTestId('export-open-check').click();
@@ -129,14 +129,14 @@ test('Download stays in view at three widths and in both themes', async ({ brows
     // Light → dark.
     await page.getByTestId('theme-toggle').click();
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+      .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
       .toBe('dark');
     await expectDownloadInViewport(page);
 
     // Dark → light.
     await page.getByTestId('theme-toggle').click();
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+      .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
       .toBe('light');
     await expectDownloadInViewport(page);
 

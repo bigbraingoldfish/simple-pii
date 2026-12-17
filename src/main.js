@@ -24,6 +24,9 @@ import {
   canExportFor,
   exportCleaned as exportCleanedStore,
   buildReportFor,
+  whenIdle,
+  updateBusy,
+  cancelUpdate,
   sessionRestoreMap,
   listSources,
   selectSource as selectSourceStore,
@@ -32,7 +35,7 @@ import {
 import { openCheck, isCheckOpen } from './ui/check.js';
 import { openTermDialog } from './ui/terms.js';
 import { clearError, clearNote, hideProgress, hideOpenAsText } from './ui/add.js';
-import { renderDataset } from './engine/treat.js';
+import { renderDataset, treatmentOf } from './engine/treat.js';
 import { cleanName, canExport } from './engine/report.js';
 import { restoreText } from './engine/restore.js';
 import { mountSettings, openSettings } from './ui/settings.js';
@@ -121,6 +124,7 @@ function route() {
     if (screen === target) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+
 
   if (target === 'screen-clean' && location.hash === '') {
     location.hash = '#/';
@@ -229,6 +233,7 @@ function describeControlSurface(entry) {
 
 Object.assign(window.__pii, {
   reset() {
+    cancelUpdate();
     resetAll();
     refresh();
     setStep('add');
@@ -302,41 +307,47 @@ Object.assign(window.__pii, {
   treatments() {
     return { ...state.treatments };
   },
-  setTreatment(type, treatment) {
-    const effective = setTreatmentStore(type, treatment);
+  async setTreatment(type, treatment) {
+    const res = await setTreatmentStore(type, treatment);
     refresh();
-    return effective;
+    return res && res.cancelled ? treatmentOf(type, state.treatments, R) : res;
   },
-  setColumnMode(col, mode, id = state.activeId) {
+  async setColumnMode(col, mode, id = state.activeId) {
     const entry = datasetEntry(id);
     if (!entry) return null;
-    const result = setColumnModeStore(entry, col, mode);
+    const result = await setColumnModeStore(entry, col, mode);
     refresh();
-    return result;
+    return result && result.cancelled ? summaryOf(entry) : result;
   },
-  decide(detId, action, id = state.activeId) {
+  async decide(detId, action, id = state.activeId) {
     const entry = datasetEntry(id);
     if (!entry) return null;
-    const summary = decideOn(entry, detId, action);
+    const result = await decideOn(entry, detId, action);
     refresh();
-    return summary;
+    return result && result.cancelled ? summaryOf(entry) : result;
   },
-  ignoreEverywhere(detId, id = state.activeId) {
+  async ignoreEverywhere(detId, id = state.activeId) {
     const entry = datasetEntry(id);
     if (!entry) return null;
-    const summary = ignoreEverywhereOn(entry, detId);
+    const result = await ignoreEverywhereOn(entry, detId);
     refresh();
-    return summary;
+    return result && result.cancelled ? summaryOf(entry) : result;
   },
-  addTerm(text, type = 'TERM') {
-    const snapshot = addTermStore(text, type);
+  async addTerm(text, type = 'TERM') {
+    const snapshot = await addTermStore(text, type);
     refresh();
-    return snapshot;
+    return snapshot && snapshot.cancelled ? termsSnapshot() : snapshot;
   },
-  removeTerm(text) {
-    const snapshot = removeTermStore(text);
+  async removeTerm(text) {
+    const snapshot = await removeTermStore(text);
     refresh();
-    return snapshot;
+    return snapshot && snapshot.cancelled ? termsSnapshot() : snapshot;
+  },
+  whenIdle() {
+    return whenIdle();
+  },
+  scanBusy() {
+    return updateBusy();
   },
   terms() {
     return termsSnapshot();

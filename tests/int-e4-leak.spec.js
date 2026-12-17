@@ -993,8 +993,8 @@ test('page: seeded leak run leaks nothing, stores nothing, requests nothing, and
   const { context, page, requests, consoleErrors, pageErrors } = await openTestPage(browser);
   try {
     // Make the storage scan and the rules export non-vacuous.
-    await page.evaluate(() => window.__pii.setTreatment('BANK_CODE', 'keep'));
-    await page.evaluate(() => window.__pii.addTerm('Project Falcon', 'TERM'));
+    await page.evaluate(async () => await window.__pii.setTreatment('BANK_CODE', 'keep'));
+    await page.evaluate(async () => await window.__pii.addTerm('Project Falcon', 'TERM'));
 
     for (let i = 0; i < FILES.length; i += 1) {
       const file = FILES[i];
@@ -1009,20 +1009,20 @@ test('page: seeded leak run leaks nothing, stores nothing, requests nothing, and
 
       // Decide every pending item (restricted ones included) with a bounded loop.
       for (let step = 0; step < 60; step += 1) {
-        const stillPending = await page.evaluate(() => {
+        const stillPending = await page.evaluate(async () => {
           const next = window.__pii.detections().find((item) => item.status === 'pending');
           if (!next) return false;
-          window.__pii.decide(next.id, 'apply');
+          await window.__pii.decide(next.id, 'apply');
           return true;
         });
         if (!stillPending) break;
       }
-      const remaining = await page.evaluate(() =>
+      const remaining = await page.evaluate(async () =>
         window.__pii.detections().filter((item) => item.status === 'pending').length
       );
       expect(remaining, `${file.name}: pending items left after the decisions`).toBe(0);
 
-      const gate = await page.evaluate(() => window.__pii.canExport());
+      const gate = await page.evaluate(async () => window.__pii.canExport());
       expect(gate.ok, `${file.name}: export is blocked after the decisions: ${JSON.stringify(gate)}`).toBe(true);
 
       await page.getByTestId('step-export').click();
@@ -1055,13 +1055,13 @@ test('page: seeded leak run leaks nothing, stores nothing, requests nothing, and
 
       await page.getByTestId('copy-clean').click();
       await expect
-        .poll(() => page.evaluate(() => typeof window.__pii.lastCopied))
+        .poll(() => page.evaluate(async () => typeof window.__pii.lastCopied))
         .toBe('string');
-      const copied = await page.evaluate(() => window.__pii.lastCopied);
+      const copied = await page.evaluate(async () => window.__pii.lastCopied);
       expect(typeof copied, `${file.name}: Copy cleaned text produced no text`).toBe('string');
       findLeak(copied, `${file.name} copied text`);
 
-      const out = await page.evaluate(() => window.__pii.output());
+      const out = await page.evaluate(async () => window.__pii.output());
       expect(out.ok, `${file.name}: __pii.output() was blocked`).toBe(true);
       expect(out.name).toBe(cleanName(file.name));
       findLeak(out.text, `${file.name} __pii.output().text`);

@@ -170,7 +170,7 @@ function expectAccessible(snapshot, label) {
 }
 
 async function contrastTokens(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const cs = window.getComputedStyle(document.documentElement);
     const read = (name) => cs.getPropertyValue(name).trim();
     return {
@@ -221,15 +221,15 @@ function ratio(a, b) {
 }
 
 async function ensureTheme(page, target) {
-  const current = await page.evaluate(() => document.documentElement.dataset.theme);
+  const current = await page.evaluate(async () => document.documentElement.dataset.theme);
   if (current !== target) await page.getByTestId('theme-toggle').click();
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+    .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
     .toBe(target);
 }
 
 async function expectNoSidewaysScroll(page, label) {
-  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+  const { scrollWidth, innerWidth } = await page.evaluate(async () => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
   }));
@@ -285,14 +285,14 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // ---------- Part A: keyboard reaches the sample and loads it ----------
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       document.body.setAttribute('tabindex', '-1');
       document.body.focus();
     });
     let reached = false;
     for (let i = 0; i < 60; i += 1) {
       await page.keyboard.press('Tab');
-      const testid = await page.evaluate(() =>
+      const testid = await page.evaluate(async () =>
         document.activeElement ? document.activeElement.getAttribute('data-testid') : null
       );
       if (testid === 'sample-tickets') {
@@ -456,7 +456,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     // ---------- Locality and storage over the whole flow ----------
     expectQuiet({ requests, consoleErrors, pageErrors });
 
-    const storage = await page.evaluate(() => ({
+    const storage = await page.evaluate(async () => ({
       keys: Object.keys(localStorage),
       dump: JSON.stringify(localStorage),
     }));
@@ -478,7 +478,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
 test('the collectors catch broken markup', async ({ browser }) => {
   const { context, page } = await openTestPage(browser);
   try {
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const app = document.getElementById('app');
       const button = document.createElement('button');
       button.id = 'neg-nameless';
@@ -507,7 +507,7 @@ test('the collectors catch broken markup', async ({ browser }) => {
     expect(reported.modal, 'the dialog has no aria-modal').not.toBe('true');
 
     // A clean snapshot from the same page has none of those violations.
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       document.getElementById('neg-nameless').remove();
       document.getElementById('neg-dialog').remove();
     });

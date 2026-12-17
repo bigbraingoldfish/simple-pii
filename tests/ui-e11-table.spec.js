@@ -52,7 +52,7 @@ function expectClean(consoleErrors, pageErrors, requests) {
 }
 
 async function loadTickets(page) {
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('grid')).toBeVisible();
 }
 
@@ -70,13 +70,13 @@ async function readDownload(download) {
 }
 
 const viewportMetrics = (page) =>
-  page.evaluate(() => ({
+  page.evaluate(async () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
 
 const tagMetrics = (page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
     const parse = (color) => {
       const nums = (color || '').match(/[\d.]+/g);
       return nums ? nums.slice(0, 3).map(Number) : [0, 0, 0];
@@ -113,7 +113,7 @@ test('many compact rows with a sticky header and first column', async ({ browser
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await loadTickets(page);
 
-  const before = await page.evaluate(() => {
+  const before = await page.evaluate(async () => {
     const wrap = document.querySelector('.grid-wrap--table');
     wrap.scrollTop = 0;
     wrap.scrollLeft = 0;
@@ -132,7 +132,7 @@ test('many compact rows with a sticky header and first column', async ({ browser
   expect(before.visibleRows).toBeGreaterThanOrEqual(6);
   expect(before.firstRowHeight).toBeLessThanOrEqual(48);
 
-  const after = await page.evaluate(() => {
+  const after = await page.evaluate(async () => {
     const wrap = document.querySelector('.grid-wrap--table');
     wrap.scrollTop = 200;
     wrap.scrollLeft = 200;
@@ -156,7 +156,7 @@ test('the findings and columns panels do not scroll inside themselves', async ({
   await loadTickets(page);
   await openPanels(page);
 
-  const sizes = await page.evaluate(() => {
+  const sizes = await page.evaluate(async () => {
     const ids = ['findings-panel', 'columns-panel'];
     const out = {};
     for (const id of ids) {
@@ -184,7 +184,7 @@ test('type tags are visible, labelled and display only', async ({ browser }) => 
 
   const tags = await tagMetrics(page);
   expect(tags.length).toBeGreaterThan(20);
-  const detections = await page.evaluate(() => window.__pii.detections());
+  const detections = await page.evaluate(async () => window.__pii.detections());
   const byId = new Map(detections.map((d) => [d.id, d]));
   for (const t of tags) {
     expect(TAGS[t.type], `known type for ${t.type}`).toBeTruthy();
@@ -200,12 +200,12 @@ test('type tags are visible, labelled and display only', async ({ browser }) => 
   // Type lock label and its size.
   const lock = page.getByTestId('type-lock').first();
   await expect(lock).toHaveText('Always removed');
-  const lockFontSize = await lock.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const lockFontSize = await lock.evaluate(async (el) => parseFloat(getComputedStyle(el).fontSize));
   expect(lockFontSize).toBe(13);
 
   // Each highlight holds exactly its detected value as a single text node: the
   // tag lives in CSS, not in the DOM text, so it cannot reach any output.
-  const nodes = await page.evaluate(() =>
+  const nodes = await page.evaluate(async () =>
     Array.from(document.querySelectorAll('[data-testid="hl"]')).map((hl) => ({
       text: hl.textContent,
       nodes: hl.childNodes.length,
@@ -218,13 +218,13 @@ test('type tags are visible, labelled and display only', async ({ browser }) => 
   }
 
   // Cleaned download bytes equal the __pii output bytes.
-  const pending = await page.evaluate(() =>
+  const pending = await page.evaluate(async () =>
     window.__pii.detections().filter((d) => d.status === 'pending')
   );
   for (const det of pending) {
-    await page.evaluate((id) => window.__pii.decide(id, 'apply'), det.id);
+    await page.evaluate(async (id) => await window.__pii.decide(id, 'apply'), det.id);
   }
-  expect(await page.evaluate(() => window.__pii.canExport().ok)).toBe(true);
+  expect(await page.evaluate(async () => window.__pii.canExport().ok)).toBe(true);
   await page.getByTestId('step-export').click();
   await expect(page.getByTestId('download-clean')).toBeVisible();
   const [download] = await Promise.all([
@@ -232,7 +232,7 @@ test('type tags are visible, labelled and display only', async ({ browser }) => 
     page.getByTestId('download-clean').click(),
   ]);
   const bytes = await readDownload(download);
-  const out = await page.evaluate(() => window.__pii.output());
+  const out = await page.evaluate(async () => window.__pii.output());
   expect(new TextDecoder().decode(bytes)).toBe(out.text);
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -244,7 +244,7 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
   await loadTickets(page);
   await openPanels(page);
 
-  const target = await page.evaluate(() => {
+  const target = await page.evaluate(async () => {
     const dets = window.__pii.detections();
     const cols = window.__pii.columns();
     let best = cols[0].index;
@@ -269,7 +269,7 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
   const classes = await skippedCells.evaluateAll((els) => els.map((el) => el.className));
   expect(classes.every((c) => c.includes('is-skipped'))).toBe(true);
 
-  const colours = await page.evaluate((col) => {
+  const colours = await page.evaluate(async (col) => {
     const skipped = document.querySelector(`#grid td[data-col="${col}"]`);
     const other = document.querySelector(`#grid td[data-col="${col === 0 ? 1 : 0}"]`);
     return {
@@ -280,7 +280,7 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
   expect(colours.other).not.toBe('');
   expect(colours.skipped).not.toBe(colours.other);
 
-  expect(await page.evaluate(() => window.__pii.summary().detected)).toBe(
+  expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(
     target.detected - target.findings
   );
 
@@ -296,14 +296,14 @@ test('keyboard order and Skip to table', async ({ browser }) => {
   let landed = null;
   for (let i = 0; i < 3; i += 1) {
     await page.keyboard.press('Tab');
-    landed = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    landed = await page.evaluate(async () => document.activeElement && document.activeElement.id);
     if (landed === 'check-open' || landed === 'go-export') break;
   }
   expect(['check-open', 'go-export']).toContain(landed);
 
   await page.getByTestId('skip-to-table').click();
   expect(
-    await page.evaluate(() => document.activeElement === document.getElementById('grid'))
+    await page.evaluate(async () => document.activeElement === document.getElementById('grid'))
   ).toBe(true);
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -312,7 +312,7 @@ test('keyboard order and Skip to table', async ({ browser }) => {
 
 test('plain text has no column panel and no zero count', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
-  await page.evaluate(() => window.__pii.loadText('note.txt', 'nothing sensitive here\n'));
+  await page.evaluate(async () => window.__pii.loadText('note.txt', 'nothing sensitive here\n'));
   await expect(page.getByTestId('check-bar')).toBeVisible();
 
   expect(await page.locator('#columns-panel').count()).toBe(0);
@@ -340,9 +340,9 @@ test('no sideways scroll in either theme, and tags stay readable in the dark', a
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByTestId('theme-toggle').click();
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
 
-  const rows = await page.evaluate(() => {
+  const rows = await page.evaluate(async () => {
     const wrap = document.querySelector('.grid-wrap--table');
     wrap.scrollTop = 0;
     return Array.from(document.querySelectorAll('#grid tbody tr')).filter((r) => {

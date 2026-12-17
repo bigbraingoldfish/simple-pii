@@ -65,7 +65,7 @@ test('a 6 MB CSV shows progress, stays responsive, cancels at once, and finishes
   // the progress bar is on screen, so time-to-progress is measured from the
   // moment the app receives the file (capture phase runs before the app's
   // onchange handler) and excludes Playwright's file transfer into the browser.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     window.__rafGaps = [];
     window.__scanStarts = [];
     window.__scanEnds = [];
@@ -136,9 +136,9 @@ test('a 6 MB CSV shows progress, stays responsive, cancels at once, and finishes
     });
 
   const markScanStart = () =>
-    page.evaluate(() => window.__scanStarts.push(performance.now()));
+    page.evaluate(async () => window.__scanStarts.push(performance.now()));
   const markScanEnd = () =>
-    page.evaluate(() => window.__scanEnds.push(performance.now()));
+    page.evaluate(async () => window.__scanEnds.push(performance.now()));
 
   // (a) progress appears within one second of the app receiving the file and
   // names it. Timing comes from in-page performance.now() stamps: the change
@@ -150,7 +150,7 @@ test('a 6 MB CSV shows progress, stays responsive, cancels at once, and finishes
   await page.waitForFunction(() => window.__progressTiming.appearedAt !== null, undefined, {
     timeout: 1000,
   });
-  const progressTiming = await page.evaluate(() => window.__progressTiming);
+  const progressTiming = await page.evaluate(async () => window.__progressTiming);
   expect(progressTiming.changeAt).not.toBeNull();
   expect(progressTiming.appearedAt).not.toBeNull();
   expect(progressTiming.appearedAt - progressTiming.changeAt).toBeLessThan(1000);
@@ -161,7 +161,7 @@ test('a 6 MB CSV shows progress, stays responsive, cancels at once, and finishes
   const seen = new Set();
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline && seen.size < 3) {
-    const value = await page.evaluate(() =>
+    const value = await page.evaluate(async () =>
       Number(
         document
           .querySelector('[data-testid="scan-progress"]')
@@ -180,7 +180,7 @@ test('a 6 MB CSV shows progress, stays responsive, cancels at once, and finishes
   await expect(page.getByTestId('dropzone')).toBeVisible({ timeout: 2000 });
   await expect(page.getByTestId('scan-progress')).toBeHidden({ timeout: 2000 });
   await markScanEnd();
-  expect(await page.evaluate(() => window.__pii.datasets().length)).toBe(0);
+  expect(await page.evaluate(async () => window.__pii.datasets().length)).toBe(0);
 
   // (d) the same file again finishes under a minute and finds every email
   test.setTimeout(180000);
@@ -203,18 +203,18 @@ test('a 6 MB CSV shows progress, stays responsive, cancels at once, and finishes
   expect(emailCount).toBe(PLANTED_EMAILS);
 
   // no frame gap longer than 250 ms while the progress bar is on screen
-  const longestGap = await page.evaluate(() => {
+  const longestGap = await page.evaluate(async () => {
     window.__rafSampling = false;
     const scanned = window.__rafGaps.filter((entry) => entry.scanning);
     return scanned.reduce((max, entry) => Math.max(max, entry.gap), 0);
   });
-  expect(await page.evaluate(() => window.__scanStarts.length)).toBe(2);
+  expect(await page.evaluate(async () => window.__scanStarts.length)).toBe(2);
   expect(longestGap).toBeLessThan(250);
 
   // (e) every sample still matches the reference counts
   for (const key of Object.keys(reference.samples)) {
-    await page.evaluate((sampleKey) => window.__pii.loadSample(sampleKey), key);
-    const counts = await page.evaluate(() => {
+    await page.evaluate(async (sampleKey) => window.__pii.loadSample(sampleKey), key);
+    const counts = await page.evaluate(async () => {
       const out = {};
       for (const d of window.__pii.detections()) out[d.type] = (out[d.type] || 0) + 1;
       return out;

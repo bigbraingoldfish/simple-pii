@@ -185,7 +185,7 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   await page.getByTestId('paste-submit').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
 
-  const cleaned = await page.evaluate(() => window.__pii.output().text);
+  const cleaned = await page.evaluate(async () => window.__pii.output().text);
   expect(cleaned).toContain('[EMAIL_1]');
   expect(cleaned).toContain('[EMAIL_2]');
   expect(cleaned).toContain('[EMAIL_3]');
@@ -198,7 +198,7 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   await expect(page.getByTestId('restore-stats')).toHaveText('Restored 2 placeholders.');
   await expect(page.getByTestId('restore-unknown')).toBeHidden();
 
-  const apiResult = await page.evaluate((t) => window.__pii.restore(t), cleaned);
+  const apiResult = await page.evaluate(async (t) => window.__pii.restore(t), cleaned);
   expect(apiResult.text).toBe(ORIGINAL);
   expect(apiResult.restored).toBe(2);
   expect(apiResult.unknown).toEqual([]);

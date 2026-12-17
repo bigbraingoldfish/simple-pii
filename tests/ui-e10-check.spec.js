@@ -33,7 +33,7 @@ async function decideRequired(page) {
   await page.getByTestId('check-open').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
   await page.getByTestId('check-item').first().getByTestId('check-apply').click();
-  await expect.poll(() => page.evaluate(() => window.__pii.canExport().mustDecide)).toBe(0);
+  await expect.poll(() => page.evaluate(async () => window.__pii.canExport().mustDecide)).toBe(0);
 }
 
 async function readDownload(download) {
@@ -44,10 +44,10 @@ async function readDownload(download) {
 test('required and optional counts agree everywhere', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.getByTestId('check-bar')).toBeVisible();
 
-  const mustDecide = await page.evaluate(() => window.__pii.canExport().mustDecide);
+  const mustDecide = await page.evaluate(async () => window.__pii.canExport().mustDecide);
   expect(mustDecide).toBe(1);
 
   await expect(page.getByTestId('check-count-required')).toHaveText('1');
@@ -72,11 +72,11 @@ test('required and optional counts agree everywhere', async ({ browser }) => {
 test('required items come first with their tag and short labels', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.getByTestId('check-open').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
 
-  const mustDecide = await page.evaluate(() => window.__pii.canExport().mustDecide);
+  const mustDecide = await page.evaluate(async () => window.__pii.canExport().mustDecide);
   await expect(items(page)).toHaveCount(3);
   await expect(items(page).nth(0)).toHaveAttribute('data-type', 'CARD_NUMBER');
   await expect(requiredTags(page)).toHaveCount(mustDecide);
@@ -97,7 +97,7 @@ test('required items come first with their tag and short labels', async ({ brows
     const box = await button.boundingBox();
     expect(box).not.toBeNull();
     expect(box.height).toBeLessThanOrEqual(40);
-    const whiteSpace = await button.evaluate((el) => getComputedStyle(el).whiteSpace);
+    const whiteSpace = await button.evaluate(async (el) => getComputedStyle(el).whiteSpace);
     expect(whiteSpace).toBe('nowrap');
   }
 
@@ -108,13 +108,13 @@ test('required items come first with their tag and short labels', async ({ brows
 test('focus stays in the panel and Escape returns it', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.getByTestId('check-open').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
 
   for (let i = 0; i < 15; i += 1) {
     await page.keyboard.press('Tab');
-    const inside = await page.evaluate(() => {
+    const inside = await page.evaluate(async () => {
       const panel = document.getElementById('check-panel');
       return Boolean(panel && panel.contains(document.activeElement));
     });
@@ -123,7 +123,7 @@ test('focus stays in the panel and Escape returns it', async ({ browser }) => {
 
   for (let i = 0; i < 5; i += 1) {
     await page.keyboard.press('Shift+Tab');
-    const inside = await page.evaluate(() => {
+    const inside = await page.evaluate(async () => {
       const panel = document.getElementById('check-panel');
       return Boolean(panel && panel.contains(document.activeElement));
     });
@@ -133,7 +133,7 @@ test('focus stays in the panel and Escape returns it', async ({ browser }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('check-panel')).toBeHidden();
   await expect
-    .poll(() => page.evaluate(() => document.activeElement && document.activeElement.id))
+    .poll(() => page.evaluate(async () => document.activeElement && document.activeElement.id))
     .toBe('check-open');
 
   await page.getByTestId('check-open').click();
@@ -146,7 +146,7 @@ test('focus stays in the panel and Escape returns it', async ({ browser }) => {
 test('finishing the last required item offers the file', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await decideRequired(page);
 
   await expect(page.getByTestId('check-empty')).toContainText('All decided. Your file is ready.');
@@ -169,7 +169,7 @@ test('finishing the last required item offers the file', async ({ browser }) => 
 
   // Compare with the Export step's own download in a fresh tab.
   const second = await openTestPage(browser);
-  await second.page.evaluate(() => window.__pii.loadSample('tickets'));
+  await second.page.evaluate(async () => window.__pii.loadSample('tickets'));
   await decideRequired(second.page);
   await second.page.getByTestId('check-close').click();
   await expect(second.page.getByTestId('check-panel')).toBeHidden();
@@ -194,7 +194,7 @@ test('finishing the last required item offers the file', async ({ browser }) => 
 test('Go to Export moves to the Export step', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await decideRequired(page);
 
   await page.getByTestId('check-done-export').click();
@@ -209,10 +209,10 @@ test('Go to Export moves to the Export step', async ({ browser }) => {
 test('dark theme keeps the labels, tags and done state', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.getByTestId('theme-toggle').click();
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+    .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
     .toBe('dark');
 
   await page.getByTestId('check-open').click();

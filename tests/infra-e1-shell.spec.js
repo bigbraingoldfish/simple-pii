@@ -160,7 +160,7 @@ test('shell loads with no network and no console errors', async ({ browser }) =>
   // The request URL carries no fragment; the page URL gains a `#/` route after boot.
   expect(httpRequests[0]).toBe(page.url().split('#')[0]);
 
-  const state = await page.evaluate(() => ({
+  const state = await page.evaluate(async () => ({
     ready: window.__pii.ready,
     version: window.__pii.version,
     rulesVersion: window.__pii.rulesVersion,
@@ -202,7 +202,7 @@ test('tabs route and mark the current page', async ({ browser }) => {
   for (const [navId, hash, screenId] of cases) {
     await page.getByTestId(navId).click();
     await expect(page).toHaveURL(new RegExp(hash.replace('#/', '#\\/')));
-    expect(await page.evaluate(() => location.hash)).toBe(hash);
+    expect(await page.evaluate(async () => location.hash)).toBe(hash);
 
     await expect(page.getByTestId(screenId)).toBeVisible();
     for (const other of ['screen-clean', 'screen-restore', 'screen-about']) {
@@ -236,31 +236,31 @@ test('theme follows the system, toggles, and persists', async ({ browser }) => {
   await page.goto('/?test=1&now=2026-03-02T09:00:00.000Z');
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
 
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+  expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('light');
   await expect(page.getByTestId('theme-toggle')).toHaveAttribute(
     'aria-label',
     'Dark theme'
   );
 
   await page.getByTestId('theme-toggle').click();
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
   await expect(page.getByTestId('theme-toggle')).toHaveAttribute(
     'aria-label',
     'Light theme'
   );
-  expect(await page.evaluate(() => localStorage.getItem('simple-pii:theme'))).toBe('dark');
+  expect(await page.evaluate(async () => localStorage.getItem('simple-pii:theme'))).toBe('dark');
 
   await page.reload();
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
-  expect(await page.evaluate(() => localStorage.getItem('simple-pii:theme'))).toBe('dark');
+  expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
+  expect(await page.evaluate(async () => localStorage.getItem('simple-pii:theme'))).toBe('dark');
   await lightContext.close();
 
   const darkContext = await browser.newContext({ colorScheme: 'dark' });
   const darkPage = await darkContext.newPage();
   await darkPage.goto('/?test=1&now=2026-03-02T09:00:00.000Z');
   await darkPage.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  expect(await darkPage.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  expect(await darkPage.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
   await darkContext.close();
 });
 
@@ -280,7 +280,7 @@ test('the page cannot reach the internet', async ({ browser }) => {
   await page.goto('/?test=1&now=2026-03-02T09:00:00.000Z');
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
 
-  const outcome = await page.evaluate(() =>
+  const outcome = await page.evaluate(async () =>
     fetch('https://example.com/simple-pii-test').then(
       () => 'resolved',
       () => 'rejected'
@@ -289,7 +289,7 @@ test('the page cannot reach the internet', async ({ browser }) => {
   expect(outcome).toBe('rejected');
 
   await expect
-    .poll(() => page.evaluate(() => window.__pii.lastViolation && window.__pii.lastViolation.directive))
+    .poll(() => page.evaluate(async () => window.__pii.lastViolation && window.__pii.lastViolation.directive))
     .toBe('connect-src');
 
   expect(httpRequests.length).toBe(1);

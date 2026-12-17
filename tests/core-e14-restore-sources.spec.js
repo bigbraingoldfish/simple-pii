@@ -43,10 +43,10 @@ function expectClean(consoleErrors, pageErrors, requests) {
 
 async function decideRestrictedPending(page, id) {
   await page.evaluate(
-    ({ id, restricted }) => {
+    async ({ id, restricted }) => {
       for (const d of window.__pii.detections(id)) {
         if (d.status === 'pending' && restricted.includes(d.type)) {
-          window.__pii.decide(d.id, 'apply', id);
+          await window.__pii.decide(d.id, 'apply', id);
         }
       }
     },
@@ -61,10 +61,10 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   const first = await openTestPage(browser);
   const page = first.page;
 
-  const ticketsLoad = await page.evaluate(() => window.__pii.loadSample('tickets'));
+  const ticketsLoad = await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await decideRestrictedPending(page, ticketsLoad.id);
 
-  let sources = await page.evaluate(() => window.__pii.sources());
+  let sources = await page.evaluate(async () => window.__pii.sources());
   expect(sources.length).toBe(1);
   expect(sources[0].id.startsWith('file:')).toBe(true);
   expect(sources[0].count).toBe(70);
@@ -74,21 +74,21 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
 
   await page.getByTestId('file-remove').click();
 
-  sources = await page.evaluate(() => window.__pii.sources());
+  sources = await page.evaluate(async () => window.__pii.sources());
   expect(sources.length).toBe(1);
   expect(sources[0].id).toBe(ticketsSourceId);
   expect(sources[0].count).toBe(70);
   expect(sources[0].label).toMatch(/^support-tickets\.csv, \d{2}:\d{2}$/);
   expect(sources[0].selected).toBe(true);
 
-  expect(await page.evaluate(() => window.__pii.restore('[NAME_1]'))).toEqual({
+  expect(await page.evaluate(async () => window.__pii.restore('[NAME_1]'))).toEqual({
     text: 'Maria Gonzalez',
     restored: 1,
     unknown: [],
   });
 
-  await page.evaluate(() => window.__pii.loadSample('customers'));
-  sources = await page.evaluate(() => window.__pii.sources());
+  await page.evaluate(async () => window.__pii.loadSample('customers'));
+  sources = await page.evaluate(async () => window.__pii.sources());
   expect(sources.length).toBe(2);
   const ticketsSource = sources.find((s) => s.id === ticketsSourceId);
   const customersSource = sources.find((s) => s.id !== ticketsSourceId);
@@ -106,9 +106,9 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   // ---------- context 2: save a restore key for the customer sample ----------
   const second = await openTestPage(browser);
   const page2 = second.page;
-  const customersLoad = await page2.evaluate(() => window.__pii.loadSample('customers'));
+  const customersLoad = await page2.evaluate(async () => window.__pii.loadSample('customers'));
   await decideRestrictedPending(page2, customersLoad.id);
-  const customerName = await page2.evaluate(() => window.__pii.restore('[NAME_1]').text);
+  const customerName = await page2.evaluate(async () => window.__pii.restore('[NAME_1]').text);
   expect(customerName).not.toBe('Maria Gonzalez');
 
   await page2.getByTestId('step-export').click();
@@ -131,7 +131,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   // ---------- context 3: unlocking never selects; collisions are flagged ----------
   const third = await openTestPage(browser);
   const page3 = third.page;
-  const ticketsLoad3 = await page3.evaluate(() => window.__pii.loadSample('tickets'));
+  const ticketsLoad3 = await page3.evaluate(async () => window.__pii.loadSample('tickets'));
   await decideRestrictedPending(page3, ticketsLoad3.id);
 
   await page3.getByTestId('nav-restore').click();
@@ -147,7 +147,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
     /^Unlocked \d+ placeholders from simple-pii-restore-key\.json\.$/
   );
 
-  sources = await page3.evaluate(() => window.__pii.sources());
+  sources = await page3.evaluate(async () => window.__pii.sources());
   expect(sources.length).toBe(2);
   const tickets3 = sources.find((s) => s.id.startsWith('file:'));
   const key3 = sources.find((s) => s.id.startsWith('key:'));
@@ -167,7 +167,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
     /^\[NAME_1\] means different things in support-tickets\.csv, \d{2}:\d{2} and simple-pii-restore-key\.json, \d{4}-\d{2}-\d{2}\. Check that the selected source is the one this answer came from\.$/
   );
 
-  const ok = await page3.evaluate((id) => window.__pii.selectSource(id), key3.id);
+  const ok = await page3.evaluate(async (id) => window.__pii.selectSource(id), key3.id);
   expect(ok).toBe(true);
   await page3.getByTestId('restore-run').click();
   await expect(page3.getByTestId('restore-output')).toHaveText(customerName);

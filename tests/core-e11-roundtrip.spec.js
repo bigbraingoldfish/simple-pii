@@ -218,9 +218,9 @@ function expectClean(consoleErrors, pageErrors, requests) {
 }
 
 async function loadCase(page, item) {
-  const before = await page.evaluate(() => window.__pii.datasets().length);
+  const before = await page.evaluate(async () => window.__pii.datasets().length);
   if (item.sample) {
-    await page.evaluate((key) => window.__pii.loadSample(key), item.sample);
+    await page.evaluate(async (key) => window.__pii.loadSample(key), item.sample);
   } else {
     await page.getByTestId('file-input').setInputFiles({
       name: item.name,
@@ -234,7 +234,7 @@ async function loadCase(page, item) {
     { timeout: 30000 }
   );
   await expect(page.getByTestId('review-step')).toBeVisible();
-  const id = await page.evaluate(() => window.__pii.active());
+  const id = await page.evaluate(async () => window.__pii.active());
   expect(id).toBeTruthy();
   return id;
 }
@@ -243,7 +243,7 @@ async function loadCase(page, item) {
 // detections each round because decide() rescans and may replace ids.
 async function ignoreMasked(page, id) {
   return page.evaluate(
-    ({ id, catalog }) => {
+    async ({ id, catalog }) => {
       const treatments = window.__pii.treatments();
       const byType = new Map(catalog.map((c) => [c.type, c]));
       const eff = (type) => {
@@ -263,7 +263,7 @@ async function ignoreMasked(page, id) {
             return (t === 'mask' || t === 'remove') && x.status !== 'ignored';
           });
         if (!d) break;
-        window.__pii.decide(d.id, 'ignore', id);
+        await window.__pii.decide(d.id, 'ignore', id);
         guard += 1;
         if (guard > 1000) throw new Error('ignore loop did not settle');
       }
@@ -342,7 +342,7 @@ test('a saved and reopened restore key restores the same bytes', async ({
     const id = await loadCase(page, item);
     const gate = await ignoreMasked(page, id);
     expect(gate, `${item.name} gate`).toEqual({ ok: true, mustDecide: 0 });
-    const out = await page.evaluate((id) => window.__pii.output(id), id);
+    const out = await page.evaluate(async (id) => window.__pii.output(id), id);
     expect(out.ok, `${item.name} output ok`).toBe(true);
     const dsBom = item.name === 'bom.csv';
     cleanedByCase.push(Buffer.from(encodeText(out.text, dsBom)));

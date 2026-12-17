@@ -1,7 +1,8 @@
 // Finding details popover: explains why a value was flagged and lets the person
 // change it or mark it not sensitive.
 import { h } from './dom.js';
-import { R, state, decideOn, ignoreEverywhereOn } from './store.js';
+import { R, state, activeEntry, decideOn, ignoreEverywhereOn } from './store.js';
+import { withUpdate } from './update.js';
 import { treatmentOf, replacementFor } from '../engine/treat.js';
 
 let current = null;
@@ -133,8 +134,13 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
         {
           type: 'button',
           'data-testid': 'det-apply',
-          onclick: () => {
-            if (entry) decideOn(entry, det.id, 'apply');
+          onclick: async () => {
+            if (entry) {
+              const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
+              await withUpdate(name, ({ onProgress }) =>
+                decideOn(entry, det.id, 'apply', { onProgress })
+              );
+            }
             finish();
           },
         },
@@ -148,8 +154,13 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
       {
         type: 'button',
         'data-testid': 'det-ignore',
-        onclick: () => {
-          if (entry) decideOn(entry, det.id, 'ignore');
+        onclick: async () => {
+          if (entry) {
+            const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
+            await withUpdate(name, ({ onProgress }) =>
+              decideOn(entry, det.id, 'ignore', { onProgress })
+            );
+          }
           finish();
         },
       },
@@ -162,8 +173,13 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
       {
         type: 'button',
         'data-testid': 'det-ignore-all',
-        onclick: () => {
-          if (entry) ignoreEverywhereOn(entry, det.id);
+        onclick: async () => {
+          if (entry) {
+            const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
+            await withUpdate(name, ({ onProgress }) =>
+              ignoreEverywhereOn(entry, det.id, { onProgress })
+            );
+          }
           finish();
         },
       },

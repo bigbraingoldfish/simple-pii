@@ -63,7 +63,7 @@ async function uploadBuffer(page, name, buffer, mimeType = 'text/csv') {
 }
 
 async function progressValue(page) {
-  return page.evaluate(() =>
+  return page.evaluate(async () =>
     Number(document.querySelector('[data-testid="scan-progress"]')?.getAttribute('aria-valuenow') ?? -1)
   );
 }
@@ -82,7 +82,7 @@ test('large CSV shows a moving progress bar, keeps the page responsive, and fini
   await expect(page.getByTestId('scan-progress')).toBeVisible({ timeout: 10000 });
 
   const values = new Set();
-  const initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+  const initialTheme = await page.evaluate(async () => document.documentElement.dataset.theme);
   let clicked = false;
   const deadline = Date.now() + 60000;
   while (Date.now() < deadline) {
@@ -93,7 +93,7 @@ test('large CSV shows a moving progress bar, keeps the page responsive, and fini
       const clickAt = Date.now();
       await page.getByTestId('theme-toggle').click();
       await expect
-        .poll(() => page.evaluate(() => document.documentElement.dataset.theme), { timeout: 1000 })
+        .poll(() => page.evaluate(async () => document.documentElement.dataset.theme), { timeout: 1000 })
         .not.toBe(initialTheme);
       expect(Date.now() - clickAt).toBeLessThan(2000);
     }
@@ -112,7 +112,7 @@ test('large CSV shows a moving progress bar, keeps the page responsive, and fini
   expect(elapsed).toBeLessThan(60000);
   expect(values.size).toBeGreaterThanOrEqual(3);
 
-  const summary = await page.evaluate(() => window.__pii.summary());
+  const summary = await page.evaluate(async () => window.__pii.summary());
   expect(summary.detected).toBe(119000);
   expect(summary.leftForReview).toBe(2000);
   expect(summary.mustDecide).toBe(1000);
@@ -144,7 +144,7 @@ test('Cancel stops a second load and discards the file', async ({ browser }) => 
   });
   const before = await page.getByTestId('file-item').count();
   expect(before).toBe(1);
-  const activeBefore = await page.evaluate(() => window.__pii.active());
+  const activeBefore = await page.evaluate(async () => window.__pii.active());
 
   await uploadText(page, 'big2.csv', big);
   await expect(page.getByTestId('scan-progress')).toBeVisible({ timeout: 10000 });
@@ -159,7 +159,7 @@ test('Cancel stops a second load and discards the file', async ({ browser }) => 
   await expect(page.getByTestId('load-note')).toBeVisible();
   await expect(page.getByTestId('load-note')).toHaveText('Stopped. Nothing from that file was kept.');
   expect(await page.getByTestId('file-item').count()).toBe(before);
-  expect(await page.evaluate(() => window.__pii.active())).toBe(activeBefore);
+  expect(await page.evaluate(async () => window.__pii.active())).toBe(activeBefore);
   expectNoErrors(consoleErrors, pageErrors);
   await context.close();
 });
@@ -195,7 +195,7 @@ test('a text longer than 200,000 characters shows only the preview head and stil
   const LONG = EMAIL.repeat(600);
   expect(LONG.length).toBe(645600);
 
-  const res = await page.evaluate((text) => window.__pii.loadText('long.txt', text), LONG);
+  const res = await page.evaluate(async (text) => window.__pii.loadText('long.txt', text), LONG);
   expect(res && res.id).toBeTruthy();
 
   await expect(page.getByTestId('doc-truncated')).toHaveText(
@@ -207,9 +207,9 @@ test('a text longer than 200,000 characters shows only the preview head and stil
   expect(previewLength).toBeLessThanOrEqual(200010);
   expect(previewLength).toBeGreaterThan(190000);
 
-  expect(await page.evaluate(() => window.__pii.summary().detected)).toBe(11400);
+  expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(11400);
 
-  const out = await page.evaluate(() => window.__pii.output());
+  const out = await page.evaluate(async () => window.__pii.output());
   expect(out.text.length).toBeGreaterThan(500000);
   const signature = '-----Original Message-----';
   const occurrences = out.text.split(signature).length - 1;

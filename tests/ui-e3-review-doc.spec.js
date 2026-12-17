@@ -41,7 +41,7 @@ test('the email sample shows a document preview with marks and a side-by-side vi
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('email'));
+  await page.evaluate(async () => window.__pii.loadSample('email'));
   await expect(page.getByTestId('doc')).toBeVisible();
   expect(await page.getByTestId('doc').textContent()).toBe(emailFileText);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(19);
@@ -61,7 +61,7 @@ test('the email sample shows a document preview with marks and a side-by-side vi
 test('the chats sample renders JSON Lines highlights in place', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('chats'));
+  await page.evaluate(async () => window.__pii.loadSample('chats'));
   expect(await page.getByTestId('doc').textContent()).toBe(chatsFileText);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(37);
 
@@ -81,7 +81,7 @@ test('the chats sample renders JSON Lines highlights in place', async ({ browser
 test('detections inside escaped JSON strings map to the right offsets', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() =>
+  await page.evaluate(async () =>
     window.__pii.loadText('esc.json', '{"note":"say \\"hi\\" to Jane Doe today"}')
   );
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(1);
@@ -96,7 +96,7 @@ test('the details popover explains a finding and decisions update the statuses',
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await markByText(page, 'Dallas').click();
 
   const popover = page.getByTestId('det-popover');
@@ -114,13 +114,15 @@ test('the details popover explains a finding and decisions update the statuses',
 
   await page.getByTestId('det-ignore').click();
   await expect(popover).toHaveCount(0);
-  const summary = await page.evaluate(() => window.__pii.summary());
+  await page.evaluate(() => window.__pii.whenIdle());
+  const summary = await page.evaluate(async () => window.__pii.summary());
   expect(summary.keptByYou).toBe(1);
   expect(summary.leftForReview).toBe(1);
 
   await markByText(page, 'Dallas').click();
   await expect(page.getByTestId('det-apply')).toBeVisible();
   await page.getByTestId('det-apply').click();
+  await page.evaluate(() => window.__pii.whenIdle());
   const status = await page.evaluate(
     () => window.__pii.detections().find((d) => d.value === 'Dallas').status
   );
@@ -133,7 +135,7 @@ test('the details popover explains a finding and decisions update the statuses',
 test('a restricted pending finding uses the card wording on det-ignore', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   const nearMiss = page.locator(
     '[data-testid="hl"][data-type="CARD_NUMBER"][data-status="pending"]'
   );
@@ -153,24 +155,24 @@ test('the popover opens and closes from the keyboard only on the right keys', as
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   const dallas = markByText(page, 'Dallas');
   const id = await dallas.getAttribute('data-id');
-  await page.evaluate((detId) => {
+  await page.evaluate(async (detId) => {
     document.querySelector(`[data-testid="hl"][data-id="${detId}"]`).focus();
   }, id);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('det-popover')).toBeVisible();
 
-  const before = await page.evaluate(() => window.__pii.summary());
+  const before = await page.evaluate(async () => window.__pii.summary());
   await page.keyboard.press('x');
   await expect(page.getByTestId('det-popover')).toBeVisible();
-  const after = await page.evaluate(() => window.__pii.summary());
+  const after = await page.evaluate(async () => window.__pii.summary());
   expect(after).toEqual(before);
 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('det-popover')).toHaveCount(0);
-  const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-id'));
+  const focused = await page.evaluate(async () => document.activeElement?.getAttribute('data-id'));
   expect(focused).toBe(id);
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -181,17 +183,18 @@ test('not sensitive anywhere ignores every matching finding in the file', async 
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   const text = 'Email a@example.com or A@EXAMPLE.COM again a@example.com';
-  await page.evaluate((value) => window.__pii.loadText('e.txt', value), text);
+  await page.evaluate(async (value) => window.__pii.loadText('e.txt', value), text);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(3);
 
   await page.locator('[data-testid="hl"]').first().click();
   await page.getByTestId('det-ignore-all').click();
+  await page.evaluate(() => window.__pii.whenIdle());
 
-  const statuses = await page.evaluate(() =>
+  const statuses = await page.evaluate(async () =>
     window.__pii.detections().map((d) => d.status)
   );
   expect(statuses).toEqual(['ignored', 'ignored', 'ignored']);
-  expect(await page.evaluate(() => window.__pii.output().text)).toBe(text);
+  expect(await page.evaluate(async () => window.__pii.output().text)).toBe(text);
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -202,7 +205,7 @@ test('a very long text file says it is showing the first 200,000 characters', as
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadText('long.txt', 'a'.repeat(200005)));
+  await page.evaluate(async () => window.__pii.loadText('long.txt', 'a'.repeat(200005)));
   await expect(page.getByTestId('doc-truncated')).toHaveText(
     'Showing the first 200,000 characters of 200,005. The whole file is cleaned when you export.'
   );
@@ -215,9 +218,9 @@ test('a very long text file says it is showing the first 200,000 characters', as
 test('the split view lays out side by side and stays inside the viewport', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('email'));
+  await page.evaluate(async () => window.__pii.loadSample('email'));
   await page.getByTestId('view-split').click();
-  const boxes = await page.evaluate(() => {
+  const boxes = await page.evaluate(async () => {
     const a = document.querySelector('[data-testid="doc-original"]').getBoundingClientRect();
     const b = document.querySelector('[data-testid="doc-clean"]').getBoundingClientRect();
     return { ax: a.x, aw: a.width, bx: b.x, bw: b.width };
@@ -228,7 +231,7 @@ test('the split view lays out side by side and stays inside the viewport', async
 
   await page.setViewportSize({ width: 900, height: 800 });
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .poll(() => page.evaluate(async () => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(900);
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -238,7 +241,7 @@ test('the split view lays out side by side and stays inside the viewport', async
 test('the CSV table preview keeps its marks and summary', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.locator('#grid tbody tr')).toHaveCount(24);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(119);
   await expect(page.getByTestId('findings-summary')).toHaveText('119 items in 17 types');

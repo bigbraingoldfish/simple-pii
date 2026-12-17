@@ -49,7 +49,7 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await expect(page.getByTestId('restore-stats')).toBeHidden();
 
   // ---------- (b) email sample: pasted restore ----------
-  await page.evaluate(() => window.__pii.loadSample('email'));
+  await page.evaluate(async () => window.__pii.loadSample('email'));
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('map-session')).toHaveText('This tab: 10 placeholders');
   await expect(page.getByTestId('restore-warning')).toHaveText(rules.notices.restoreWarning);
@@ -67,12 +67,12 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await expect(page.getByTestId('restore-stats')).toHaveText('Restored 2 placeholders.');
   await expect(page.getByTestId('restore-unknown')).toHaveText('Not found: [NAME_9]');
 
-  const apiResult = await page.evaluate((t) => window.__pii.restore(t), input);
+  const apiResult = await page.evaluate(async (t) => window.__pii.restore(t), input);
   expect(apiResult).toEqual({ text: outputText, restored: 2, unknown: ['[NAME_9]'] });
 
   await page.getByTestId('restore-copy').click();
   await page.waitForFunction((expected) => window.__pii.lastCopied === expected, outputText);
-  expect(await page.evaluate(() => window.__pii.lastCopied)).toBe(outputText);
+  expect(await page.evaluate(async () => window.__pii.lastCopied)).toBe(outputText);
 
   // Visual smoke: the restore screen mid-flow.
   fs.mkdirSync(path.join(root, '.autodev/pipeline/visual-smoke'), { recursive: true });
@@ -82,9 +82,9 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   });
 
   // ---------- (c) tickets sample: cleaned CSV restore ----------
-  const tickets = await page.evaluate(() => window.__pii.loadSample('tickets'));
+  const tickets = await page.evaluate(async () => window.__pii.loadSample('tickets'));
   // __pii.output applies the export gate: decide the sample's uncertain card.
-  await page.evaluate((id) => {
+  await page.evaluate(async (id) => {
     const restricted = [
       'SECRET',
       'GIFT_CARD',
@@ -98,11 +98,11 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
     ];
     for (const d of window.__pii.detections(id)) {
       if (d.status === 'pending' && restricted.includes(d.type)) {
-        window.__pii.decide(d.id, 'apply', id);
+        await window.__pii.decide(d.id, 'apply', id);
       }
     }
   }, tickets.id);
-  const clean = await page.evaluate((id) => window.__pii.output(id), tickets.id);
+  const clean = await page.evaluate(async (id) => window.__pii.output(id), tickets.id);
   expect(clean.name).toBe('support-tickets-clean.csv');
 
   const ticketsPath = testInfo.outputPath('support-tickets-restored.csv');
@@ -134,8 +134,8 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   expect(firstRow[descriptionIdx].endsWith('Thanks, Maria')).toBe(true);
 
   // ---------- (d) chats sample: cleaned JSON Lines restore ----------
-  const chats = await page.evaluate(() => window.__pii.loadSample('chats'));
-  const chatClean = await page.evaluate((id) => window.__pii.output(id), chats.id);
+  const chats = await page.evaluate(async () => window.__pii.loadSample('chats'));
+  const chatClean = await page.evaluate(async (id) => window.__pii.output(id), chats.id);
   expect(chatClean.name).toBe('chat-transcripts-clean.jsonl');
 
   const chatsPath = testInfo.outputPath('chat-transcripts-restored.jsonl');

@@ -970,7 +970,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e15-language.spec.js`, expect exit code 0; the test builds English and Spanish versions of the same table and checks the flag through both scan paths and on the page.
   - **If this fails, the user sees:** A warning that their English file may not be in English, which makes them doubt the whole result.
 
-- [ ] `CORE-E16` | HIGH | Every action after loading a large file answers within a second or shows progress with Cancel (branch: `phase/core-e16`)
+- [x] `CORE-E16` | HIGH | Every action after loading a large file answers within a second or shows progress with Cancel (branch: `phase/core-e16`)
 
   > Test: Load a generated 6 MB CSV, switch a column to Skip, add a custom term and make a decision, and confirm each answers within a second or shows progress with Cancel.
 
