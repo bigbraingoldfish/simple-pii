@@ -27,6 +27,9 @@ export function showToast(message, options = {}) {
   const undo = Boolean(options.undo);
   clear(toast);
   toast.appendChild(h('span', { class: 'toast-message', text: String(message) }));
+  if (typeof options.detail === 'string' && options.detail.length > 0) {
+    toast.appendChild(h('span', { class: 'toast-detail', text: String(options.detail) }));
+  }
   if (undo) {
     toast.appendChild(
       h(

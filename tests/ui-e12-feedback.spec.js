@@ -181,7 +181,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await page.evaluate(async () => window.__pii.reset());
   await page.evaluate(async () => window.__pii.loadSample('customers'));
   await page.getByTestId('copy-clean').click();
-  await expect(page.getByTestId('toast')).toHaveText('Cleaned text copied.');
+  await expect(page.getByTestId('toast')).toContainText('Cleaned text copied.');
   await expect(page.getByTestId('toast')).toBeVisible();
   await Promise.all([
     page.waitForEvent('download'),

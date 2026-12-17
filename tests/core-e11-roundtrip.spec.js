@@ -356,12 +356,13 @@ test('a saved and reopened restore key restores the same bytes', async ({
   await expect(page.getByTestId('key-dialog')).toBeVisible();
   await page.getByTestId('key-pass-1').fill(PASSPHRASE);
   await page.getByTestId('key-pass-2').fill(PASSPHRASE);
-  const keyPath = testInfo.outputPath('simple-pii-restore-key.json');
+  const keyPath = testInfo.outputPath('restore-key.json');
   const [keyDownload] = await Promise.all([
     page.waitForEvent('download', { timeout: 30000 }),
     page.getByTestId('key-save').click(),
   ]);
-  expect(keyDownload.suggestedFilename()).toBe('simple-pii-restore-key.json');
+  const keyName = keyDownload.suggestedFilename();
+  expect(keyName).toMatch(/-restore-key-2026-03-02\.json$/);
   await keyDownload.saveAs(keyPath);
   expectClean(first.consoleErrors, first.pageErrors, first.requests);
   await first.context.close();
@@ -372,14 +373,14 @@ test('a saved and reopened restore key restores the same bytes', async ({
   await page2.getByTestId('nav-restore').click();
   await expect(page2.getByTestId('screen-restore')).toBeVisible();
   await page2.getByTestId('key-file').setInputFiles({
-    name: 'simple-pii-restore-key.json',
+    name: keyName,
     mimeType: 'application/json',
     buffer: fs.readFileSync(keyPath),
   });
   await page2.getByTestId('key-pass').fill(PASSPHRASE);
   await page2.getByTestId('key-unlock').click();
   await expect(page2.getByTestId('key-status')).toHaveText(
-    /^Unlocked \d+ placeholders from simple-pii-restore-key\.json\.$/
+    /^Unlocked \d+ placeholders from .+\.json\.$/
   );
   await expect(page2.locator('#map-key-radio')).not.toBeChecked();
   await page2.getByTestId('map-key').click();

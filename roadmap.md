@@ -1236,7 +1236,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e23-docs.spec.js`, expect exit code 0; the test compares the JSON view with the output, parses each JSON Lines block, checks chip wrapping, and the keyboard path.
   - **If this fails, the user sees:** A preview that differs from the file, or chat logs as one unreadable line.
 
-- [ ] `UI-E24` | HIGH | The Saved panel: what was saved, three checks before pasting, the restore key promoted and named, and the report (branch: `phase/ui-e24`)
+- [x] `UI-E24` | HIGH | The Saved panel: what was saved, three checks before pasting, the restore key promoted and named, and the report (branch: `phase/ui-e24`)
 
   > Test: Decide the tickets sample's card, press Download, and confirm the Saved panel names the file, shows three checks and offers Save a restore key as its main button.
 
