@@ -33,14 +33,14 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   let { page } = main;
 
   // ---------- (a) Clear saved data: ask first, then say what happened ----------
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('remember-toggle')).toBeChecked();
 
   await page.getByTestId('settings-close').click();
   await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
   expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('simple-pii:choices:v1')).treatments.EMAIL)
+    await page.evaluate(async () => JSON.parse(localStorage.getItem('simple-pii:choices:v1')).treatments.EMAIL)
   ).toBe('mask');
 
   await page.getByTestId('settings-open').click();
@@ -53,19 +53,19 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await page.getByTestId('confirm-cancel').click();
   await expect(page.getByTestId('confirm-dialog')).toBeHidden();
   expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('simple-pii:choices:v1')).treatments.EMAIL)
+    await page.evaluate(async () => JSON.parse(localStorage.getItem('simple-pii:choices:v1')).treatments.EMAIL)
   ).toBe('mask');
 
   await page.getByTestId('clear-saved').click();
   await page.getByTestId('confirm-ok').click();
   await expect(page.getByTestId('rules-status')).toHaveText('Saved choices cleared.');
   expect(
-    await page.evaluate(() =>
+    await page.evaluate(async () =>
       Object.keys(localStorage).filter((key) => key.startsWith('simple-pii:'))
     )
   ).toEqual([]);
   await expect(page.getByTestId('remember-toggle')).not.toBeChecked();
-  expect(await page.evaluate(() => window.__pii.treatments().EMAIL)).toBe('placeholder');
+  expect(await page.evaluate(async () => window.__pii.treatments().EMAIL)).toBe('placeholder');
   await page.getByTestId('settings-close').click();
 
   // ---------- (b) Undo a removed file and restore its decisions ----------
@@ -73,7 +73,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
     window.__pii.reset();
     await window.__pii.loadSample('tickets');
     const d = window.__pii.detections().find((x) => x.type === 'NAME');
-    window.__pii.ignoreEverywhere(d.id);
+    await window.__pii.ignoreEverywhere(d.id);
     return window.__pii.summary();
   });
 
@@ -84,7 +84,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await page.getByTestId('toast-undo').click();
   await expect(page.getByTestId('file-item')).toHaveCount(1);
   await expect(page.getByTestId('toast')).toBeHidden();
-  expect(await page.evaluate(() => window.__pii.summary())).toEqual(summaryBefore);
+  expect(await page.evaluate(async () => window.__pii.summary())).toEqual(summaryBefore);
 
   // ---------- (c) Treatment change: toast with count, Undo restores ----------
   const nameSelect = page.locator('[data-testid="treatment-select"][data-type="NAME"]');
@@ -110,14 +110,14 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   ).not.toHaveText('Skipped');
 
   // ---------- (e) Term match counts and the prefilled Mark as personal ----------
-  await page.evaluate(() => window.__pii.openTerms());
+  await page.evaluate(async () => window.__pii.openTerms());
   await page.getByTestId('term-text').fill('Northwind');
   await page.getByTestId('term-add').click();
   const northwind = page.locator('[data-testid="term-item"][data-term="northwind"]');
   await expect(northwind).toContainText('Found 0 times in this file');
   await expect(northwind.getByTestId('term-count')).toHaveClass(/is-zero/);
 
-  const selectedText = await page.evaluate(() => {
+  const selectedText = await page.evaluate(async () => {
     const cells = Array.from(document.querySelectorAll('td[data-row]'));
     for (const cell of cells) {
       const nodes = [];
@@ -144,11 +144,11 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   });
   expect(selectedText).toBeTruthy();
 
-  await page.evaluate(() => document.getElementById('mark-selection').click());
+  await page.evaluate(async () => document.getElementById('mark-selection').click());
   await expect(page.getByTestId('term-dialog')).toBeVisible();
   await expect(page.getByTestId('term-text')).toHaveValue(selectedText);
   expect(
-    await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-testid'))
+    await page.evaluate(async () => document.activeElement && document.activeElement.getAttribute('data-testid'))
   ).toBe('term-type');
   await expect(page.getByTestId('term-list')).not.toContainText(selectedText);
 
@@ -160,8 +160,8 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await page.getByTestId('term-close').click();
 
   // ---------- (f) A dialog hides a showing toast ----------
-  await page.evaluate(() => window.__pii.reset());
-  await page.evaluate(() => window.__pii.loadSample('customers'));
+  await page.evaluate(async () => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.loadSample('customers'));
   await page.getByTestId('step-export').click();
   await page.getByTestId('copy-clean').click();
   await expect(page.getByTestId('toast')).toHaveText('Cleaned text copied.');
@@ -172,7 +172,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await page.getByTestId('key-cancel').click();
 
   // Confirmation screenshot in the dark theme, above the settings dialog.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     document.documentElement.dataset.theme = 'dark';
   });
   await page.getByTestId('settings-open').click();
@@ -187,7 +187,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
 
   // ---------- (g) Leave warning only when armed ----------
   const armed = await openTestPage(browser, TEST_URL + '&unload=1');
-  await armed.page.evaluate(() => window.__pii.loadSample('tickets'));
+  await armed.page.evaluate(async () => window.__pii.loadSample('tickets'));
   const armedDialogs = [];
   armed.page.on('dialog', async (dialog) => {
     armedDialogs.push(dialog.type());
@@ -200,7 +200,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await armed.context.close();
 
   const plain = await openTestPage(browser);
-  await plain.page.evaluate(() => window.__pii.loadSample('tickets'));
+  await plain.page.evaluate(async () => window.__pii.loadSample('tickets'));
   const plainDialogs = [];
   plain.page.on('dialog', async (dialog) => {
     plainDialogs.push(dialog.type());

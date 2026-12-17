@@ -12,6 +12,7 @@ import {
 } from './store.js';
 import { fieldHeader } from '../engine/json.js';
 import { openTermDialog } from './terms.js';
+import { withUpdate } from './update.js';
 import { downloadBytes, mimeFor } from './download.js';
 import { hideToast } from './toast.js';
 
@@ -130,7 +131,7 @@ function refreshPanel() {
   else syncCheck();
 }
 
-function onItemKey(e) {
+async function onItemKey(e) {
   const key = e.key;
   if (key === 'ArrowDown' || key === 'ArrowUp') {
     e.preventDefault();
@@ -144,10 +145,25 @@ function onItemKey(e) {
     e.preventDefault();
     const entry = activeEntry();
     if (!entry) return;
+    const item = e.currentTarget;
+    if (item.dataset.busy === '1') return;
     const items = itemsArray();
-    const index = items.indexOf(e.currentTarget);
-    const id = e.currentTarget.getAttribute('data-id');
-    decideOn(entry, id, key === 'a' || key === 'A' ? 'apply' : 'ignore');
+    const index = items.indexOf(item);
+    const id = item.getAttribute('data-id');
+    const action = key === 'a' || key === 'A' ? 'apply' : 'ignore';
+    item.dataset.busy = '1';
+    const buttons = item.querySelectorAll(
+      '[data-testid="check-apply"], [data-testid="check-ignore"]'
+    );
+    for (const btn of buttons) btn.disabled = true;
+    try {
+      await withUpdate(entry.ds.name, ({ onProgress }) =>
+        decideOn(entry, id, action, { onProgress })
+      );
+    } finally {
+      item.dataset.busy = '0';
+      for (const btn of buttons) btn.disabled = false;
+    }
     const remaining = pendingCount(entry);
     pendingFocusId = remaining > 0 ? Math.min(index, remaining - 1) : null;
     refreshPanel();
@@ -157,14 +173,30 @@ function onItemKey(e) {
 function renderItem(entry, d) {
   const where = whereText(entry, d);
   const label = typeLabel(d.type);
-  const act = (action) => {
+  let article = null;
+  const act = async (action) => {
     const detId = d.id;
-    decideOn(entry, detId, action);
+    if (article && article.dataset.busy === '1') return;
+    if (article) article.dataset.busy = '1';
+    const buttons = article
+      ? article.querySelectorAll(
+          '[data-testid="check-apply"], [data-testid="check-ignore"]'
+        )
+      : [];
+    for (const btn of buttons) btn.disabled = true;
+    try {
+      await withUpdate(entry.ds.name, ({ onProgress }) =>
+        decideOn(entry, detId, action, { onProgress })
+      );
+    } finally {
+      if (article) article.dataset.busy = '0';
+      for (const btn of buttons) btn.disabled = false;
+    }
     const remaining = pendingCount(entry);
     pendingFocusId = remaining > 0 ? 0 : null;
     refreshPanel();
   };
-  const article = h(
+  article = h(
     'article',
     {
       class: 'check-item',

@@ -175,17 +175,17 @@ test('the page counts only cleaned-output placeholders and restores renamed ones
   await page.evaluate(async () => {
     await window.__pii.loadSample('tickets');
   });
-  const decided = await page.evaluate(() => {
+  const decided = await page.evaluate(async () => {
     const d = window.__pii
       .detections()
       .find((x) => x.status === 'pending' && x.type === 'CARD_NUMBER');
     if (!d) return false;
-    window.__pii.decide(d.id, 'apply');
+    await window.__pii.decide(d.id, 'apply');
     return true;
   });
   expect(decided).toBe(true);
 
-  expect(await page.evaluate(() => window.__pii.placeholders().length)).toBe(73);
+  expect(await page.evaluate(async () => window.__pii.placeholders().length)).toBe(73);
 
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('screen-restore')).toBeVisible();

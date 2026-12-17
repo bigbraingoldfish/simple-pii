@@ -62,7 +62,7 @@ test('Restore explains itself and the empty file list is honest', async ({ brows
   await shot(page, 'ui-e13-restore-fresh.png');
 
   // ---------- after cleaning a sample, Run is enabled ----------
-  await page.evaluate(() => window.__pii.loadSample('email'));
+  await page.evaluate(async () => window.__pii.loadSample('email'));
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('restore-run')).toBeEnabled();
 
@@ -98,7 +98,7 @@ test('two files: Review and Export name the active file', async ({ browser }) =>
 
   // ---------- dark theme keeps the same wayfinding ----------
   await page.getByTestId('theme-toggle').click();
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
   await expect(active).toContainText(/^Exporting: /);
 
   await page.getByTestId('nav-restore').click();

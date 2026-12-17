@@ -141,7 +141,7 @@ function applyStoredChoices() {
 // Apply the choices stored on this computer before the first render.
 applyStoredChoices();
 
-function persistChoices() {
+export function persistChoices() {
   if (!state.remember) return;
   try {
     localStorage.setItem(
@@ -407,9 +407,12 @@ async function loadBytesInto(name, bytes, opts) {
     detections: scanned.detections,
     columns: scanned.columns,
     nonEnglish: scanned.nonEnglish,
+    byCell: scanned.byCell,
+    changedRows: new Set(),
     savedColumnCount: 0,
   };
-  applySavedColumns(entry);
+  entry.changedRows = updateChangedRows(entry);
+  await applySavedColumns(entry, { signal: opts.signal, onProgress: opts.onProgress });
   state.datasets.push(entry);
   captureFileSource(entry);
   state.selectedSourceId = 'file:' + ds.id;
@@ -423,16 +426,19 @@ async function loadBytesInto(name, bytes, opts) {
 
 // ---------- Review state and mutations ----------
 
-export function setTreatment(type, treatment) {
+export function setTreatment(type, treatment, opts = {}) {
   const entry = R.byType.get(type);
   if (!entry || !Array.isArray(entry.allowed) || !entry.allowed.includes(treatment)) {
-    return treatmentOf(type, state.treatments, R);
+    return Promise.resolve(treatmentOf(type, state.treatments, R));
   }
-  state.treatments[type] = treatment;
-  state.chosenTreatments[type] = treatment;
-  persistChoices();
-  for (const e of state.datasets) syncFileSource(e);
-  return treatment;
+  return runMutation(() => {
+    state.treatments[type] = treatment;
+    state.chosenTreatments[type] = treatment;
+    persistChoices();
+    return 'all';
+  }, opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : treatmentOf(type, state.treatments, R)
+  );
 }
 
 export function canChooseTreatment(type, treatment) {
@@ -444,9 +450,24 @@ export function modesFor(ds) {
   return state.modes[ds.id] || {};
 }
 
-export function rescanEntry(entry) {
+export function updateChangedRows(entry) {
+  const set = new Set();
+  if (!entry) return set;
+  for (const d of entry.detections || []) {
+    if (
+      typeof d.row === 'number' &&
+      d.status === 'applied' &&
+      treatmentOf(d.type, state.treatments, R) !== 'keep'
+    ) {
+      set.add(d.row);
+    }
+  }
+  return set;
+}
+
+async function rescanInto(entry, { signal, onProgress } = {}) {
   if (!entry) return null;
-  const scanned = scanDataset(
+  const scanned = await scanAsync(
     entry.ds,
     {
       modes: modesFor(entry.ds),
@@ -454,33 +475,234 @@ export function rescanEntry(entry) {
       decisions: state.decisions,
       ignored: state.ignored,
     },
-    R
+    R,
+    { signal, onProgress }
   );
   entry.detections = scanned.detections;
   entry.columns = scanned.columns;
   entry.nonEnglish = scanned.nonEnglish;
+  entry.byCell = scanned.byCell;
   assignPlaceholders(state.session, entry.detections, R);
+  entry.changedRows = updateChangedRows(entry);
   syncFileSource(entry);
   return entry;
 }
 
-export function decideOn(entry, detId, action) {
-  if (!entry) return null;
-  if (action !== 'apply' && action !== 'ignore') return null;
-  const d = (entry.detections || []).find((x) => x.id === detId);
-  if (!d) return null;
-  state.decisions[decisionKey(d)] = action;
-  rescanEntry(entry);
-  return summaryOf(entry);
+// ---------- Snapshot + single-flight update queue (CORE-E16) ----------
+
+function copyModes(modes) {
+  const out = {};
+  for (const [id, map] of Object.entries(modes || {})) out[id] = { ...map };
+  return out;
 }
 
-export function ignoreEverywhereOn(entry, detId) {
-  if (!entry) return null;
+function copyStorage() {
+  const storage = {};
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (String(key).startsWith('simple-pii:')) storage[key] = localStorage.getItem(key);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return storage;
+}
+
+export function captureSnapshot() {
+  const session = state.session;
+  return {
+    treatments: { ...state.treatments },
+    chosenTreatments: { ...state.chosenTreatments },
+    savedColumns: { ...state.savedColumns },
+    remember: state.remember,
+    modes: copyModes(state.modes),
+    decisions: { ...state.decisions },
+    ignored: new Set(state.ignored),
+    terms: state.terms.map((t) => ({ ...t })),
+    headerOverride: { ...state.headerOverride },
+    restoreKeySaved: state.restoreKeySaved,
+    selectedSourceId: state.selectedSourceId,
+    restoreSources: state.restoreSources.map((s) => ({
+      ...s,
+      entries: Array.isArray(s.entries) ? s.entries.map((e) => [e[0], e[1]]) : s.entries,
+    })),
+    nextKeySourceSeq: state.nextKeySourceSeq,
+    session: {
+      byKey: new Map(session.byKey),
+      byToken: new Map(session.byToken),
+      counters: { ...session.counters },
+      reserved: new Set(session.reserved),
+    },
+    datasets: state.datasets.slice(),
+    entries: state.datasets.map((entry) => ({
+      entry,
+      detections: entry.detections,
+      columns: entry.columns,
+      nonEnglish: entry.nonEnglish,
+      byCell: entry.byCell,
+      changedRows: entry.changedRows,
+      savedColumnCount: entry.savedColumnCount,
+      structural: {
+        rows: entry.ds.rows,
+        header: entry.ds.header,
+        delimiter: entry.ds.delimiter,
+        lineEnding: entry.ds.lineEnding,
+        trailingNewline: entry.ds.trailingNewline,
+        warnings: Array.isArray(entry.ds.warnings) ? [...entry.ds.warnings] : entry.ds.warnings,
+      },
+    })),
+    storage: copyStorage(),
+  };
+}
+
+export function restoreSnapshot(snap) {
+  if (!snap) return;
+  state.treatments = { ...snap.treatments };
+  state.chosenTreatments = { ...snap.chosenTreatments };
+  state.savedColumns = { ...snap.savedColumns };
+  state.remember = snap.remember;
+  state.modes = copyModes(snap.modes);
+  state.decisions = { ...snap.decisions };
+  state.ignored = new Set(snap.ignored);
+  state.terms = snap.terms.map((t) => ({ ...t }));
+  state.headerOverride = { ...snap.headerOverride };
+  state.restoreKeySaved = snap.restoreKeySaved;
+  state.selectedSourceId = snap.selectedSourceId;
+  state.restoreSources = snap.restoreSources.map((s) => ({
+    ...s,
+    entries: Array.isArray(s.entries) ? s.entries.map((e) => [e[0], e[1]]) : s.entries,
+  }));
+  state.nextKeySourceSeq = snap.nextKeySourceSeq;
+  state.session = {
+    byKey: new Map(snap.session.byKey),
+    byToken: new Map(snap.session.byToken),
+    counters: { ...snap.session.counters },
+    reserved: new Set(snap.session.reserved),
+  };
+  if (Array.isArray(snap.datasets)) state.datasets = snap.datasets.slice();
+  for (const saved of snap.entries) {
+    const entry = saved.entry;
+    entry.detections = saved.detections;
+    entry.columns = saved.columns;
+    entry.nonEnglish = saved.nonEnglish;
+    entry.byCell = saved.byCell;
+    entry.changedRows = saved.changedRows;
+    entry.savedColumnCount = saved.savedColumnCount;
+    entry.ds.rows = saved.structural.rows;
+    entry.ds.header = saved.structural.header;
+    entry.ds.delimiter = saved.structural.delimiter;
+    entry.ds.lineEnding = saved.structural.lineEnding;
+    entry.ds.trailingNewline = saved.structural.trailingNewline;
+    entry.ds.warnings = saved.structural.warnings;
+  }
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (
+        String(key).startsWith('simple-pii:') &&
+        !Object.prototype.hasOwnProperty.call(snap.storage, key)
+      ) {
+        localStorage.removeItem(key);
+      }
+    }
+    for (const [key, value] of Object.entries(snap.storage)) {
+      if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+let updateChain = Promise.resolve();
+let activeController = null;
+let generation = 0;
+
+export function whenIdle() {
+  return updateChain;
+}
+
+export function updateBusy() {
+  return activeController != null;
+}
+
+export function cancelUpdate() {
+  if (activeController) activeController.abort();
+}
+
+export function runMutation(apply, { signal, onProgress } = {}) {
+  const myGeneration = generation;
+  const job = updateChain.then(async () => {
+    if (myGeneration !== generation) return { cancelled: true };
+    const snap = captureSnapshot();
+    const controller = new AbortController();
+    activeController = controller;
+    const onAbort = () => controller.abort();
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    }
+    try {
+      const result = apply();
+      let targets;
+      if (result === 'all') targets = state.datasets.slice();
+      else if (Array.isArray(result)) targets = result.filter(Boolean);
+      else if (result) targets = [result];
+      else targets = [];
+      for (let i = 0; i < targets.length; i += 1) {
+        if (controller.signal.aborted) {
+          throw Object.assign(new Error('Cancelled'), { code: 'CANCELLED' });
+        }
+        await rescanInto(targets[i], {
+          signal: controller.signal,
+          onProgress: (fraction) => {
+            if (typeof onProgress === 'function') {
+              onProgress((i + fraction) / targets.length);
+            }
+          },
+        });
+      }
+      return { cancelled: false };
+    } catch (err) {
+      restoreSnapshot(snap);
+      persistChoices();
+      if (err && err.code === 'CANCELLED') return { cancelled: true };
+      throw err;
+    } finally {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      if (activeController === controller) activeController = null;
+    }
+  });
+  updateChain = job.then(
+    () => undefined,
+    () => undefined
+  );
+  return job;
+}
+
+export function decideOn(entry, detId, action, opts = {}) {
+  if (!entry) return Promise.resolve(null);
+  if (action !== 'apply' && action !== 'ignore') return Promise.resolve(null);
   const d = (entry.detections || []).find((x) => x.id === detId);
-  if (!d) return null;
-  state.ignored.add(d.type + '\u0000' + d.norm);
-  for (const e of state.datasets) rescanEntry(e);
-  return summaryOf(entry);
+  if (!d) return Promise.resolve(null);
+  const key = decisionKey(d);
+  return runMutation(() => {
+    state.decisions[key] = action;
+    return entry;
+  }, opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : summaryOf(entry)
+  );
+}
+
+export function ignoreEverywhereOn(entry, detId, opts = {}) {
+  if (!entry) return Promise.resolve(null);
+  const d = (entry.detections || []).find((x) => x.id === detId);
+  if (!d) return Promise.resolve(null);
+  const ignoredKey = d.type + '\u0000' + d.norm;
+  return runMutation(() => {
+    state.ignored.add(ignoredKey);
+    return 'all';
+  }, opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : summaryOf(entry)
+  );
 }
 
 function choiceKeyForColumn(entry, column) {
@@ -491,42 +713,42 @@ function choiceKeyForColumn(entry, column) {
   return normalizeHeader(column.name == null ? '' : column.name);
 }
 
-export function setColumnMode(entry, key, mode) {
-  if (!entry) return null;
+export function setColumnMode(entry, key, mode, opts = {}) {
+  if (!entry) return Promise.resolve(null);
   const ds = entry.ds;
   const isTable = ds.kind === 'csv' || ds.kind === 'tsv';
   const modeKey = isTable && /^\d+$/.test(String(key)) ? Number(key) : key;
-  if (!state.modes[ds.id]) state.modes[ds.id] = {};
-  if (mode === 'auto') delete state.modes[ds.id][modeKey];
-  else state.modes[ds.id][modeKey] = mode;
-  rescanEntry(entry);
+  return runMutation(() => {
+    if (!state.modes[ds.id]) state.modes[ds.id] = {};
+    if (mode === 'auto') delete state.modes[ds.id][modeKey];
+    else state.modes[ds.id][modeKey] = mode;
 
-  const column = (entry.columns || []).find((c) =>
-    isTable ? c.index === modeKey : c.path === modeKey
-  );
-  if (column) {
-    const k = choiceKeyForColumn(entry, column);
-    const source = isTable ? column.name : column.path;
-    if (columnNameIsPersonal(source, R)) {
-      // A personal field name is never remembered or shared with a team file.
-      if (Object.prototype.hasOwnProperty.call(state.savedColumns, k)) {
-        delete state.savedColumns[k];
+    const column = (entry.columns || []).find((c) =>
+      isTable ? c.index === modeKey : c.path === modeKey
+    );
+    if (column) {
+      const k = choiceKeyForColumn(entry, column);
+      const source = isTable ? column.name : column.path;
+      if (columnNameIsPersonal(source, R)) {
+        // A personal field name is never remembered or shared with a team file.
+        if (Object.prototype.hasOwnProperty.call(state.savedColumns, k)) {
+          delete state.savedColumns[k];
+          persistChoices();
+        }
+      } else {
+        if (mode === 'auto') delete state.savedColumns[k];
+        else state.savedColumns[k] = mode;
         persistChoices();
       }
-    } else {
-      if (mode === 'auto') delete state.savedColumns[k];
-      else state.savedColumns[k] = mode;
-      persistChoices();
     }
-  }
-  return summaryOf(entry);
+    return entry;
+  }, opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : summaryOf(entry)
+  );
 }
 
-export function applySavedColumns(entry) {
-  if (!entry || !Array.isArray(entry.columns)) {
-    if (entry) entry.savedColumnCount = 0;
-    return 0;
-  }
+function assignSavedModes(entry) {
+  if (!entry || !Array.isArray(entry.columns)) return 0;
   const matches = [];
   for (const column of entry.columns) {
     const source = entry.ds.kind === 'json' || entry.ds.kind === 'jsonl'
@@ -538,17 +760,27 @@ export function applySavedColumns(entry) {
       matches.push({ column, mode: state.savedColumns[key] });
     }
   }
-  if (!matches.length) {
-    entry.savedColumnCount = 0;
-    return 0;
-  }
+  if (!matches.length) return 0;
   if (!state.modes[entry.ds.id]) state.modes[entry.ds.id] = {};
   for (const { column, mode } of matches) {
     state.modes[entry.ds.id][column.index ?? column.path] = mode;
   }
-  rescanEntry(entry);
-  entry.savedColumnCount = matches.length;
   return matches.length;
+}
+
+export async function applySavedColumns(entry, opts = {}) {
+  if (!entry || !Array.isArray(entry.columns)) {
+    if (entry) entry.savedColumnCount = 0;
+    return 0;
+  }
+  const count = assignSavedModes(entry);
+  if (!count) {
+    entry.savedColumnCount = 0;
+    return 0;
+  }
+  await rescanInto(entry, opts);
+  entry.savedColumnCount = count;
+  return count;
 }
 
 export function rulesFilePayload({ includeTerms = false } = {}) {
@@ -571,83 +803,89 @@ export function rulesFilePayload({ includeTerms = false } = {}) {
   return payload;
 }
 
-export async function importRulesText(text) {
+export function importRulesText(text, opts = {}) {
   let parsed;
   try {
     parsed = JSON.parse(String(text == null ? '' : text));
   } catch {
-    return { ok: false };
+    return Promise.resolve({ ok: false });
   }
-  if (!isPlainObject(parsed)) return { ok: false };
+  if (!isPlainObject(parsed)) return Promise.resolve({ ok: false });
   if (parsed.format !== 'simple-pii-team-rules' || parsed.version !== 1) {
-    return { ok: false };
+    return Promise.resolve({ ok: false });
   }
 
-  let treatments = 0;
-  let columns = 0;
-  let terms = 0;
+  let counts = { treatments: 0, columns: 0, terms: 0 };
+  return runMutation(() => {
+    let treatments = 0;
+    let columns = 0;
+    let terms = 0;
 
-  if (isPlainObject(parsed.treatments)) {
-    for (const [type, value] of Object.entries(parsed.treatments)) {
-      const cat = R.byType.get(type);
-      if (!cat || !Array.isArray(cat.allowed) || !cat.allowed.includes(value)) continue;
-      state.treatments[type] = value;
-      state.chosenTreatments[type] = value;
-      treatments += 1;
+    if (isPlainObject(parsed.treatments)) {
+      for (const [type, value] of Object.entries(parsed.treatments)) {
+        const cat = R.byType.get(type);
+        if (!cat || !Array.isArray(cat.allowed) || !cat.allowed.includes(value)) continue;
+        state.treatments[type] = value;
+        state.chosenTreatments[type] = value;
+        treatments += 1;
+      }
     }
-  }
 
-  if (isPlainObject(parsed.columns)) {
-    for (const [key, value] of Object.entries(parsed.columns)) {
-      if (typeof value !== 'string' || !validColumnMode(value)) continue;
-      state.savedColumns[key] = value;
-      columns += 1;
+    if (isPlainObject(parsed.columns)) {
+      for (const [key, value] of Object.entries(parsed.columns)) {
+        if (typeof value !== 'string' || !validColumnMode(value)) continue;
+        state.savedColumns[key] = value;
+        columns += 1;
+      }
     }
-  }
 
-  if (Array.isArray(parsed.terms)) {
-    for (const item of parsed.terms) {
-      if (!item || typeof item !== 'object') continue;
-      const trimmed = String(item.text == null ? '' : item.text).trim();
-      if (!trimmed) continue;
-      const type = R.byType.has(item.type) ? item.type : 'TERM';
-      const lower = trimmed.toLowerCase();
-      const existing = state.terms.find((t) => t.text.toLowerCase() === lower);
-      if (existing) existing.type = type;
-      else state.terms.push({ text: trimmed, type });
-      terms += 1;
+    if (Array.isArray(parsed.terms)) {
+      for (const item of parsed.terms) {
+        if (!item || typeof item !== 'object') continue;
+        const trimmed = String(item.text == null ? '' : item.text).trim();
+        if (!trimmed) continue;
+        const type = R.byType.has(item.type) ? item.type : 'TERM';
+        const lower = trimmed.toLowerCase();
+        const existing = state.terms.find((t) => t.text.toLowerCase() === lower);
+        if (existing) existing.type = type;
+        else state.terms.push({ text: trimmed, type });
+        terms += 1;
+      }
     }
-  }
 
-  for (const entry of state.datasets) {
-    applySavedColumns(entry);
-    rescanEntry(entry);
-  }
-  persistChoices();
-
-  return { ok: true, treatments, columns, terms };
+    for (const entry of state.datasets) {
+      entry.savedColumnCount = assignSavedModes(entry);
+    }
+    persistChoices();
+    counts = { treatments, columns, terms };
+    return 'all';
+  }, opts).then((res) =>
+    res && res.cancelled ? { ok: false, cancelled: true } : { ok: true, ...counts }
+  );
 }
 
-export function clearSavedData() {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (String(key).startsWith('simple-pii:')) localStorage.removeItem(key);
+export function clearSavedData(opts = {}) {
+  return runMutation(() => {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (String(key).startsWith('simple-pii:')) localStorage.removeItem(key);
+      }
+    } catch {
+      /* storage unavailable: nothing to clear */
     }
-  } catch {
-    /* storage unavailable: nothing to clear */
-  }
-  state.treatments = defaultTreatments();
-  state.chosenTreatments = {};
-  state.savedColumns = {};
-  state.remember = false;
-  state.modes = {};
-  for (const entry of state.datasets) {
-    entry.savedColumnCount = 0;
-    rescanEntry(entry);
-  }
+    state.treatments = defaultTreatments();
+    state.chosenTreatments = {};
+    state.savedColumns = {};
+    state.remember = false;
+    state.modes = {};
+    for (const entry of state.datasets) {
+      entry.savedColumnCount = 0;
+    }
+    return 'all';
+  }, opts).then((res) => (res && res.cancelled ? { cancelled: true } : undefined));
 }
 
-export function reparseTable(entry, { delimiter, header } = {}) {
+function applyReparse(entry, { delimiter, header } = {}) {
   if (!entry) return null;
   const ds = entry.ds;
   const parsed = parseCsv(ds.text, delimiter || ds.delimiter || ',');
@@ -665,19 +903,29 @@ export function reparseTable(entry, { delimiter, header } = {}) {
   } else {
     ds.header = headerGuess(parsed.rows, R);
   }
-  rescanEntry(entry);
   return entry;
 }
 
-export function setHeaderOverride(entry, header) {
-  if (!entry) return null;
-  state.headerOverride[entry.ds.id] = Boolean(header);
-  return reparseTable(entry, { header: Boolean(header) });
+export function reparseTable(entry, { delimiter, header, opts } = {}) {
+  if (!entry) return Promise.resolve(null);
+  return runMutation(() => applyReparse(entry, { delimiter, header }), opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : entry
+  );
 }
 
-export function setDelimiter(entry, delimiter) {
-  if (!entry) return null;
-  return reparseTable(entry, { delimiter });
+export function setHeaderOverride(entry, header, opts = {}) {
+  if (!entry) return Promise.resolve(null);
+  return runMutation(() => {
+    state.headerOverride[entry.ds.id] = Boolean(header);
+    return applyReparse(entry, { header: Boolean(header) });
+  }, opts).then((res) => (res && res.cancelled ? { cancelled: true } : entry));
+}
+
+export function setDelimiter(entry, delimiter, opts = {}) {
+  if (!entry) return Promise.resolve(null);
+  return runMutation(() => applyReparse(entry, { delimiter }), opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : entry
+  );
 }
 
 export async function loadBytes(name, bytes, opts = {}) {
@@ -829,23 +1077,29 @@ export function termsSnapshot() {
   return state.terms.map((t) => ({ text: t.text, type: t.type }));
 }
 
-export function addTerm(text, type = 'TERM') {
+export function addTerm(text, type = 'TERM', opts = {}) {
   const trimmed = String(text == null ? '' : text).trim();
-  if (!trimmed) return termsSnapshot();
+  if (!trimmed) return Promise.resolve(termsSnapshot());
   const lower = trimmed.toLowerCase();
-  const existing = state.terms.find((t) => t.text.toLowerCase() === lower);
-  if (existing) existing.type = type;
-  else state.terms.push({ text: trimmed, type });
-  for (const e of state.datasets) rescanEntry(e);
-  return termsSnapshot();
+  return runMutation(() => {
+    const existing = state.terms.find((t) => t.text.toLowerCase() === lower);
+    if (existing) existing.type = type;
+    else state.terms.push({ text: trimmed, type });
+    return 'all';
+  }, opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : termsSnapshot()
+  );
 }
 
-export function removeTerm(text) {
+export function removeTerm(text, opts = {}) {
   const lower = String(text == null ? '' : text).trim().toLowerCase();
-  if (!lower) return termsSnapshot();
-  state.terms = state.terms.filter((t) => t.text.toLowerCase() !== lower);
-  for (const e of state.datasets) rescanEntry(e);
-  return termsSnapshot();
+  if (!lower) return Promise.resolve(termsSnapshot());
+  return runMutation(() => {
+    state.terms = state.terms.filter((t) => t.text.toLowerCase() !== lower);
+    return 'all';
+  }, opts).then((res) =>
+    res && res.cancelled ? { cancelled: true } : termsSnapshot()
+  );
 }
 
 export function canExportActive() {
@@ -903,6 +1157,7 @@ export async function buildReportFor(entry) {
 }
 
 export function resetAll() {
+  generation += 1;
   resetDatasetIds();
   state.session = createSession();
   state.datasets = [];

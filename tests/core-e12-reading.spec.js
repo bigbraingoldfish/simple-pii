@@ -51,8 +51,8 @@ function expectClean(consoleErrors, pageErrors, requests) {
 test('repeated column names are treated as a header and labelled apart', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser);
 
-  await page.evaluate(() => window.__pii.reset());
-  const shape = await page.evaluate(() =>
+  await page.evaluate(async () => window.__pii.reset());
+  const shape = await page.evaluate(async () =>
     window.__pii.loadText(
       'dupes.csv',
       'name,name,email\n' +
@@ -63,10 +63,10 @@ test('repeated column names are treated as a header and labelled apart', async (
   );
   expect(shape).toEqual({ id: shape.id, kind: 'csv', rows: 3, columns: 3 });
 
-  const names = await page.evaluate(() => window.__pii.columns().map((c) => c.name));
+  const names = await page.evaluate(async () => window.__pii.columns().map((c) => c.name));
   expect(names).toEqual(['name', 'name (2)', 'email']);
 
-  const dets = await page.evaluate(() => window.__pii.detections());
+  const dets = await page.evaluate(async () => window.__pii.detections());
   const first = dets.find(
     (d) => d.type === 'NAME' && d.status === 'applied' && d.row === 1 && d.col === 0
   );
@@ -81,7 +81,7 @@ test('repeated column names are treated as a header and labelled apart', async (
     .allTextContents();
   expect(columnNameTexts).toContain('name (2)');
 
-  const out = await page.evaluate(() => window.__pii.output());
+  const out = await page.evaluate(async () => window.__pii.output());
   expect(out.ok).toBe(true);
   expect(out.text.split('\n')[0]).toBe('name,name,email');
 
@@ -92,8 +92,8 @@ test('repeated column names are treated as a header and labelled apart', async (
 test('a header-only file loads as empty with a clear message', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser);
 
-  await page.evaluate(() => window.__pii.reset());
-  const shape = await page.evaluate(() =>
+  await page.evaluate(async () => window.__pii.reset());
+  const shape = await page.evaluate(async () =>
     window.__pii.loadText('only-header.csv', 'name,email\n')
   );
   expect(shape.rows).toBe(0);
@@ -106,7 +106,7 @@ test('a header-only file loads as empty with a clear message', async ({ browser 
   const barShape = await page.locator('#file-bar-shape').textContent();
   expect(barShape.startsWith('0 rows')).toBe(true);
 
-  const dets = await page.evaluate(() => window.__pii.detections());
+  const dets = await page.evaluate(async () => window.__pii.detections());
   expect(dets.length).toBe(0);
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -116,7 +116,7 @@ test('a header-only file loads as empty with a clear message', async ({ browser 
 test('bytes that are not text are refused whatever the extension', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser);
 
-  await page.evaluate(() => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.reset());
   await page.getByTestId('file-input').setInputFiles({
     name: 'x.csv',
     mimeType: 'text/csv',
@@ -125,7 +125,7 @@ test('bytes that are not text are refused whatever the extension', async ({ brow
 
   await expect(page.getByTestId('load-error')).toBeVisible();
   await expect(page.getByTestId('load-error')).toHaveText(UNREADABLE_FILE_TEXT);
-  expect(await page.evaluate(() => window.__pii.datasets().length)).toBe(0);
+  expect(await page.evaluate(async () => window.__pii.datasets().length)).toBe(0);
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -146,7 +146,7 @@ test('damaged restore keys are refused before key derivation', async ({ browser 
   ];
 
   const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     location.hash = '#/restore';
   });
   await expect(page.getByTestId('screen-restore')).toBeVisible();

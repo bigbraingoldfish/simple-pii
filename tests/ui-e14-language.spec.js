@@ -55,7 +55,7 @@ test('the page uses plain language and no stale copy', async ({ browser }) => {
 
   await shot(page, 'ui-e14-add-light.png');
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
 
   // A pattern / name rule reason reads as a sentence.
   const firstHl = page.getByTestId('hl').first();
@@ -66,7 +66,7 @@ test('the page uses plain language and no stale copy', async ({ browser }) => {
   await page.getByTestId('det-close').click();
 
   // A column rule reason names the column and the type.
-  const columnDet = await page.evaluate(() =>
+  const columnDet = await page.evaluate(async () =>
     window.__pii.detections().find((d) => d.method === 'column')
   );
   expect(columnDet).toBeTruthy();
@@ -83,22 +83,22 @@ test('the page uses plain language and no stale copy', async ({ browser }) => {
 test('the Export kept line and summary labels read as sentences', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
 
   // Keep exactly one optional finding; apply every other undecided one.
-  const kept = await page.evaluate(() => {
+  const kept = await page.evaluate(async () => {
     const pending = window.__pii.detections().filter((d) => d.status === 'pending');
     const optional = pending.find((d) => d.type !== 'CARD_NUMBER' && d.type !== 'BANK_ACCOUNT');
     if (!optional) return null;
-    window.__pii.decide(optional.id, 'ignore');
+    await window.__pii.decide(optional.id, 'ignore');
     for (const d of pending) {
       if (d.id === optional.id) continue;
-      window.__pii.decide(d.id, 'apply');
+      await window.__pii.decide(d.id, 'apply');
     }
     return optional;
   });
   expect(kept).toBeTruthy();
-  expect(await page.evaluate(() => window.__pii.canExport())).toEqual({ ok: true, mustDecide: 0 });
+  expect(await page.evaluate(async () => window.__pii.canExport())).toEqual({ ok: true, mustDecide: 0 });
 
   await page.getByTestId('step-export').click();
   await page.getByTestId('export-details-toggle').click();
@@ -110,7 +110,7 @@ test('the Export kept line and summary labels read as sentences', async ({ brows
   expect(summaryText).not.toContain('0 not sure');
   expect(summaryText).not.toMatch(/\b0 items?\b/);
 
-  const options = await page.evaluate(() => {
+  const options = await page.evaluate(async () => {
     const set = new Set();
     for (const sel of document.querySelectorAll('[data-testid="treatment-select"]')) {
       for (const opt of sel.options) set.add(opt.textContent.trim());
@@ -138,7 +138,7 @@ test('header icons are labelled and visible in both themes', async ({ browser })
   const settings = page.getByTestId('settings-open');
   await expect(settings).toHaveAttribute('title', 'Settings');
   await expect(settings).toHaveAttribute('aria-label', 'Settings');
-  const gear = await settings.locator('svg').evaluate((svg) => ({
+  const gear = await settings.locator('svg').evaluate(async (svg) => ({
     w: svg.getAttribute('width'),
     h: svg.getAttribute('height'),
     href: svg.getAttribute('href'),
@@ -222,10 +222,10 @@ test('contrast, tour anchoring and skip', async ({ browser }) => {
   // ---------- contrast in both themes ----------
   const session = await openTestPage(browser, { colorScheme: 'light' });
   const { page } = session;
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
 
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((t) => {
+    await page.evaluate(async (t) => {
       document.documentElement.dataset.theme = t;
     }, theme);
     const values = await page.evaluate(CONTRAST_SCRIPT);
@@ -269,7 +269,7 @@ async function runTour(browser, viewport) {
     // at every viewport (including the 1280px spec default where it starts closed).
     if (i === 0) {
       expect(dataTarget, `${label} step 1 points at the findings list`).toBe('findings-panel');
-      const panel = await tour.evaluate(() => {
+      const panel = await tour.evaluate(async () => {
         const el = document.querySelector('[data-testid="findings-panel"]');
         const r = el.getBoundingClientRect();
         return { hidden: el.hidden, width: r.width, height: r.height };
@@ -279,7 +279,7 @@ async function runTour(browser, viewport) {
       expect(panel.height, `${label} findings panel has a box`).toBeGreaterThan(0);
     }
 
-    const geometry = await tour.evaluate((name) => {
+    const geometry = await tour.evaluate(async (name) => {
       const cardEl = document.querySelector('[data-testid="tour-card"]');
       const control =
         name === 'hl'
@@ -311,7 +311,7 @@ async function runTour(browser, viewport) {
 
   await tour.getByTestId('tour-skip').click();
   await expect(tour.getByTestId('tour')).toHaveCount(0);
-  expect(await tour.evaluate(() => localStorage.getItem('simple-pii:tour:v1'))).toBe('done');
+  expect(await tour.evaluate(async () => localStorage.getItem('simple-pii:tour:v1'))).toBe('done');
 
   expect(plain.consoleErrors).toEqual([]);
   expect(plain.pageErrors).toEqual([]);

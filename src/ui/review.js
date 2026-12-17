@@ -1,9 +1,10 @@
 // Review step: findings panel, columns panel, toolbar, and highlighted preview.
 import { h, clear, fmt } from './dom.js';
 import { R, state, setTreatment, setColumnMode, mustDecideCount } from './store.js';
-import { tableShape } from '../engine/scan.js';
+import { tableShape, cellKey } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
+import { withUpdate } from './update.js';
 import { renderDocPane, docTruncated } from './doc.js';
 import { renderCheckBar } from './check.js';
 import { showToast } from './toast.js';
@@ -172,22 +173,28 @@ export function renderFindingsPanel(entry) {
         'data-testid': 'treatment-select',
         'data-type': cat.type,
         'aria-label': 'How to change ' + cat.label,
-        onchange: (e) => {
+        onchange: async (e) => {
           const previous = treatmentOf(cat.type, state.treatments, R);
+          const choice = e.target.value;
           const count = dets.length;
-          setTreatment(cat.type, e.target.value);
+          const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
+            setTreatment(cat.type, choice, { onProgress })
+          );
           refreshHook();
+          if (result && result.cancelled) return;
           showToast(
             count +
               ' ' +
               cat.label.toLowerCase() +
               ' items will now use ' +
-              (TREATMENT_LABELS[e.target.value] || e.target.value) +
+              (TREATMENT_LABELS[choice] || choice) +
               '.',
             {
               duration: 8000,
-              undo: () => {
-                setTreatment(cat.type, previous);
+              undo: async () => {
+                await withUpdate(entry.ds.name, ({ onProgress }) =>
+                  setTreatment(cat.type, previous, { onProgress })
+                );
                 refreshHook();
               },
             }
@@ -273,16 +280,21 @@ export function renderColumnsPanel(entry) {
         'data-testid': 'column-mode',
         'data-col': key,
         'aria-label': 'How to handle ' + c.name,
-        onchange: (e) => {
+        onchange: async (e) => {
           const previousMode = selected;
           const columnName = c.name;
-          setColumnMode(entry, key, e.target.value);
+          const nextMode = e.target.value;
+          const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
+            setColumnMode(entry, key, nextMode, { onProgress })
+          );
           refreshHook();
-          if (e.target.value === 'SKIP') {
+          if (nextMode === 'SKIP' && !(result && result.cancelled)) {
             showToast(columnName + ' will be left as is.', {
               duration: 8000,
-              undo: () => {
-                setColumnMode(entry, key, previousMode);
+              undo: async () => {
+                await withUpdate(entry.ds.name, ({ onProgress }) =>
+                  setColumnMode(entry, key, previousMode, { onProgress })
+                );
                 refreshHook();
               },
             });
@@ -508,7 +520,8 @@ function renderPager(total, { disabled = false } = {}) {
 // ---------- Cell rendering ----------
 
 function detectionsForCell(entry, row, col) {
-  return entry.detections.filter((d) => d.row === row && d.col === col);
+  const list = entry.byCell && entry.byCell.get(cellKey(row, col));
+  return list || [];
 }
 
 function appendSegments(td, value, dets, clean) {
@@ -583,14 +596,7 @@ function visibleRowNumbers(entry) {
   const shape = tableShape(entry.ds);
   const numbers = shape.rows.map((_, i) => i + 1);
   if (!state.filterChanged) return numbers;
-  return numbers.filter((rowNo) =>
-    entry.detections.some(
-      (d) =>
-        d.row === rowNo &&
-        d.status === 'applied' &&
-        treatmentOf(d.type, state.treatments, R) !== 'keep'
-    )
-  );
+  return numbers.filter((n) => entry.changedRows && entry.changedRows.has(n));
 }
 
 function renderTable(entry) {

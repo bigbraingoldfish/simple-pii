@@ -161,7 +161,7 @@ test('english table hides the language note and samples match the reference', as
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
 
   const loadTable = async (name, text) => {
-    const before = await page.evaluate(() => window.__pii.datasets().length);
+    const before = await page.evaluate(async () => window.__pii.datasets().length);
     await page.getByTestId('file-input').setInputFiles({
       name,
       mimeType: 'text/csv',
@@ -173,17 +173,17 @@ test('english table hides the language note and samples match the reference', as
 
   await loadTable('english-table.csv', buildTable({ notes: ENGLISH_NOTES }));
   await expect(page.getByTestId('language-warning')).toBeHidden();
-  expect(await page.evaluate(() => window.__pii.summary().nonEnglish)).toBe(false);
+  expect(await page.evaluate(async () => window.__pii.summary().nonEnglish)).toBe(false);
 
   await loadTable('spanish-table.csv', buildTable({ notes: SPANISH_NOTES }));
   await expect(page.getByTestId('language-warning')).toBeVisible();
   await expect(page.getByTestId('language-warning')).toHaveText(R.notices.languageWarning);
-  expect(await page.evaluate(() => window.__pii.summary().nonEnglish)).toBe(true);
+  expect(await page.evaluate(async () => window.__pii.summary().nonEnglish)).toBe(true);
 
   for (const key of ['tickets', 'customers', 'email', 'chats']) {
-    await page.evaluate((k) => window.__pii.loadSample(k), key);
+    await page.evaluate(async (k) => window.__pii.loadSample(k), key);
     const expected = reference.samples[key].nonEnglish;
-    expect(await page.evaluate(() => window.__pii.summary().nonEnglish), key).toBe(expected);
+    expect(await page.evaluate(async () => window.__pii.summary().nonEnglish), key).toBe(expected);
     if (expected) {
       await expect(page.getByTestId('language-warning'), key).toBeVisible();
     } else {

@@ -132,12 +132,12 @@ test.describe('page', () => {
           { timeout: 300000, polling: 200 }
         );
         await expect
-          .poll(() => page.evaluate(() => window.__pii.datasets().length), { timeout: 300000 })
+          .poll(() => page.evaluate(async () => window.__pii.datasets().length), { timeout: 300000 })
           .toBe(1);
-        const described = await page.evaluate(() => window.__pii.datasets()[0]);
+        const described = await page.evaluate(async () => window.__pii.datasets()[0]);
         expect(described.rows).toBe(big.rows);
-        await page.evaluate(() => window.__pii.reset());
-        await expect.poll(() => page.evaluate(() => window.__pii.datasets().length)).toBe(0);
+        await page.evaluate(async () => window.__pii.reset());
+        await expect.poll(() => page.evaluate(async () => window.__pii.datasets().length)).toBe(0);
       }
       expect(pageErrors).toEqual([]);
       expect(consoleErrors).toEqual([]);
@@ -167,7 +167,7 @@ test.describe('page', () => {
       await expect(page.getByTestId('dropzone')).toBeVisible({ timeout: 1000 });
       expect(Date.now() - started).toBeLessThan(1000);
       await expect(page.getByTestId('scan-progress')).toBeHidden();
-      expect(await page.evaluate(() => window.__pii.datasets().length)).toBe(0);
+      expect(await page.evaluate(async () => window.__pii.datasets().length)).toBe(0);
       await expect(page.getByTestId('load-note')).toHaveText(
         'Stopped. Nothing from that file was kept.'
       );
@@ -190,9 +190,9 @@ test.describe('page', () => {
         { timeout: 300000, polling: 200 }
       );
       await expect
-        .poll(() => page.evaluate(() => window.__pii.datasets().length), { timeout: 300000 })
+        .poll(() => page.evaluate(async () => window.__pii.datasets().length), { timeout: 300000 })
         .toBe(1);
-      const described = await page.evaluate(() => window.__pii.datasets()[0]);
+      const described = await page.evaluate(async () => window.__pii.datasets()[0]);
       expect(described.rows).toBe(BIG_13.rows);
       expect(pageErrors).toEqual([]);
     } finally {
@@ -206,7 +206,7 @@ test.describe('page', () => {
     test.setTimeout(120000);
     const { context, page, pageErrors } = await openPage(browser);
     try {
-      await page.evaluate(() => window.__pii.failNextScan());
+      await page.evaluate(async () => window.__pii.failNextScan());
       await page.getByTestId('sample-tickets').click();
 
       const error = page.getByTestId('load-error');
@@ -214,13 +214,13 @@ test.describe('page', () => {
       await expect(error).toContainText("We couldn't finish checking this file");
       await expect(page.getByTestId('scan-progress')).toBeHidden();
       await expect(page.getByTestId('dropzone')).toBeVisible();
-      expect(await page.evaluate(() => window.__pii.datasets().length)).toBe(0);
+      expect(await page.evaluate(async () => window.__pii.datasets().length)).toBe(0);
 
       await page.getByTestId('sample-tickets').click();
       await expect(error).toBeHidden({ timeout: 30000 });
       await expect(page.getByTestId('scan-progress')).toBeHidden({ timeout: 30000 });
-      await expect.poll(() => page.evaluate(() => window.__pii.datasets().length)).toBe(1);
-      const summary = await page.evaluate(() => window.__pii.summary());
+      await expect.poll(() => page.evaluate(async () => window.__pii.datasets().length)).toBe(1);
+      const summary = await page.evaluate(async () => window.__pii.summary());
       expect(summary.detected).toBe(REFERENCE.samples.tickets.summary.detected);
       expect(summary.mustDecide).toBe(REFERENCE.samples.tickets.summary.mustDecide);
       expect(pageErrors).toEqual([]);

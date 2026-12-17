@@ -5,11 +5,13 @@ import { openConfirm, isConfirmOpen } from './confirm.js';
 import {
   R,
   state,
+  activeEntry,
   setRemember,
   rulesFilePayload,
   importRulesText,
   clearSavedData,
 } from './store.js';
+import { withUpdate } from './update.js';
 
 let refs = null;
 let refreshHook = () => {};
@@ -98,7 +100,10 @@ function build() {
       } catch {
         text = '';
       }
-      const result = await importRulesText(text);
+      const result = await withUpdate(
+        (activeEntry() && activeEntry().ds.name) || 'settings',
+        ({ onProgress }) => importRulesText(text, { onProgress })
+      );
       if (result && result.ok) {
         const total = result.treatments + result.columns + result.terms;
         status.textContent =
@@ -131,8 +136,11 @@ function build() {
           title: 'Clear saved data',
           question: 'Forget your saved choices and terms on this computer?',
           okLabel: 'Forget',
-          onConfirm: () => {
-            clearSavedData();
+          onConfirm: async () => {
+            await withUpdate(
+              (activeEntry() && activeEntry().ds.name) || 'settings',
+              ({ onProgress }) => clearSavedData({ onProgress })
+            );
             rememberToggle.checked = Boolean(state.remember);
             status.textContent = 'Saved choices cleared.';
             refreshHook();

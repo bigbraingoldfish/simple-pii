@@ -2133,3 +2133,10 @@ body {
     padding: 16px;
   }
 }
+
+/* CORE-E16: update-mode progress sits above open dialogs so Cancel stays usable. */
+#scan-progress.progress-update {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+}

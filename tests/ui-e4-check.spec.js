@@ -32,7 +32,7 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
 
   await expect(page.getByTestId('check-count-required')).toHaveText('1');
   await expect(page.getByTestId('check-count-optional')).toHaveText('2 worth a look');
@@ -50,12 +50,12 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
   await expect(items(page).nth(1).getByTestId('check-snippet')).toHaveText('Dallas');
   await expect(items(page).nth(2).getByTestId('check-snippet')).toHaveText('Austin');
 
-  expect(await page.evaluate(() => window.__pii.canExport())).toEqual({
+  expect(await page.evaluate(async () => window.__pii.canExport())).toEqual({
     ok: false,
     mustDecide: 1,
   });
   expect(
-    await page.evaluate(() =>
+    await page.evaluate(async () =>
       window.__pii.exportCleaned().then(
         () => 'resolved',
         (e) => e.code
@@ -73,27 +73,27 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
   await page.getByTestId('export-open-check').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
   const firstId = await items(page).nth(0).getAttribute('data-id');
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-id'))).toBe(firstId);
+  expect(await page.evaluate(async () => document.activeElement?.getAttribute('data-id'))).toBe(firstId);
 
   // Keys that are not decisions must change nothing.
   await page.keyboard.press('x');
   await page.keyboard.press('F2');
   await expect(items(page).nth(0)).toHaveAttribute('data-status', 'pending');
   await expect(items(page)).toHaveCount(3);
-  expect(await page.evaluate(() => window.__pii.canExport())).toEqual({
+  expect(await page.evaluate(async () => window.__pii.canExport())).toEqual({
     ok: false,
     mustDecide: 1,
   });
 
   // Apply the near-miss card.
   await page.keyboard.press('a');
-  await expect.poll(() => page.evaluate(() => window.__pii.canExport())).toEqual({
+  await expect.poll(() => page.evaluate(async () => window.__pii.canExport())).toEqual({
     ok: true,
     mustDecide: 0,
   });
   await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
   await expect(items(page)).toHaveCount(2);
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-id'))).toBe(
+  expect(await page.evaluate(async () => document.activeElement?.getAttribute('data-id'))).toBe(
     await items(page).nth(0).getAttribute('data-id')
   );
   await expect(items(page).nth(0).getByTestId('check-snippet')).toHaveText('Dallas');
@@ -107,7 +107,7 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
   await expect(page.getByTestId('check-badge')).toBeHidden();
   await expect(page.getByTestId('check-count-required')).toBeHidden();
   await expect(page.getByTestId('check-count-optional')).toBeHidden();
-  expect(await page.evaluate(() => window.__pii.summary().leftForReview)).toBe(0);
+  expect(await page.evaluate(async () => window.__pii.summary().leftForReview)).toBe(0);
 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('check-panel')).toBeHidden();
@@ -125,14 +125,14 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
   await expect(page.getByTestId('term-dialog')).toBeVisible();
 
   const termDets = () =>
-    page.evaluate(() => window.__pii.detections().filter((d) => d.method === 'term'));
+    page.evaluate(async () => window.__pii.detections().filter((d) => d.method === 'term'));
   await expect.poll(termDets).toHaveLength(1);
   const springDet = (await termDets())[0];
   expect(springDet.type).toBe('TERM');
   expect(springDet.row).toBe(22);
   expect(springDet.status).toBe('applied');
   expect(springDet.placeholder).toBe('[TERM_1]');
-  expect(await page.evaluate(() => window.__pii.output().text)).toContain('[TERM_1]');
+  expect(await page.evaluate(async () => window.__pii.output().text)).toContain('[TERM_1]');
 
   await page.getByTestId('term-text').fill('jdoe84');
   await page.getByTestId('term-type').selectOption({ label: 'Customer or account ID' });
@@ -152,13 +152,13 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
   await expect(page.getByTestId('term-dialog')).toBeHidden();
 
   // ---------- Mark as personal from a selection ----------
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     window.__pii.reset();
     return window.__pii.loadSample('email');
   });
   await expect(page.getByTestId('doc')).toBeVisible();
 
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const docEl = document.getElementById('doc');
     const target = 'Northwind Traders';
     const full = docEl.textContent;
@@ -200,8 +200,8 @@ test('the Check these drawer, keyboard decisions, terms, and the export gate', a
     await window.__pii.loadSample('tickets');
     await window.__pii.loadSample('customers');
   });
-  await page.evaluate(() => window.__pii.addTerm('email', 'TERM'));
-  const flags = await page.evaluate(() =>
+  await page.evaluate(async () => await window.__pii.addTerm('email', 'TERM'));
+  const flags = await page.evaluate(async () =>
     window.__pii.datasets().map((d) =>
       window.__pii.detections(d.id).some((x) => x.method === 'term')
     )

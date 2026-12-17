@@ -62,7 +62,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   // ---------- 1. Blocked while a restricted finding is pending ----------
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await page.getByTestId('step-export').click();
 
   await expect(page.getByTestId('download-clean')).toBeDisabled();
@@ -78,7 +78,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
   await decidePending(page, 'NAME', 'ignore');
   await decidePending(page, 'NAME', 'ignore');
 
-  await expect.poll(() => page.evaluate(() => window.__pii.canExport())).toEqual({
+  await expect.poll(() => page.evaluate(async () => window.__pii.canExport())).toEqual({
     ok: true,
     mustDecide: 0,
   });
@@ -128,7 +128,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
   expect(cleanDl.suggestedFilename()).toBe('support-tickets-clean.csv');
   await cleanDl.saveAs(cleanPath);
   const cleanBuffer = fs.readFileSync(cleanPath);
-  const outText = await page.evaluate(() => window.__pii.output().text);
+  const outText = await page.evaluate(async () => window.__pii.output().text);
   expect(cleanBuffer.equals(Buffer.from(outText, 'utf8'))).toBe(true);
 
   const parsed = parseCsv(cleanBuffer.toString('utf8'), ',');
@@ -141,7 +141,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
 
   // ---------- 6. Copy ----------
   await page.getByTestId('copy-clean').click();
-  await expect.poll(() => page.evaluate(() => window.__pii.lastCopied)).toBe(outText);
+  await expect.poll(() => page.evaluate(async () => window.__pii.lastCopied)).toBe(outText);
   await expect(page.getByTestId('toast')).toHaveText('Cleaned text copied.');
 
   // ---------- 7. JSON report ----------
@@ -209,7 +209,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
   }
 
   // ---------- 9. Chats sample: one left for review, nothing to decide ----------
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     window.__pii.reset();
     return window.__pii.loadSample('chats');
   });
@@ -224,7 +224,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
     path.join(root, 'fixtures/samples/customer-list.csv'),
     'utf8'
   );
-  await page.evaluate(() => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.reset());
   await page.evaluate(
     (text) => window.__pii.loadText('customer-list-bom.csv', '\ufeff' + text),
     customersText
@@ -236,7 +236,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
   expect([...bomOut.buffer.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
 
   // ---------- 11. Language warning ----------
-  await page.evaluate(() => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.reset());
   await page.evaluate(
     (text) => window.__pii.loadText('spanish.txt', text),
     reference.language[0].text
@@ -245,7 +245,7 @@ test('the Export step: summary, downloads, reports, and toasts', async ({ browse
   await expect(page.getByTestId('residual-language')).toHaveText(rules.notices.languageWarning);
   const riskLanguage = await page.getByTestId('residual-risk').innerText();
   expect(riskLanguage).toContain(rules.notices.languageWarning);
-  const languageReport = await page.evaluate(() => window.__pii.report());
+  const languageReport = await page.evaluate(async () => window.__pii.report());
   expect(languageReport.warnings).toEqual([rules.notices.languageWarning]);
 
   expectClean(consoleErrors, pageErrors, requests);

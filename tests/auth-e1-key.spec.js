@@ -92,12 +92,12 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   const first = await openTestPage(browser);
   const page = first.page;
 
-  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await decidePending(page, 'CARD_NUMBER', 'apply');
   await decidePending(page, 'NAME', 'ignore');
   await decidePending(page, 'NAME', 'ignore');
 
-  const cleaned = await page.evaluate(() => window.__pii.output());
+  const cleaned = await page.evaluate(async () => window.__pii.output());
   expect(cleaned.ok).toBe(true);
 
   await page.getByTestId('step-export').click();
@@ -126,7 +126,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await expect(page.getByTestId('toast')).toHaveText('Restore key saved.');
   await expect(page.getByTestId('key-dialog')).toBeHidden();
 
-  const placeholders = await page.evaluate(() => window.__pii.placeholders());
+  const placeholders = await page.evaluate(async () => window.__pii.placeholders());
   expect(placeholders.length).toBe(73);
   for (const [token] of placeholders) {
     expect(
@@ -153,7 +153,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
     expect(values[0]).toBe(ph[1]);
   }
 
-  expect((await page.evaluate(() => window.__pii.report())).restoreKeySaved).toBe(true);
+  expect((await page.evaluate(async () => window.__pii.report())).restoreKeySaved).toBe(true);
 
   await expect(page.getByTestId('toast')).toHaveText('Restore key saved.');
   expectClean(first.consoleErrors, first.pageErrors, first.requests);
@@ -186,7 +186,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
     'Unlocked 70 placeholders from simple-pii-restore-key.json.'
   );
   await expect(page2.locator('#map-key-radio')).not.toBeChecked();
-  expect(await page2.evaluate(() => window.__pii.sources()[0].selected)).toBe(false);
+  expect(await page2.evaluate(async () => window.__pii.sources()[0].selected)).toBe(false);
   await expect(page2.getByTestId('map-key')).toHaveAttribute('aria-disabled', 'false');
 
   await page2.getByTestId('map-key').click();

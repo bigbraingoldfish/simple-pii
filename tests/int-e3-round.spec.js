@@ -61,7 +61,7 @@ async function countedClick(page, testId) {
 }
 
 async function inViewport(page, testId) {
-  return page.getByTestId(testId).evaluate((el) => {
+  return page.getByTestId(testId).evaluate(async (el) => {
     const box = el.getBoundingClientRect();
     return { y: box.top, height: box.height, bottom: box.bottom, x: box.left, right: box.right };
   });
@@ -108,15 +108,15 @@ function engineCleaned(fileName) {
 }
 
 async function ensureTheme(page, target) {
-  const current = await page.evaluate(() => document.documentElement.dataset.theme);
+  const current = await page.evaluate(async () => document.documentElement.dataset.theme);
   if (current !== target) await page.getByTestId('theme-toggle').click();
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+    .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
     .toBe(target);
 }
 
 async function resetToAdd(page) {
-  await page.evaluate(() => window.__pii.reset());
+  await page.evaluate(async () => window.__pii.reset());
   await page.getByTestId('nav-clean').click();
   await page.getByTestId('step-add').click();
   await expect(page.getByTestId('add-step')).toBeVisible();
@@ -124,12 +124,13 @@ async function resetToAdd(page) {
 
 async function decideAll(page) {
   for (let i = 0; i < 6; i += 1) {
-    const gate = await page.evaluate(() => window.__pii.canExport());
+    const gate = await page.evaluate(async () => window.__pii.canExport());
     if (!gate || !gate.mustDecide) break;
     if (!(await page.getByTestId('check-panel').isVisible())) {
       await page.getByTestId('check-open').click();
     }
     await page.getByTestId('check-item').first().getByTestId('check-apply').click();
+    await page.evaluate(() => window.__pii.whenIdle());
   }
   if (await page.getByTestId('check-panel').isVisible()) {
     await page.getByTestId('check-close').click();
@@ -137,7 +138,7 @@ async function decideAll(page) {
 }
 
 async function contrastTokens(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const cs = window.getComputedStyle(document.documentElement);
     const read = (name) => cs.getPropertyValue(name).trim();
     return {
@@ -194,11 +195,11 @@ test('the tickets sample is cleaned in four clicks, in both themes', async ({ br
       await ensureTheme(page, theme);
       await resetToAdd(page);
       clickCount = 0;
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(await page.evaluate(async () => window.scrollY)).toBe(0);
 
       await countedClick(page, 'sample-tickets');
       await expect(page.getByTestId('review-step')).toBeVisible();
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(await page.evaluate(async () => window.scrollY)).toBe(0);
 
       const openBox = await inViewport(page, 'check-open');
       expect(openBox.y, `${theme}: Check these is inside the viewport`).toBeGreaterThanOrEqual(0);
@@ -206,7 +207,7 @@ test('the tickets sample is cleaned in four clicks, in both themes', async ({ br
 
       await countedClick(page, 'check-open');
       await expect(page.getByTestId('check-panel')).toBeVisible();
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(await page.evaluate(async () => window.scrollY)).toBe(0);
 
       clickCount += 1;
       await page.getByTestId('check-item').first().getByTestId('check-apply').click();
@@ -222,7 +223,7 @@ test('the tickets sample is cleaned in four clicks, in both themes', async ({ br
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toBe('support-tickets-clean.csv');
       expect(clickCount).toBe(4);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(await page.evaluate(async () => window.scrollY)).toBe(0);
 
       const saved = await download.path();
       const bytes = fs.readFileSync(saved);
@@ -294,14 +295,14 @@ test('every sample exports the engine bytes and restores to the original', async
         await page.getByTestId('restore-run').click();
         const restoredText = await page
           .getByTestId('restore-output')
-          .evaluate((el) => el.textContent);
+          .evaluate(async (el) => el.textContent);
         expect(restoredText, `${file}: pasted restore gives back the engine's restored text`).toBe(
           oracle.restoredText
         );
       }
       const restoredText = file.endsWith('.csv')
         ? fs.readFileSync(testInfo.outputPath(`restored-${file}`), 'utf8')
-        : await page.getByTestId('restore-output').evaluate((el) => el.textContent);
+        : await page.getByTestId('restore-output').evaluate(async (el) => el.textContent);
       for (const token of (oracle.text.match(/\[[A-Z]+_\d+\]/g) || [])) {
         const value = oracle.map.get(token);
         if (value == null) continue;
@@ -412,7 +413,7 @@ test('no request leaves the page and no personal value is stored', async ({ brow
 });
 
 async function accessibleName(page, testId) {
-  return page.getByTestId(testId).evaluate((el) => {
+  return page.getByTestId(testId).evaluate(async (el) => {
     const aria = el.getAttribute('aria-label');
     if (aria && aria.trim()) return aria.trim();
     const labelledby = el.getAttribute('aria-labelledby');
@@ -437,7 +438,7 @@ async function accessibleName(page, testId) {
 }
 
 async function activeInside(page, containerId) {
-  return page.evaluate((id) => {
+  return page.evaluate(async (id) => {
     const container = document.getElementById(id);
     const active = document.activeElement;
     return Boolean(container && active && container.contains(active));
@@ -465,7 +466,7 @@ test("the round's controls are named and every dialog keeps focus and closes on 
     for (const testId of listed) {
       const handle = page.getByTestId(testId).first();
       if (!(await handle.isVisible())) continue;
-      const tag = await handle.evaluate((el) => el.tagName.toLowerCase());
+      const tag = await handle.evaluate(async (el) => el.tagName.toLowerCase());
       if (!['button', 'input', 'select'].includes(tag)) continue;
       const name = await accessibleName(page, testId);
       expect(name.length, `${testId} has an accessible name`).toBeGreaterThan(0);
@@ -477,7 +478,7 @@ test("the round's controls are named and every dialog keeps focus and closes on 
     }
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('check-panel')).toBeHidden();
-    expect(await page.evaluate(() => document.activeElement.id)).toBe('check-open');
+    expect(await page.evaluate(async () => document.activeElement.id)).toBe('check-open');
 
     await page.getByTestId('settings-open').click();
     await expect(page.getByTestId('settings-dialog')).toBeVisible();
@@ -487,7 +488,7 @@ test("the round's controls are named and every dialog keeps focus and closes on 
     }
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('settings-dialog')).toBeHidden();
-    expect(await page.evaluate(() => document.activeElement.id)).toBe('settings-open');
+    expect(await page.evaluate(async () => document.activeElement.id)).toBe('settings-open');
 
     await page.getByTestId('step-export').click();
     await page.getByTestId('save-key-open').click();
@@ -498,7 +499,7 @@ test("the round's controls are named and every dialog keeps focus and closes on 
     }
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('key-dialog')).toBeHidden();
-    expect(await page.evaluate(() => document.activeElement.id)).toBe('save-key-open');
+    expect(await page.evaluate(async () => document.activeElement.id)).toBe('save-key-open');
 
     await page.getByTestId('settings-open').click();
     await expect(page.getByTestId('settings-dialog')).toBeVisible();
@@ -510,7 +511,7 @@ test("the round's controls are named and every dialog keeps focus and closes on 
     }
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('confirm-dialog')).toBeHidden();
-    expect(await page.evaluate(() => document.activeElement.id)).toBe('clear-saved');
+    expect(await page.evaluate(async () => document.activeElement.id)).toBe('clear-saved');
   } finally {
     await context.close();
   }
@@ -583,7 +584,7 @@ test('contrast is at least 4.5 in both themes and the page never scrolls sideway
 });
 
 async function assertNoSidewaysScroll(page, label) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+  const { scrollWidth, clientWidth } = await page.evaluate(async () => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));

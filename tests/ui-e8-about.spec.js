@@ -37,7 +37,7 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser, TEST_URL);
 
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     location.hash = '#/about';
   });
 
@@ -45,7 +45,7 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
     await expect(page.locator(`#${id}`)).toBeVisible();
   }
 
-  const order = await page.evaluate(() =>
+  const order = await page.evaluate(async () =>
     Array.from(document.querySelectorAll('#screen-about .about-section')).map((el) => el.id)
   );
   expect(order).toEqual(['how', 'checks', 'not-checked', 'work', 'security', 'privacy', 'version']);
@@ -92,7 +92,7 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
   const download = page.getByTestId('download-app');
   await expect(download).toHaveAttribute('download', 'simple-pii.html');
   const href = await download.getAttribute('href');
-  const pathname = await page.evaluate(() => location.pathname);
+  const pathname = await page.evaluate(async () => location.pathname);
   expect(href).toBe(pathname);
 
   expectNoConsoleError(consoleErrors);
@@ -103,7 +103,7 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
 
 test('privacy check proves the CSP blocks the request', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser, TEST_URL);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     location.hash = '#/about';
   });
 
@@ -113,7 +113,7 @@ test('privacy check proves the CSP blocks the request', async ({ browser }) => {
     { timeout: 10000 }
   );
 
-  const violation = await page.evaluate(() => window.__pii.lastViolation);
+  const violation = await page.evaluate(async () => window.__pii.lastViolation);
   expect(violation && violation.directive).toBe('connect-src');
 
   expect(requests).toHaveLength(1);
@@ -163,7 +163,7 @@ test('the tour runs once, can be skipped, and stays hidden in test mode', async 
 
     await page.getByTestId('tour-next').click();
     await expect(page.getByTestId('tour')).toHaveCount(0);
-    const stored = await page.evaluate(() => localStorage.getItem('simple-pii:tour:v1'));
+    const stored = await page.evaluate(async () => localStorage.getItem('simple-pii:tour:v1'));
     expect(stored).toBe('done');
 
     await page.reload();
@@ -186,7 +186,7 @@ test('the tour runs once, can be skipped, and stays hidden in test mode', async 
     await expect(page.getByTestId('tour')).toBeVisible();
     await page.getByTestId('tour-skip').click();
     await expect(page.getByTestId('tour')).toHaveCount(0);
-    const stored = await page.evaluate(() => localStorage.getItem('simple-pii:tour:v1'));
+    const stored = await page.evaluate(async () => localStorage.getItem('simple-pii:tour:v1'));
     expect(stored).toBe('done');
 
     expectNoConsoleError(consoleErrors);
