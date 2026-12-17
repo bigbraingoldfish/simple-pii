@@ -55,11 +55,6 @@ function typeLabel(type) {
   return entry && entry.label ? entry.label : String(type);
 }
 
-function typeColor(type) {
-  const entry = catalogEntry(type);
-  return entry && entry.color ? entry.color : '#888888';
-}
-
 function isRestricted(type) {
   const entry = catalogEntry(type);
   return Boolean(entry && entry.restricted);
@@ -213,7 +208,6 @@ function renderItem(entry, d) {
       h('span', { class: 'check-type', 'data-testid': 'check-type' }, [
         h('span', {
           class: 'check-dot',
-          style: { 'background-color': typeColor(d.type) },
         }),
         label,
       ]),

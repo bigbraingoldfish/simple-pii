@@ -31,8 +31,20 @@ const policy =
 const template = readFileSync('src/index.html', 'utf8');
 const css = readFileSync('src/styles.css', 'utf8');
 
+const FONTS = [
+  { family: 'IBM Plex Sans', weight: 400, file: 'ibm-plex-sans-latin-400-normal.woff2' },
+  { family: 'IBM Plex Sans', weight: 500, file: 'ibm-plex-sans-latin-500-normal.woff2' },
+  { family: 'IBM Plex Sans', weight: 600, file: 'ibm-plex-sans-latin-600-normal.woff2' },
+  { family: 'IBM Plex Mono', weight: 400, file: 'ibm-plex-mono-latin-400-normal.woff2' },
+  { family: 'IBM Plex Mono', weight: 500, file: 'ibm-plex-mono-latin-500-normal.woff2' },
+];
+const fontCss = FONTS.map((f) => {
+  const base64 = readFileSync(join('src', 'fonts', f.file)).toString('base64');
+  return "@font-face { font-family: '" + f.family + "'; font-style: normal; font-weight: " + f.weight + "; font-display: swap; src: url(data:font/woff2;base64," + base64 + ") format('woff2'); }";
+}).join('\n');
+
 let html = template.split('{{CSP}}').join(policy);
-html = html.split('<!-- CSS -->').join('<style>\n' + css + '\n</style>');
+html = html.split('<!-- CSS -->').join('<style>\n' + fontCss + '\n' + css + '\n</style>');
 html = html.split('<!-- JS -->').join('<script>' + js + '</script>');
 
 const external = /(?:^|\s)(?:src|href)\s*=\s*["']?(?:https?:|\/\/)/i.exec(html);

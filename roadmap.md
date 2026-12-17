@@ -996,7 +996,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e16-large-actions.spec.js`, expect exit code 0; the test loads a generated 6 MB file, times five common actions and a cancel, records long main-thread tasks after each click, and checks the output is unchanged after undoing.
   - **If this fails, the user sees:** The page freezes for up to twenty seconds after a simple click, with no way out.
 
-- [ ] `UI-E15` | HIGH | Fonts and tokens: IBM Plex inlined and the new colour tokens in both themes (branch: `phase/ui-e15`)
+- [x] `UI-E15` | HIGH | Fonts and tokens: IBM Plex inlined and the new colour tokens in both themes (branch: `phase/ui-e15`)
 
   > Test: Open the page in light and dark and confirm the text is set in IBM Plex Sans, placeholders in IBM Plex Mono, and the page background is the new stone colour.
 
