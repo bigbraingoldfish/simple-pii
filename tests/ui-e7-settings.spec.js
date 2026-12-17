@@ -251,7 +251,7 @@ test('clearing saved data removes every key and shows the first-visit notice aga
 
   await page.goto(ORIGIN);
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  await expect(page.getByTestId('notice-modal')).toBeVisible();
+  await expect(page.getByTestId('notice-card')).toBeVisible();
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();

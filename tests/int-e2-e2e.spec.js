@@ -18,7 +18,6 @@ const reference = JSON.parse(
 const STORAGE_KEYS = [
   'simple-pii:notice:v1',
   'simple-pii:theme',
-  'simple-pii:tour:v1',
   'simple-pii:choices:v1',
 ];
 const FORBIDDEN_IN_STORAGE = [

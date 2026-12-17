@@ -26,7 +26,6 @@ import { renderReviewStep, setReviewStepHandlers } from './review.js';
 import { withUpdate, cancelCurrentUpdate } from './update.js';
 import { mountCheckPanel, syncCheck, openCheck, syncCheckCounts, setCheckHandlers } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
-import { maybeStartTour } from './tour.js';
 import { renderExportStep, mountToast, showToast, hideToast } from './export.js';
 import {
   renderAddStep,
@@ -45,6 +44,7 @@ import {
   hideOpenAsText,
   pickFile,
   setupHandlers,
+  showNoticeCard,
 } from './add.js';
 
 const NOTICE_KEY = 'simple-pii:notice:v1';
@@ -123,6 +123,7 @@ export function mountCleanScreen(root) {
     onPaste,
     onOpenAsText,
     onCancel,
+    onNoticeAck: acknowledgeNotice,
   });
 
   const fileBarExtra = h('span', { id: 'file-bar-extra', class: 'file-bar-extra' });
@@ -192,7 +193,15 @@ export function mountCleanScreen(root) {
 
   document.body.appendChild(renderPasteDialog());
 
-  setupHandlers({ pickFile, onFiles, onSample, onPaste, onOpenAsText, onCancel });
+  setupHandlers({
+    pickFile,
+    onFiles,
+    onSample,
+    onPaste,
+    onOpenAsText,
+    onCancel,
+    onNoticeAck: acknowledgeNotice,
+  });
 
   setReviewStepHandlers({ onExport: () => setStep('export'), onOpenCheck: () => openCheck() });
   setCheckHandlers({ onExport: () => setStep('export') });
@@ -322,7 +331,10 @@ export function refresh() {
   if (headingEl) headingEl.hidden = empty;
   list.hidden = empty;
   const sidebarEl = document.getElementById('file-sidebar');
-  if (sidebarEl) sidebarEl.classList.toggle('is-empty', empty);
+  if (sidebarEl) {
+    sidebarEl.classList.toggle('is-empty', empty);
+    sidebarEl.hidden = empty;
+  }
   const addAnotherEl = document.getElementById('add-another');
   if (addAnotherEl) {
     addAnotherEl.textContent = empty ? 'Add a file' : 'Add another file';
@@ -611,7 +623,6 @@ async function onSample(key) {
   const result = await runLoad(sample.name, size, (signal, onProgress) =>
     loadSample(key, { signal, onProgress })
   );
-  if (result && result.entry) maybeStartTour();
   return result;
 }
 
@@ -631,6 +642,18 @@ function onCancel() {
   cancelCurrentUpdate();
 }
 
+function acknowledgeNotice() {
+  try {
+    localStorage.setItem(NOTICE_KEY, '1');
+  } catch {
+    /* storage unavailable: the notice shows again next time */
+  }
+  const card = document.getElementById('notice-card');
+  if (card) card.remove();
+  const choose = document.getElementById('choose-file');
+  if (choose) choose.focus();
+}
+
 function applyFirstVisitNotice() {
   if (TEST_MODE) return;
   let stored = null;
@@ -639,63 +662,13 @@ function applyFirstVisitNotice() {
   } catch {
     stored = null;
   }
-  if (stored === '1') return;
-
-  const notice = R.notices.notice;
-  const ack = h(
-    'button',
-    {
-      id: 'notice-ack',
-      'data-testid': 'notice-ack',
-      type: 'button',
-      onclick: () => {
-        try {
-          localStorage.setItem(NOTICE_KEY, '1');
-        } catch {
-          /* storage unavailable: the notice shows again next time */
-        }
-        document.removeEventListener('keydown', onKey, true);
-        modal.remove();
-        const choose = document.getElementById('choose-file');
-        if (choose) choose.focus();
-      },
-    },
-    [notice.button]
-  );
-
-  const modal = h(
-    'div',
-    {
-      id: 'notice-modal',
-      'data-testid': 'notice-modal',
-      class: 'overlay',
-      role: 'dialog',
-      'aria-modal': 'true',
-      'aria-labelledby': 'notice-title',
-    },
-    [
-      h('div', { class: 'dialog' }, [
-        h('h2', { id: 'notice-title', text: notice.title }),
-        ...notice.paragraphs.map((p) => h('p', { text: p })),
-        ack,
-      ]),
-    ]
-  );
-
-  const onKey = (e) => {
-    if (!document.getElementById('notice-modal')) return;
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      ack.focus();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-    }
-  };
-
-  document.body.appendChild(modal);
+  if (stored === '1') {
+    const card = document.getElementById('notice-card');
+    if (card) card.remove();
+    return;
+  }
+  showNoticeCard();
   hideToast();
-  document.addEventListener('keydown', onKey, true);
-  ack.focus();
 }
 
 export { resetAll };

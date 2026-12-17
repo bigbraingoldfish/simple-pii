@@ -1,6 +1,7 @@
 // Add step, paste dialog, and scan-progress overlay.
 import { h, clear } from './dom.js';
 import { hideToast } from './toast.js';
+import { R } from './store.js';
 
 const refs = {};
 let handlers = {};
@@ -41,10 +42,13 @@ export function renderProgress() {
 
 export function renderAddStep(handlersIn) {
   handlers = handlersIn;
+  const dzIcon = h('span', { class: 'dropzone-icon', 'aria-hidden': 'true' });
+  dzIcon.innerHTML =
+    '<svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 18v-6"/><path d="M9 15l3-3 3 3"/></svg>';
   const dzTitle = h('p', { class: 'dropzone-title', text: 'Drop a file here' });
   const dzHint = h('p', {
     class: 'dropzone-hint',
-    text: 'CSV, TSV, JSON, JSON Lines, or text \u00b7 up to 25 MB',
+    text: 'CSV, TSV, JSON, JSON Lines, or plain text, up to 25 MB',
   });
   const chooseFile = h(
     'button',
@@ -52,6 +56,7 @@ export function renderAddStep(handlersIn) {
       id: 'choose-file',
       'data-testid': 'choose-file',
       type: 'button',
+      class: 'btn btn-primary btn-lg',
       onclick: (e) => {
         e.stopPropagation();
         if (handlers.pickFile) handlers.pickFile();
@@ -59,6 +64,21 @@ export function renderAddStep(handlersIn) {
     },
     ['Choose a file']
   );
+  const pasteOpen = h(
+    'button',
+    {
+      id: 'paste-open',
+      'data-testid': 'paste-open',
+      type: 'button',
+      class: 'btn btn-secondary btn-lg',
+      onclick: (e) => {
+        e.stopPropagation();
+        openPasteDialog();
+      },
+    },
+    ['Paste text instead']
+  );
+  const startActions = h('div', { class: 'start-actions' }, [chooseFile, pasteOpen]);
 
   const dropzone = h(
     'div',
@@ -94,7 +114,7 @@ export function renderAddStep(handlersIn) {
         if (handlers.onFiles) handlers.onFiles(Array.from(e.dataTransfer.files || []));
       },
     },
-    [dzTitle, dzHint, chooseFile]
+    [dzIcon, dzTitle, startActions, dzHint]
   );
 
   const fileInput = h('input', {
@@ -109,41 +129,29 @@ export function renderAddStep(handlersIn) {
   });
   refs.fileInput = fileInput;
 
-  const pasteOpen = h(
-    'button',
-    {
-      id: 'paste-open',
-      'data-testid': 'paste-open',
-      type: 'button',
-      onclick: () => openPasteDialog(),
-    },
-    ['Paste text']
-  );
-
-  const sample = (id, key, title, desc, badge) =>
+  const sample = (key, title, badge) =>
     h(
       'button',
       {
         id: 'sample-' + key,
         'data-testid': 'sample-' + key,
         type: 'button',
-        class: 'sample-card',
+        class: 'btn sample-chip',
         onclick: () => {
           if (handlers.onSample) handlers.onSample(key);
         },
       },
       [
-        h('span', { class: 'sample-title', text: title }),
-        h('span', { class: 'sample-desc', text: desc }),
-        h('span', { class: 'kind-badge', text: badge }),
+        h('span', { class: 'sample-chip-title', text: title }),
+        h('span', { class: 'sample-chip-kind', text: badge }),
       ]
     );
 
-  const sampleGrid = h('div', { class: 'sample-grid' }, [
-    sample('sample-tickets', 'tickets', 'Support tickets', '24 tickets with card numbers, addresses, and passwords in the text', 'CSV'),
-    sample('sample-customers', 'customers', 'Customer list', 'A 12-row customer export with names, emails, birthdays, and ZIP codes', 'CSV'),
-    sample('sample-email', 'email', 'Email thread', 'A billing email with a card number, bank details, and signatures', 'Text'),
-    sample('sample-chats', 'chats', 'Chat log', 'Five support chats in JSON Lines', 'JSON Lines'),
+  const sampleChips = h('div', { class: 'sample-chips' }, [
+    sample('tickets', 'Support tickets', 'CSV'),
+    sample('customers', 'Customer list', 'CSV'),
+    sample('email', 'Email thread', 'Text'),
+    sample('chats', 'Chat log', 'JSON Lines'),
   ]);
 
   const trustStrip = h(
@@ -151,9 +159,7 @@ export function renderAddStep(handlersIn) {
     { id: 'trust-strip', 'data-testid': 'trust-strip' },
     [
       h('li', { text: 'Runs in this browser tab. Nothing is uploaded.' }),
-      h('li', {
-        text: 'Your files never leave this computer and are gone when you close the tab. Only your settings are remembered if you turn that on.',
-      }),
+      h('li', { text: "Nothing is saved. Close the tab and it's gone." }),
       h('li', { text: 'You review every change before you export.' }),
     ]
   );
@@ -185,23 +191,149 @@ export function renderAddStep(handlersIn) {
   refs.openAsText = openAsText;
   refs.loadNote = loadNote;
 
-  const step = h(
-    'section',
-    { id: 'add-step', 'data-testid': 'add-step' },
-    [
+  const noticeCard = renderNoticeCard();
+  refs.noticeCard = noticeCard;
+
+  const demoCard = renderDemoCard();
+
+  const startLayout = h('div', { class: 'start-layout' }, [
+    h('div', { class: 'start-main' }, [
+      h('h1', {
+        id: 'start-headline',
+        'data-testid': 'start-headline',
+        text: 'Make a file safe to give to AI.',
+      }),
+      h('p', {
+        id: 'start-sub',
+        'data-testid': 'start-sub',
+        text: 'Simple PII finds names, emails, card numbers and other personal details and swaps them out, right here in your browser. You check every change before you download.',
+      }),
       dropzone,
       loadError,
       openAsText,
       fileInput,
-      pasteOpen,
-      h('p', { text: 'No data handy? Try a sample:' }),
-      sampleGrid,
+      h('p', { id: 'samples-label', 'data-testid': 'samples-label', text: 'No file handy? Try one of ours:' }),
+      sampleChips,
       trustStrip,
       loadNote,
-    ]
+      noticeCard,
+    ]),
+    demoCard,
+  ]);
+
+  const step = h(
+    'section',
+    { id: 'add-step', 'data-testid': 'add-step' },
+    [startLayout]
   );
   refs.addStep = step;
   return step;
+}
+
+function renderNoticeCard() {
+  const notice = R.notices.notice;
+  const whatLink = h(
+    'a',
+    {
+      id: 'notice-what-link',
+      'data-testid': 'notice-what-link',
+      href: '#/about',
+      class: 'notice-what-link',
+      text: "What it doesn't check",
+      onclick: (e) => {
+        e.preventDefault();
+        location.hash = '#/about';
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const s = document.getElementById('not-checked');
+            if (!s) return;
+            s.scrollIntoView({ block: 'start' });
+            const heading = s.querySelector('h2');
+            if (heading) heading.focus({ preventScroll: true });
+          });
+        });
+      },
+    },
+    []
+  );
+  const ack = h(
+    'button',
+    {
+      id: 'notice-ack',
+      'data-testid': 'notice-ack',
+      type: 'button',
+      class: 'btn btn-secondary',
+      onclick: () => {
+        if (handlers.onNoticeAck) handlers.onNoticeAck();
+      },
+    },
+    [notice.button]
+  );
+  return h(
+    'div',
+    { id: 'notice-card', 'data-testid': 'notice-card', class: 'start-notice', hidden: true },
+    [
+      h('div', { class: 'start-notice-body' }, [
+        h('h2', { text: notice.title }),
+        ...notice.paragraphs.map((p) => h('p', { text: p })),
+        whatLink,
+      ]),
+      ack,
+    ]
+  );
+}
+
+function renderDemoCard() {
+  const block = (label, children) =>
+    h('div', { class: 'start-demo-block' }, [
+      h('div', { class: 'start-demo-label', text: label }),
+      h('div', { class: 'start-demo-text' }, children),
+    ]);
+  return h(
+    'aside',
+    {
+      id: 'demo-card',
+      'data-testid': 'demo-card',
+      class: 'start-demo',
+      'aria-label': 'What Simple PII does',
+    },
+    [
+      h('div', { class: 'start-demo-title', text: 'What you get back' }),
+      h('div', { class: 'start-demo-card' }, [
+        block('Your file', [
+          'Hi, this is ',
+          h('mark', { text: 'Maria Gonzalez' }),
+          '. Call me on ',
+          h('mark', { text: '(312) 555-0148' }),
+          ' about card ',
+          h('mark', { text: '4111 1111 1111 1111' }),
+          '.',
+        ]),
+        block('What you give the AI', [
+          'Hi, this is ',
+          h('code', { text: '[NAME_1]' }),
+          '. Call me on ',
+          h('code', { text: '[PHONE_1]' }),
+          ' about card ',
+          h('code', { text: '**** 1111' }),
+          '.',
+        ]),
+      ]),
+      h('p', { class: 'start-demo-note' }, [
+        'When the AI answers with ',
+        h('code', { text: '[NAME_1]' }),
+        ', paste its reply into Put values back and the real name returns. The list of swaps never leaves this tab.',
+      ]),
+    ]
+  );
+}
+
+export function showNoticeCard() {
+  if (refs.noticeCard) refs.noticeCard.hidden = false;
+}
+
+export function hideNoticeCard() {
+  if (refs.noticeCard) refs.noticeCard.hidden = true;
 }
 
 export function renderPasteDialog() {

@@ -1047,7 +1047,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e16-controls.spec.js`, expect exit code 0; the test visits every route and dialog at four widths in both themes and checks control classes, fonts, edges, icons and sideways scroll.
   - **If this fails, the user sees:** Grey browser-default buttons next to styled ones, a dot for the theme icon, or a page that slides sideways on a phone.
 
-- [ ] `UI-E17` | HIGH | The start screen: headline, drop zone, sample chips, the inline first-visit notice, and the tour retired (branch: `phase/ui-e17`)
+- [x] `UI-E17` | HIGH | The start screen: headline, drop zone, sample chips, the inline first-visit notice, and the tour retired (branch: `phase/ui-e17`)
 
   > Test: Open the page for the first time and confirm the headline, the drop zone, four sample chips and the Before you start card are on one screen, with no dialog over them.
 
