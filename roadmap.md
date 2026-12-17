@@ -1210,7 +1210,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e22-table.spec.js`, expect exit code 0; the test checks visible columns and widths, row detail and selection, and the Tab and arrow-key path.
   - **If this fails, the user sees:** Notes cut off at the edge, or a hundred Tab stops before they can download.
 
-- [ ] `UI-E23` | MEDIUM | The document views: the JSON view equal to the download, readable JSON Lines, and chips that stay with their values (branch: `phase/ui-e23`)
+- [x] `UI-E23` | MEDIUM | The document views: the JSON view equal to the download, readable JSON Lines, and chips that stay with their values (branch: `phase/ui-e23`)
 
   > Test: Load the chat log sample and confirm each record is its own block with indentation, and that a JSON file's Cleaned view matches its download.
 

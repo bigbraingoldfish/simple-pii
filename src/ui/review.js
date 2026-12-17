@@ -1348,14 +1348,12 @@ export function renderReviewStep(entry, refresh) {
       hidden: true,
     })
   );
-  previewChildren.push(
-    h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
-      h('summary', { text: "What Simple PII doesn't check" }),
-      h('ul', {}, (R.notices.notChecked || []).map((line) => h('li', { text: line }))),
-      h('p', { text: R.notices.noFindingsWarning }),
-    ])
-  );
-
+  const coverageNote = h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
+    h('summary', { text: "What Simple PII doesn't check" }),
+    h('ul', {}, (R.notices.notChecked || []).map((line) => h('li', { text: line }))),
+    h('p', { text: R.notices.noFindingsWarning }),
+  ]);
+  previewChildren.push(coverageNote);
   let filterChanged = null;
   if (isTable) {
     filterChanged = h('input', {
@@ -1399,7 +1397,13 @@ export function renderReviewStep(entry, refresh) {
       pendingFocus = 'decide-change';
       refreshHook();
     });
-    if (offer) previewNote.appendChild(offer);
+    if (offer) {
+      if (isTable) previewNote.appendChild(offer);
+      else {
+        const at = previewChildren.indexOf(coverageNote);
+        previewChildren.splice(at < 0 ? previewChildren.length : at, 0, offer);
+      }
+    }
   }
   if (isTable) {
     const info = tableColumnInfo(entry);

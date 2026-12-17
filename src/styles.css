@@ -828,6 +828,39 @@ body {
   font-family: var(--font-mono);
 }
 
+.doc .hl, .doc .out {
+  white-space: nowrap;
+}
+
+.doc .hl.hl-long, .doc .out.out-long {
+  display: inline-block;
+  max-width: min(100%, 40ch);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.doc:focus-visible {
+  outline: 2px solid var(--tok);
+  outline-offset: 2px;
+}
+
+.doc--jsonl {
+  padding: 8px;
+}
+
+.doc-block {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.doc-block:last-child {
+  margin-bottom: 0;
+}
+
 .pager {
   display: flex;
   gap: 8px;
