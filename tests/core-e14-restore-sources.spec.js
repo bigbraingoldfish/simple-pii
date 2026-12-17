@@ -129,12 +129,13 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   await expect(page2.getByTestId('key-dialog')).toBeVisible();
   await page2.getByTestId('key-pass-1').fill(PASSPHRASE);
   await page2.getByTestId('key-pass-2').fill(PASSPHRASE);
-  const keyPath = testInfo.outputPath('simple-pii-restore-key.json');
+  const keyPath = testInfo.outputPath('restore-key.json');
   const [download] = await Promise.all([
     page2.waitForEvent('download', { timeout: 20000 }),
     page2.getByTestId('key-save').click(),
   ]);
-  expect(download.suggestedFilename()).toBe('simple-pii-restore-key.json');
+  const keyName = download.suggestedFilename();
+  expect(keyName).toMatch(/-restore-key-2026-03-02\.json$/);
   await download.saveAs(keyPath);
   await expect(page2.getByTestId('key-dialog')).toBeHidden();
 
@@ -150,14 +151,14 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   await page3.getByTestId('nav-restore').click();
   await expect(page3.getByTestId('screen-restore')).toBeVisible();
   await page3.getByTestId('key-file').setInputFiles({
-    name: 'simple-pii-restore-key.json',
+    name: keyName,
     mimeType: 'application/json',
     buffer: fs.readFileSync(keyPath),
   });
   await page3.getByTestId('key-pass').fill(PASSPHRASE);
   await page3.getByTestId('key-unlock').click();
   await expect(page3.getByTestId('key-status')).toHaveText(
-    /^Unlocked \d+ placeholders from simple-pii-restore-key\.json\.$/
+    /^Unlocked \d+ placeholders from .+\.json\.$/
   );
 
   sources = await page3.evaluate(async () => window.__pii.sources());
@@ -168,7 +169,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   expect(key3).toBeTruthy();
   expect(tickets3.selected).toBe(true);
   expect(key3.selected).toBe(false);
-  expect(key3.label).toMatch(/^simple-pii-restore-key\.json, \d{4}-\d{2}-\d{2}$/);
+  expect(key3.label).toMatch(/-restore-key-2026-03-02\.json, \d{4}-\d{2}-\d{2}$/);
   await expect(page3.locator('#map-key-radio')).not.toBeChecked();
 
   await page3.getByTestId('restore-input').fill('[NAME_1]');
@@ -177,7 +178,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   const collision = page3.getByTestId('restore-collision');
   await expect(collision).toBeVisible();
   await expect(collision).toHaveText(
-    /^\[NAME_1\] means different things in support-tickets\.csv, \d{2}:\d{2} and simple-pii-restore-key\.json, \d{4}-\d{2}-\d{2}\. Check that the selected source is the one this answer came from\.$/
+    /^\[NAME_1\] means different things in support-tickets\.csv, \d{2}:\d{2} and .+?-restore-key-2026-03-02\.json, \d{4}-\d{2}-\d{2}\. Check that the selected source is the one this answer came from\.$/
   );
 
   const ok = await page3.evaluate(async (id) => window.__pii.selectSource(id), key3.id);

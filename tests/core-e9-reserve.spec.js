@@ -216,11 +216,13 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   await page.getByTestId('key-pass-1').fill(PASSPHRASE);
   await page.getByTestId('key-pass-2').fill(PASSPHRASE);
 
-  const keyPath = testInfo.outputPath('simple-pii-restore-key.json');
+  const keyPath = testInfo.outputPath('restore-key.json');
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 20000 }),
     page.getByTestId('key-save').click(),
   ]);
+  const keyName = download.suggestedFilename();
+  expect(keyName).toMatch(/-restore-key-2026-03-02\.json$/);
   await download.saveAs(keyPath);
 
   const keyJson = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
@@ -243,7 +245,7 @@ test('a literal placeholder survives the page flow and a restore key', async ({
 
   await page2.getByTestId('nav-restore').click();
   await page2.getByTestId('key-file').setInputFiles({
-    name: 'simple-pii-restore-key.json',
+    name: keyName,
     mimeType: 'application/json',
     buffer: fs.readFileSync(keyPath),
   });

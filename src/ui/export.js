@@ -15,6 +15,10 @@ import {
   fileSizeText,
   setDelimiter,
   setHeaderOverride,
+  activeEntry,
+  selectSource,
+  placeholderReminder,
+  saveKeyNameFor,
 } from './store.js';
 import { withUpdate } from './update.js';
 import { encryptKey } from '../engine/keyfile.js';
@@ -71,6 +75,8 @@ async function withGate(entry, fn) {
     }
   }
 }
+
+let copyToastShown = false;
 
 let menuOpen = false;
 let detailsOpen = false;
@@ -421,13 +427,21 @@ export function renderActionBar(
     })
   );
 
-  copyClean.addEventListener('click', () =>
+  copyClean.addEventListener('click', () => {
+    const toastEl = document.getElementById('toast');
+    if (toastEl) {
+      clear(toastEl);
+      toastEl.hidden = true;
+      hideToast();
+    }
     withGate(entry, async () => {
       const out = await exportCleaned();
       await copyText(out.text);
-      showToast('Cleaned text copied.');
-    })
-  );
+      const rem = copyToastShown ? null : placeholderReminder(entry);
+      copyToastShown = true;
+      showToast('Cleaned text copied.', rem ? { detail: rem.sentence } : {});
+    });
+  });
 
   return h(
     'div',
@@ -440,19 +454,183 @@ export function renderActionBar(
   );
 }
 
+let aboutOpener = null;
+
+export function setAboutOpener(fn) {
+  aboutOpener = typeof fn === 'function' ? fn : null;
+}
+
+export function openAboutSection(id) {
+  if (aboutOpener) {
+    aboutOpener(id);
+    return;
+  }
+  location.hash = '#/about';
+  const apply = () => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ block: 'start' });
+    const heading = el.querySelector('h2');
+    if (heading) heading.focus({ preventScroll: true });
+  };
+  apply();
+  requestAnimationFrame(() => requestAnimationFrame(apply));
+}
+
 export function renderDonePanel(entry, { onBack } = {}) {
+  const summary = summarize(entry.detections, state.treatments, R);
+  const changed = summary.changed || 0;
+  const left = summary.leftForReview || 0;
+  const kept = summary.keptByYou || 0;
+  let summaryText =
+    changed +
+    ' personal ' +
+    (changed === 1 ? 'detail was' : 'details were') +
+    ' changed';
+  if (left > 0) summaryText += ' and ' + left + (left === 1 ? ' was left as it was' : ' were left as they were');
+  if (kept > 0) summaryText += ' and ' + kept + (kept === 1 ? ' was kept by you' : ' were kept by you');
+  summaryText +=
+    ". It's in your Downloads folder, ready to give to your AI tool.";
+
+  const reminder = placeholderReminder(entry);
+
+  const back = h(
+    'button',
+    {
+      id: 'done-back',
+      'data-testid': 'done-back',
+      type: 'button',
+      class: 'btn btn-secondary',
+      onclick: () => {
+        if (onBack) onBack();
+      },
+    },
+    ['Back to ' + entry.ds.name]
+  );
+
+  const status = h('span', {
+    id: 'done-status',
+    'data-testid': 'done-status',
+    class: 'done-status',
+  });
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.4');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', 'M5 12l5 5 9-10');
+  svg.appendChild(path);
+  status.appendChild(svg);
+  status.appendChild(h('span', { text: 'Downloaded' }));
+
+  const skipsLink = h(
+    'a',
+    {
+      id: 'done-skips-link',
+      'data-testid': 'done-skips-link',
+      href: '#/about',
+      onclick: (e) => {
+        e.preventDefault();
+        openAboutSection('not-checked');
+      },
+    },
+    ['See everything it skips']
+  );
+  const teamLink = h(
+    'a',
+    {
+      id: 'done-team-link',
+      'data-testid': 'done-team-link',
+      href: '#/about',
+      onclick: (e) => {
+        e.preventDefault();
+        openAboutSection('work');
+      },
+    },
+    ['What to ask your team']
+  );
+
+  const checkItem2 = h('li', {}, [
+    "It doesn't look for health details, passport or driving licence numbers, or names written in all capitals. ",
+    skipsLink,
+  ]);
+  const checkItem3 = h('li', {}, [
+    "Using customer data at work? Make sure your company allows it with the AI tool you're using. ",
+    teamLink,
+  ]);
+
+  const doneCheck = h(
+    'section',
+    {
+      id: 'done-check',
+      'data-testid': 'done-check',
+      class: 'done-card',
+    },
+    [
+      h('h2', { text: 'Before you paste it' }),
+      h('ul', {}, [
+        h('li', {
+          text:
+            "Skim the free-text columns once more. Simple PII lowers the risk; it can't promise it caught everything.",
+        }),
+        checkItem2,
+        checkItem3,
+      ]),
+    ]
+  );
+
+  const keyCopy = h('div', { class: 'done-key-copy' }, [
+    h('h2', { text: "Want the real names back in the AI's answer?" }),
+    h('p', {}, [
+      reminder ? reminder.sentence.split(reminder.token)[0] : '',
+      reminder ? h('code', { text: reminder.token }) : null,
+      reminder ? reminder.sentence.split(reminder.token)[1] : '',
+      ' To use them tomorrow, save a restore key: a locked file that opens only with a passphrase you choose.',
+    ]),
+  ]);
+
   const saveKey = h(
     'button',
     {
       id: 'save-key-open',
       'data-testid': 'save-key-open',
       type: 'button',
-      class: 'btn btn-secondary',
+      class: 'btn btn-primary',
       disabled: state.session.byToken.size === 0,
-      onclick: openKeyDialog,
+      onclick: () => openKeyDialog(entry.ds.name),
     },
     ['Save a restore key']
   );
+  const doneRestore = h(
+    'a',
+    {
+      id: 'done-restore',
+      'data-testid': 'done-restore',
+      class: 'btn btn-secondary',
+      href: '#/restore',
+      onclick: () => {
+        selectSource('file:' + entry.ds.id);
+        state.doneFor = null;
+      },
+    },
+    ['Put values back now']
+  );
+  const doneKey = h(
+    'section',
+    {
+      id: 'done-key',
+      'data-testid': 'done-key',
+      class: 'done-key-card',
+      hidden: reminder === null,
+    },
+    [keyCopy, h('div', { class: 'done-key-actions' }, [saveKey, doneRestore])]
+  );
+
   const reportMd = h(
     'button',
     {
@@ -472,19 +650,6 @@ export function renderDonePanel(entry, { onBack } = {}) {
       class: 'btn btn-secondary',
     },
     ['JSON']
-  );
-  const back = h(
-    'button',
-    {
-      id: 'done-back',
-      'data-testid': 'done-back',
-      type: 'button',
-      class: 'btn btn-quiet',
-      onclick: () => {
-        if (onBack) onBack();
-      },
-    },
-    ['Back to ' + entry.ds.name]
   );
 
   reportJson.addEventListener('click', () =>
@@ -521,12 +686,25 @@ export function renderDonePanel(entry, { onBack } = {}) {
       class: 'done-panel',
     },
     [
-      h('h2', {
+      h('div', { class: 'done-top' }, [back, status]),
+      h('h1', {
         id: 'done-title',
         'data-testid': 'done-title',
         text: 'Saved ' + cleanName(entry.ds.name),
       }),
-      h('div', { class: 'done-actions' }, [saveKey, reportMd, reportJson, back]),
+      h('p', {
+        id: 'done-summary',
+        'data-testid': 'done-summary',
+        text: summaryText,
+      }),
+      doneCheck,
+      doneKey,
+      h('div', { class: 'done-report-row' }, [
+        h('span', { text: 'For your records:' }),
+        reportMd,
+        reportJson,
+        h('span', { text: 'It lists what changed, never the values themselves.' }),
+      ]),
     ]
   );
 }
@@ -536,6 +714,7 @@ export function renderDonePanel(entry, { onBack } = {}) {
 let keyDialog = null;
 let keyRefs = null;
 let keyEscapeHandler = null;
+let keyFileName = 'text.txt';
 
 function buildKeyDialog() {
   const pass1 = h('input', {
@@ -620,7 +799,7 @@ function buildKeyDialog() {
         now: NOW,
       });
       downloadBytes(
-        'simple-pii-restore-key.json',
+        saveKeyNameFor(keyFileName),
         new TextEncoder().encode(text),
         'application/json'
       );
@@ -640,7 +819,12 @@ function buildKeyDialog() {
   return refs;
 }
 
-export function openKeyDialog() {
+export function openKeyDialog(fileName) {
+  if (fileName) keyFileName = fileName;
+  else {
+    const active = activeEntry();
+    keyFileName = (active && active.ds && active.ds.name) || 'text.txt';
+  }
   hideToast();
   if (!keyDialog) {
     keyRefs = buildKeyDialog();

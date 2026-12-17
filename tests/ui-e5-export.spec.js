@@ -104,7 +104,7 @@ test('the action bar gates, downloads, reports, and keeps the gate honest', asyn
 
   // ---------- 3. Copy shows a toast ----------
   await page.getByTestId('copy-clean').click();
-  await expect(page.getByTestId('toast')).toHaveText('Cleaned text copied.');
+  await expect(page.getByTestId('toast')).toContainText('Cleaned text copied.');
   await expect(page.getByTestId('toast')).toBeVisible();
 
   // ---------- 4. Download the cleaned file ----------

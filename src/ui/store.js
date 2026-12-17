@@ -32,6 +32,7 @@ import {
   countsByType,
   canExport,
   cleanName,
+  baseName,
   sha256Hex,
   buildReport,
   columnNameIsPersonal,
@@ -246,6 +247,35 @@ function fileSourceFor(entry) {
   };
 }
 
+export function fileSourceForEntry(entry) {
+  if (!entry || !entry.ds) return null;
+  const id = 'file:' + entry.ds.id;
+  return state.restoreSources.find((s) => s.id === id) || null;
+}
+
+export function placeholderReminder(entry) {
+  const source = fileSourceForEntry(entry) || (entry && entry.ds ? fileSourceFor(entry) : null);
+  if (!source || !source.count || source.count === 0) return null;
+  const count = source.count;
+  const token = String(source.entries[0][0]);
+  return {
+    token,
+    count,
+    sentence:
+      count === 1
+        ? 'This tab remembers what ' + token + ' stands for, until you close it.'
+        : 'This tab remembers what ' +
+          token +
+          ' stands for, and ' +
+          (count - 1) +
+          ' more, until you close it.',
+  };
+}
+
+export function saveKeyNameFor(name) {
+  return baseName(name).base + '-restore-key-' + formatSourceDate(NOW) + '.json';
+}
+
 export function captureFileSource(entry) {
   if (!entry || !entry.ds) return null;
   const source = fileSourceFor(entry);
@@ -291,7 +321,9 @@ export function addKeySource(name, entries, createdAt) {
 export function listSources() {
   return state.restoreSources.map((s) => ({
     id: s.id,
+    kind: s.kind,
     label: s.label,
+    sourceName: s.sourceName,
     count: s.count,
     selected: s.id === state.selectedSourceId,
   }));

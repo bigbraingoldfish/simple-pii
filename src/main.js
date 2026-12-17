@@ -40,6 +40,7 @@ import { cleanName, canExport } from './engine/report.js';
 import { restoreText } from './engine/restore.js';
 import { mountSettings, openSettings } from './ui/settings.js';
 import { mountAboutScreen, scrollToAboutSection } from './ui/about.js';
+import { setAboutOpener } from './ui/export.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -111,6 +112,8 @@ const NAV_FOR = new Map([
   ['screen-about', 'nav-about'],
 ]);
 
+let aboutMounted = false;
+
 function route() {
   const headerEl = document.querySelector('.app-header');
   const menuEl = document.getElementById('nav-menu');
@@ -120,6 +123,21 @@ function route() {
   }
   const hash = location.hash;
   const target = ROUTES.get(hash) || 'screen-clean';
+
+  if (target === 'screen-about') {
+    if (!aboutMounted) {
+      mountAboutScreen(document.getElementById('screen-about'), {
+        version: VERSION,
+        rulesVersion: RULES_VERSION,
+        lexiconVersion: lexicon.version,
+      });
+      aboutMounted = true;
+    }
+  } else if (aboutMounted) {
+    const aboutEl = document.getElementById('screen-about');
+    if (aboutEl) aboutEl.replaceChildren();
+    aboutMounted = false;
+  }
 
   for (const el of document.querySelectorAll('.screen')) {
     if (el.id === target) el.removeAttribute('hidden');
@@ -146,6 +164,10 @@ function openAboutSection(id) {
   route();
   scrollToAboutSection(id);
 }
+
+// Export/review links share the synchronous route+scroll path so About is
+// mounted before the scroll runs (no lazy-mount timing race).
+setAboutOpener(openAboutSection);
 
 function syncThemeLabel() {
   const button = document.getElementById('theme-toggle');
@@ -461,10 +483,5 @@ if (TEST_MODE) {
 
 mountCleanScreen(document.getElementById('clean-root'));
 mountRestoreScreen(document.getElementById('restore-root'));
-mountAboutScreen(document.getElementById('screen-about'), {
-  version: VERSION,
-  rulesVersion: RULES_VERSION,
-  lexiconVersion: lexicon.version,
-});
 
 window.__pii.ready = true;

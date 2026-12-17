@@ -25,6 +25,7 @@ function section(id, children) {
     {
       class: 'about-section',
       id,
+      tabindex: '-1',
       'data-testid': `about-${id}`,
       'aria-labelledby': `${id}-title`,
     },
@@ -273,13 +274,16 @@ export function mountAboutScreen(root, { version, rulesVersion, lexiconVersion }
 }
 
 export function scrollToAboutSection(id) {
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      const sectionEl = document.getElementById(id);
-      if (!sectionEl) return;
-      sectionEl.scrollIntoView({ block: 'start' });
-      const title = sectionEl.querySelector('h2');
-      if (title) title.focus({ preventScroll: true });
-    });
-  });
+  const apply = () => {
+    const sectionEl = document.getElementById(id);
+    if (!sectionEl) return;
+    sectionEl.scrollIntoView({ block: 'start' });
+    const title = sectionEl.querySelector('h2');
+    if (title) title.focus({ preventScroll: true });
+  };
+  // Scroll immediately so the section is in view as soon as the route is shown
+  // (About is mounted synchronously before this runs), then re-apply for a
+  // frame in case post-route layout shifts the page.
+  apply();
+  requestAnimationFrame(() => requestAnimationFrame(apply));
 }

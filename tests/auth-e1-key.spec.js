@@ -119,12 +119,12 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
 
   await page.getByTestId('key-pass-2').fill(PASSPHRASE);
 
-  const keyPath = testInfo.outputPath('simple-pii-restore-key.json');
+  const keyPath = testInfo.outputPath('support-tickets-restore-key-2026-03-02.json');
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 20000 }),
     page.getByTestId('key-save').click(),
   ]);
-  expect(download.suggestedFilename()).toBe('simple-pii-restore-key.json');
+  expect(download.suggestedFilename()).toBe('support-tickets-restore-key-2026-03-02.json');
   await download.saveAs(keyPath);
 
   await expect(page.getByTestId('toast')).toHaveText('Restore key saved.');
@@ -173,7 +173,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await expect(page2.locator('#map-key-radio')).toBeDisabled();
 
   await page2.getByTestId('key-file').setInputFiles({
-    name: 'simple-pii-restore-key.json',
+    name: 'support-tickets-restore-key-2026-03-02.json',
     mimeType: 'application/json',
     buffer: fs.readFileSync(keyPath),
   });
@@ -187,7 +187,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await page2.getByTestId('key-pass').fill(PASSPHRASE);
   await page2.getByTestId('key-unlock').click();
   await expect(page2.getByTestId('key-status')).toHaveText(
-    'Unlocked 70 placeholders from simple-pii-restore-key.json.'
+    'Unlocked 70 placeholders from support-tickets-restore-key-2026-03-02.json.'
   );
   await expect(page2.locator('#map-key-radio')).not.toBeChecked();
   expect(await page2.evaluate(async () => window.__pii.sources()[0].selected)).toBe(false);

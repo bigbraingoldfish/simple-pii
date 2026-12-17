@@ -18,6 +18,7 @@ import { renderDocPane, docTruncated } from './doc.js';
 import { showToast, hideToast } from './toast.js';
 import { renderNeedsYou, renderOptionalOffer, isRestricted } from './needs.js';
 import { openTermDialog } from './terms.js';
+import { openAboutSection } from './export.js';
 
 export const PAGE_SIZE = 50;
 
@@ -1350,8 +1351,16 @@ export function renderReviewStep(entry, refresh) {
   );
   const coverageNote = h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
     h('summary', { text: "What Simple PII doesn't check" }),
-    h('ul', {}, (R.notices.notChecked || []).map((line) => h('li', { text: line }))),
-    h('p', { text: R.notices.noFindingsWarning }),
+    h('a', {
+      id: 'coverage-link',
+      'data-testid': 'coverage-link',
+      href: '#/about',
+      text: 'See the full list on About & safety',
+      onclick: (e) => {
+        e.preventDefault();
+        openAboutSection('not-checked');
+      },
+    }),
   ]);
   previewChildren.push(coverageNote);
   let filterChanged = null;

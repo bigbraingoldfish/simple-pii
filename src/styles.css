@@ -1752,3 +1752,23 @@ button.rail-chip[aria-expanded="true"] { background: var(--raised); border-color
 .row-detail-list { margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .row-detail-field dt { font-size: 13px; font-weight: 500; color: var(--ink-2); margin: 0 0 2px; }
 .row-detail-field dd { margin: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+
+/* UI-E24: Saved panel */
+.done-panel { max-width: 820px; margin: 0 auto; padding: 48px 32px; display: flex; flex-direction: column; gap: 28px; }
+.done-top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.done-top #done-back { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; }
+.done-status { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--safe); font-weight: 500; }
+#done-title { margin: 0; font-size: 34px; line-height: 1.2; font-weight: 600; }
+#done-summary { margin: 8px 0 0; font-size: 17px; color: var(--ink-2); }
+.done-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+.done-card h2, .done-key-card h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.done-card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.done-card a { color: var(--ink); text-decoration: underline; }
+.done-key-card { border: 1px solid var(--ink); border-radius: 12px; background: var(--surface); padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.done-key-copy { flex: 1 1 420px; display: flex; flex-direction: column; gap: 6px; }
+.done-key-card p { margin: 0; color: var(--ink-2); }
+.done-key-card code { font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
+.done-key-actions { display: flex; flex-direction: column; gap: 8px; }
+.done-report-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-2); }
+.toast-detail { display: block; font-size: 13px; color: var(--ink-2); }
+.done-panel[hidden] { display: none; }
