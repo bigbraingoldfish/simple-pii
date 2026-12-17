@@ -20,6 +20,15 @@ The built `dist/index.html` can also be opened directly from disk (`file://`): a
 3. The bar above your data says whether anything needs a decision. If it does, press **Go to it** to open **Check these** and decide the uncertain findings.
 4. Press **Download cleaned file** in the bar to save the cleaned file. The Saved panel that follows also offers **Copy text**, JSON and Markdown report downloads, and **Save a restore key**.
 
+## Screens
+
+- **Start**: the first screen, with a drop zone, Paste text, and four sample chips (Support tickets, Customer list, Email thread, Chat log) so a first-time visitor can try a realistic file in one click.
+- **Review**: the workspace with the findings rail, the needs-you card for uncertain findings, decisions in context, the file switcher, and a Cleaned / Original / Side by side view switch above the data.
+- **Saved**: the download panel after you download the cleaned file, with the report downloads, Copy text, and the restore key option.
+- **Put values back**: the restore screen with two live panes that swap placeholders for the real values, from the tab or from an encrypted restore key.
+- **About & safety**: what the tool checks and does not check, the work-use notice, and the offline check.
+- **Phone layout**: below these widths the workspace stacks into row cards, and the action bar sits at the bottom of the screen.
+
 ## Before you use it at work
 
 ### Before you start
@@ -45,6 +54,10 @@ Simple PII lowers risk; it cannot promise to find everything. Finding nothing do
 - Web links that point to a person without a profile path or the person’s name in the link, and email addresses disguised in other ways than “name at example dot com”
 - Details that identify someone only in combination, such as a job title, employer, and city together
 
+## Fonts
+
+The page uses **IBM Plex Sans** (weights 400, 500, and 600) for text and **IBM Plex Mono** (weights 400 and 500) for data, placeholders, and code. The font files live under `src/fonts/` (`ibm-plex-sans-latin-400-normal.woff2`, `ibm-plex-sans-latin-500-normal.woff2`, `ibm-plex-sans-latin-600-normal.woff2`, `ibm-plex-mono-latin-400-normal.woff2`, `ibm-plex-mono-latin-500-normal.woff2`). They are licensed under the **SIL Open Font License** (`OFL`); the full licence text ships as `src/fonts/OFL.txt`. The build inlines them as data URLs, so the page stays offline and makes no font requests.
+
 ## Confirm it stays offline
 
 Open the **About & safety** page (`#/about`), find the **Check it yourself** section, and press **Try to send a test request**: the page deliberately tries a request that its Content Security Policy (`connect-src 'none'`) refuses, and the browser reports the block. You can also open your browser developer tools, switch to the Network tab, and reload the page: only the document itself is requested. Nothing is uploaded because the browser refuses every other connection.
@@ -55,6 +68,7 @@ Open the **About & safety** page (`#/about`), find the **Check it yourself** sec
 npm test
 npx playwright test tests/int-e2-e2e.spec.js
 npx playwright test tests/int-e3-round.spec.js
+npx playwright test tests/int-e5-round.spec.js
 ```
 
 The suite uses `@playwright/test` and expects the Chromium build it installs. Tests run against the local server started by `npm start`.
