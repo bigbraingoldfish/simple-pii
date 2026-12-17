@@ -169,8 +169,9 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
 
   await page2.getByTestId('nav-restore').click();
   await expect(page2.getByTestId('screen-restore')).toBeVisible();
-  await expect(page2.getByTestId('map-key')).toHaveAttribute('aria-disabled', 'true');
-  await expect(page2.locator('#map-key-radio')).toBeDisabled();
+  await page2.getByTestId('restore-key-link').click();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
+  await expect(page2.getByTestId('key-use')).toBeDisabled();
 
   await page2.getByTestId('key-file').setInputFiles({
     name: 'support-tickets-restore-key-2026-03-02.json',
@@ -182,27 +183,30 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await expect(page2.getByTestId('key-status')).toHaveText(
     "That passphrase doesn't unlock this key."
   );
-  await expect(page2.locator('#map-key-radio')).toBeDisabled();
+  await expect(page2.getByTestId('key-use')).toBeDisabled();
+  await expect(page2.getByTestId('restore-source-select')).toBeHidden();
 
   await page2.getByTestId('key-pass').fill(PASSPHRASE);
   await page2.getByTestId('key-unlock').click();
   await expect(page2.getByTestId('key-status')).toHaveText(
     'Unlocked 70 placeholders from support-tickets-restore-key-2026-03-02.json.'
   );
-  await expect(page2.locator('#map-key-radio')).not.toBeChecked();
   expect(await page2.evaluate(async () => window.__pii.sources()[0].selected)).toBe(false);
-  await expect(page2.getByTestId('map-key')).toHaveAttribute('aria-disabled', 'false');
+  await expect(page2.getByTestId('restore-source')).toBeHidden();
+  await expect(page2.getByTestId('key-use')).toBeEnabled();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
 
-  await page2.getByTestId('map-key').click();
-  await expect(page2.locator('#map-key-radio')).toBeChecked();
+  await page2.getByTestId('key-use').click();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeHidden();
 
   await page2.getByTestId('restore-input').fill('Thanks [NAME_1]');
-  await page2.getByTestId('restore-run').click();
   await expect(page2.getByTestId('restore-output')).toHaveText('Thanks Maria Gonzalez');
-  await expect(page2.getByTestId('restore-stats')).toHaveText('Restored 1 placeholder.');
+  await expect(page2.getByTestId('restore-stats')).toHaveText('1 filled');
   await expect(page2.getByTestId('restore-unknown')).toBeHidden();
 
   // A file that is not a key at all.
+  await page2.getByTestId('restore-key-link').click();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
   await page2.getByTestId('key-file').setInputFiles({
     name: 'rules.json',
     mimeType: 'application/json',

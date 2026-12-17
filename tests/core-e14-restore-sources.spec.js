@@ -150,6 +150,8 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
 
   await page3.getByTestId('nav-restore').click();
   await expect(page3.getByTestId('screen-restore')).toBeVisible();
+  await page3.getByTestId('restore-key-link').click();
+  await expect(page3.getByTestId('key-unlock-dialog')).toBeVisible();
   await page3.getByTestId('key-file').setInputFiles({
     name: keyName,
     mimeType: 'application/json',
@@ -170,10 +172,11 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   expect(tickets3.selected).toBe(true);
   expect(key3.selected).toBe(false);
   expect(key3.label).toMatch(/-restore-key-2026-03-02\.json, \d{4}-\d{2}-\d{2}$/);
-  await expect(page3.locator('#map-key-radio')).not.toBeChecked();
+  await expect(page3.getByTestId('restore-source')).toContainText('support-tickets.csv');
+  await expect(page3.getByTestId('restore-source-select')).toBeHidden();
+  await expect(page3.getByTestId('key-use')).toBeEnabled();
 
   await page3.getByTestId('restore-input').fill('[NAME_1]');
-  await page3.getByTestId('restore-run').click();
   await expect(page3.getByTestId('restore-output')).toHaveText('Maria Gonzalez');
   const collision = page3.getByTestId('restore-collision');
   await expect(collision).toBeVisible();
@@ -183,8 +186,8 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
 
   const ok = await page3.evaluate(async (id) => window.__pii.selectSource(id), key3.id);
   expect(ok).toBe(true);
-  await page3.getByTestId('restore-run').click();
   await expect(page3.getByTestId('restore-output')).toHaveText(customerName);
+  await expect(page3.getByTestId('restore-source')).toContainText('restore key');
 
   expectClean(third.consoleErrors, third.pageErrors, third.requests);
   await third.context.close();

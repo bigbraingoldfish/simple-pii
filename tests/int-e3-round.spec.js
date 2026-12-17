@@ -284,13 +284,15 @@ test('every sample exports the engine bytes and restores to the original', async
         ).toBe(0);
       } else {
         await page.getByTestId('restore-input').fill(oracle.text);
-        await page.getByTestId('restore-run').click();
-        const restoredText = await page
-          .getByTestId('restore-output')
-          .evaluate(async (el) => el.textContent);
-        expect(restoredText, `${file}: pasted restore gives back the engine's restored text`).toBe(
-          oracle.restoredText
-        );
+        await expect
+          .poll(
+            () =>
+              page
+                .getByTestId('restore-output')
+                .evaluate(async (el) => el.textContent),
+            { timeout: 2000 }
+          )
+          .toBe(oracle.restoredText);
       }
       const restoredText = file.endsWith('.csv')
         ? fs.readFileSync(testInfo.outputPath(`restored-${file}`), 'utf8')

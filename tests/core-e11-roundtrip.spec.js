@@ -372,6 +372,8 @@ test('a saved and reopened restore key restores the same bytes', async ({
   const page2 = second.page;
   await page2.getByTestId('nav-restore').click();
   await expect(page2.getByTestId('screen-restore')).toBeVisible();
+  await page2.getByTestId('restore-key-link').click();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
   await page2.getByTestId('key-file').setInputFiles({
     name: keyName,
     mimeType: 'application/json',
@@ -382,9 +384,9 @@ test('a saved and reopened restore key restores the same bytes', async ({
   await expect(page2.getByTestId('key-status')).toHaveText(
     /^Unlocked \d+ placeholders from .+\.json\.$/
   );
-  await expect(page2.locator('#map-key-radio')).not.toBeChecked();
-  await page2.getByTestId('map-key').click();
-  await expect(page2.locator('#map-key-radio')).toBeChecked();
+  await expect(page2.getByTestId('key-use')).toBeEnabled();
+  await page2.getByTestId('key-use').click();
+  await expect(page2.getByTestId('key-unlock-dialog')).toBeHidden();
 
   for (let i = 0; i < CASES.length; i += 1) {
     const item = CASES[i];

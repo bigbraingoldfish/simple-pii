@@ -1,6 +1,6 @@
 // Restore screen: put original values back in place of placeholders, from pasted
 // text or from a file Simple PII cleaned earlier. Purely local.
-import { h, clear } from './dom.js';
+import { h, clear, trapFocusTab } from './dom.js';
 import {
   R,
   state,
@@ -29,6 +29,13 @@ let lastRestoreText = null;
 let keyEntries = null;
 let keyEntryCount = 0;
 let keyLabel = 'none';
+let pendingKeySourceId = null;
+
+let ui = null;
+
+function plural(n, one, many) {
+  return n + ' ' + (n === 1 ? one : many);
+}
 
 export function setRestoreKeyEntries(name, entries) {
   const list = entries && Array.isArray(entries) ? entries : null;
@@ -39,10 +46,6 @@ export function setRestoreKeyEntries(name, entries) {
   refreshRestore();
 }
 
-function mapForRestore() {
-  return selectedRestoreMap();
-}
-
 export function mountRestoreScreen(root) {
   if (!root) return;
 
@@ -51,11 +54,12 @@ export function mountRestoreScreen(root) {
     'data-testid': 'restore-heading',
     text: 'Put real values back',
   });
-  const explainer = h('p', {
-    class: 'restore-explainer',
-    text:
-      "Paste text that contains a placeholder like [NAME_1] \u2014 for example an AI's reply \u2014 and Simple PII puts the real values back. Placeholders come from a file you cleaned in this tab, or from a restore key you saved.",
-  });
+
+  const explainer = h('p', { class: 'restore-explainer' }, [
+    "Paste the AI's answer. Every placeholder like ",
+    h('code', { text: '[NAME_1]' }),
+    ' turns back into the real value, here in this tab.',
+  ]);
 
   const warning = h('p', {
     id: 'restore-warning',
@@ -65,164 +69,139 @@ export function mountRestoreScreen(root) {
     text: R.notices.restoreWarning,
   });
 
-  const sessionRadio = h('input', {
-    id: 'map-session-radio',
-    type: 'radio',
-    name: 'restore-map',
-    value: 'session',
-    checked: true,
-  });
-  const sessionLabel = h(
-    'label',
-    { id: 'map-session', 'data-testid': 'map-session', for: 'map-session-radio' },
-    [sessionRadio, h('span', { class: 'map-session-text', text: 'This tab: 0 placeholders' })]
-  );
+  // ---------- Source bar ----------
 
-  const keyRadio = h('input', {
-    id: 'map-key-radio',
-    type: 'radio',
-    name: 'restore-map',
-    value: 'key',
-    disabled: true,
-  });
-  const keyLabelEl = h(
-    'label',
-    { id: 'map-key', 'data-testid': 'map-key', class: 'is-disabled', for: 'map-key-radio' },
-    [keyRadio, h('span', { class: 'map-key-text', text: 'Restore key: none' })]
-  );
+  const checkIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  checkIcon.setAttribute('aria-hidden', 'true');
+  checkIcon.setAttribute('width', '16');
+  checkIcon.setAttribute('height', '16');
+  checkIcon.setAttribute('viewBox', '0 0 24 24');
+  checkIcon.setAttribute('fill', 'none');
+  checkIcon.setAttribute('stroke', 'var(--safe)');
+  checkIcon.setAttribute('stroke-width', '2.4');
+  const checkPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  checkPath.setAttribute('d', 'M5 12l5 5 9-10');
+  checkIcon.appendChild(checkPath);
 
-  const sourcesList = h('div', {
-    id: 'restore-sources-list',
-    class: 'restore-sources-list',
-  });
-  const sourcesFieldset = h(
-    'fieldset',
-    {
-      id: 'restore-sources',
-      'data-testid': 'restore-sources',
-      class: 'restore-sources',
-    },
-    [h('legend', { text: 'Use placeholders from' }), sourcesList]
-  );
-
-  sessionLabel.addEventListener('click', () => {
-    const fileSources = state.restoreSources.filter((s) => s.kind === 'file');
-    if (!fileSources.length) return;
-    selectSource(fileSources[fileSources.length - 1].id);
-    refreshRestore();
-  });
-  keyLabelEl.addEventListener('click', () => {
-    const keySources = state.restoreSources.filter((s) => s.kind === 'key');
-    if (!keySources.length) return;
-    selectSource(keySources[keySources.length - 1].id);
-    refreshRestore();
+  const sourceText = h('span', {
+    id: 'restore-source',
+    'data-testid': 'restore-source',
+    class: 'restore-source',
   });
 
-  const mapChoice = h('fieldset', { class: 'restore-map-choice' }, [
-    h('legend', { text: 'Use placeholders from' }),
-    sourcesFieldset,
-    sessionLabel,
-    keyLabelEl,
-  ]);
-
-  // ---------- Restore key area ----------
-
-  const keyFile = h('input', {
-    id: 'key-file',
-    'data-testid': 'key-file',
-    type: 'file',
-    accept: '.json,application/json',
-    hidden: true,
+  const sourceSelect = h('select', {
+    id: 'restore-source-select',
+    'data-testid': 'restore-source-select',
+    'aria-label': 'Use placeholders from',
   });
-  const keyOpen = h(
+  sourceSelect.hidden = true;
+
+  const keyLink = h(
     'button',
     {
-      id: 'key-open',
-      'data-testid': 'key-open',
+      id: 'restore-key-link',
+      'data-testid': 'restore-key-link',
       type: 'button',
-      class: 'btn btn-secondary',
-      onclick: () => keyFile.click(),
+      class: 'btn btn-quiet',
     },
-    ['Open restore key']
+    ['Use a saved restore key instead']
   );
-  const keyPass = h('input', {
-    id: 'key-pass',
-    'data-testid': 'key-pass',
-    type: 'password',
-    autocomplete: 'current-password',
-  });
-  const keyUnlock = h(
-    'button',
-    { id: 'key-unlock', 'data-testid': 'key-unlock', type: 'button', class: 'btn btn-primary', disabled: true },
-    ['Unlock']
+
+  const sourceBar = h(
+    'div',
+    { class: 'restore-source-bar', id: 'restore-source-bar' },
+    [checkIcon, sourceText, sourceSelect, keyLink]
   );
-  const keyStatus = h('p', {
-    id: 'key-status',
-    'data-testid': 'key-status',
-    class: 'restore-file-status',
-    role: 'status',
-  });
+  sourceBar.hidden = true;
 
-  const keyCard = h('section', { class: 'restore-file-card' }, [
-    h('h2', { text: 'Use a restore key' }),
-    h('p', {
-      class: 'restore-file-hint',
-      text: 'Open a key you saved earlier. Its passphrase is never stored.',
-    }),
-    keyOpen,
-    keyFile,
-    h('label', { for: 'key-pass', text: 'Passphrase' }),
-    keyPass,
-    keyUnlock,
-    keyStatus,
-  ]);
+  // ---------- Two live panes ----------
 
-  const inputLabel = h('label', { for: 'restore-input', text: 'Text with placeholders' });
-  const textarea = h('textarea', { id: 'restore-input', 'data-testid': 'restore-input' });
-
-  const runButton = h(
-    'button',
-    { id: 'restore-run', 'data-testid': 'restore-run', type: 'button', class: 'btn btn-primary btn-lg', disabled: true },
-    ['Put the originals back']
-  );
-  const copyButton = h(
-    'button',
-    { id: 'restore-copy', 'data-testid': 'restore-copy', type: 'button', class: 'btn btn-secondary btn-lg', disabled: true },
-    ['Copy']
-  );
-  const actions = h('div', { class: 'restore-actions' }, [runButton, copyButton]);
-
-  const hint = h('p', {
-    id: 'restore-hint',
-    'data-testid': 'restore-hint',
-    class: 'restore-hint',
-    text: 'Clean a file in this tab, or open the restore key you saved.',
+  const inputLabel = h('label', { for: 'restore-input', text: "The AI's answer" });
+  const textarea = h('textarea', {
+    id: 'restore-input',
+    'data-testid': 'restore-input',
+    class: 'field',
+    spellcheck: 'false',
   });
 
-  const output = h(
-    'pre',
-    { id: 'restore-output', 'data-testid': 'restore-output', class: 'restore-output' },
-    [h('p', { class: 'restore-empty', text: 'Restored text appears here.' })]
-  );
-  const stats = h('p', {
+  const outputTitle = h('span', {
+    id: 'restore-output-label',
+    class: 'restore-pane-title',
+    text: 'With real values',
+  });
+  const stats = h('span', {
     id: 'restore-stats',
     'data-testid': 'restore-stats',
     class: 'restore-stats',
     hidden: true,
   });
-  const collision = h('p', {
+  const output = h('div', {
+    id: 'restore-output',
+    'data-testid': 'restore-output',
+    class: 'restore-output',
+    role: 'region',
+    'aria-labelledby': 'restore-output-label',
+  });
+
+  const leftPane = h('div', { class: 'restore-pane' }, [inputLabel, textarea]);
+  const rightPane = h('div', { class: 'restore-pane' }, [
+    h('div', { class: 'restore-pane-head' }, [outputTitle, stats]),
+    output,
+  ]);
+  const panes = h('div', { class: 'restore-panes' }, [leftPane, rightPane]);
+
+  // ---------- Result notes ----------
+
+  const normalizedNote = h('p', {
+    id: 'restore-normalized',
+    'data-testid': 'restore-normalized',
+    class: 'restore-note',
+    'data-kind': 'info',
+    hidden: true,
+  });
+  const unknownNote = h('p', {
+    id: 'restore-unknown',
+    'data-testid': 'restore-unknown',
+    class: 'restore-note',
+    'data-kind': 'warn',
+    hidden: true,
+  });
+  const mismatchNote = h('p', {
+    id: 'restore-mismatch',
+    'data-testid': 'restore-mismatch',
+    class: 'restore-note',
+    'data-kind': 'warn',
+    hidden: true,
+  });
+  const collisionNote = h('p', {
     id: 'restore-collision',
     'data-testid': 'restore-collision',
-    class: 'restore-collision',
+    class: 'restore-note',
+    'data-kind': 'warn',
     role: 'alert',
     hidden: true,
   });
-  const unknown = h('p', {
-    id: 'restore-unknown',
-    'data-testid': 'restore-unknown',
-    class: 'restore-unknown',
-    hidden: true,
+
+  // ---------- Actions ----------
+
+  const copyButton = h(
+    'button',
+    {
+      id: 'restore-copy',
+      'data-testid': 'restore-copy',
+      type: 'button',
+      class: 'btn btn-primary',
+      disabled: true,
+    },
+    ['Copy']
+  );
+  const warningLine = h('span', {
+    class: 'restore-warning-line',
+    text: R.notices.restoreWarning,
   });
+  const actions = h('div', { class: 'restore-actions' }, [copyButton, warningLine]);
+
+  // ---------- Cleaned-file restore row ----------
 
   const restoreFile = h('input', {
     id: 'restore-file',
@@ -238,111 +217,323 @@ export function mountRestoreScreen(root) {
       'data-testid': 'restore-pick',
       type: 'button',
       class: 'btn btn-secondary',
+      disabled: true,
       onclick: () => restoreFile.click(),
     },
-    ['Choose a file']
+    ['Restore a file']
   );
-  const fileCard = h('section', { class: 'restore-file-card' }, [
-    h('h2', { text: 'Restore a cleaned file' }),
-    h('p', {
-      class: 'restore-file-hint',
-      text: 'Choose a file Simple PII cleaned earlier (CSV, TSV, JSON, JSON Lines, or text).',
-    }),
+  const restorePickReason = h('span', {
+    id: 'restore-pick-reason',
+    'data-testid': 'restore-pick-reason',
+    class: 'restore-pick-reason',
+    text: 'Clean a file in this tab, or use a saved restore key.',
+  });
+  const restoreFileStatus = h('p', {
+    id: 'restore-file-status',
+    'data-testid': 'restore-file-status',
+    class: 'restore-file-status',
+    role: 'status',
+  });
+  const pickRow = h('div', { class: 'restore-pick-row' }, [
+    h('span', { text: 'Got a whole cleaned file back?' }),
     restorePick,
+    restorePickReason,
     restoreFile,
-    h('p', {
-      id: 'restore-file-status',
-      'data-testid': 'restore-file-status',
-      class: 'restore-file-status',
-      role: 'status',
-    }),
+    restoreFileStatus,
   ]);
 
   root.appendChild(heading);
   root.appendChild(explainer);
   root.appendChild(warning);
-  root.appendChild(mapChoice);
-  root.appendChild(keyCard);
-  root.appendChild(inputLabel);
-  root.appendChild(textarea);
+  root.appendChild(sourceBar);
+  root.appendChild(panes);
+  root.appendChild(normalizedNote);
+  root.appendChild(unknownNote);
+  root.appendChild(mismatchNote);
+  root.appendChild(collisionNote);
   root.appendChild(actions);
-  root.appendChild(hint);
-  root.appendChild(output);
-  root.appendChild(stats);
-  root.appendChild(collision);
-  root.appendChild(unknown);
-  root.appendChild(fileCard);
+  root.appendChild(pickRow);
 
-  // ---------- Run-button availability ----------
+  // ---------- Key unlock dialog ----------
 
-  const hasRestoreSource = () => selectedRestoreMap().size > 0;
-  const syncRunState = () => {
-    runButton.disabled = !hasRestoreSource() || textarea.value.trim().length === 0;
-    if (hint) hint.hidden = !runButton.disabled;
-  };
-  root.__piiSyncRunState = syncRunState;
+  let dialogBackdrop = document.getElementById('key-unlock-backdrop');
+  if (!dialogBackdrop) {
+    const keyFile = h('input', {
+      id: 'key-file',
+      'data-testid': 'key-file',
+      type: 'file',
+      accept: '.json,application/json',
+      hidden: true,
+    });
+    const keyChoose = h(
+      'button',
+      {
+        id: 'key-choose',
+        'data-testid': 'key-choose',
+        type: 'button',
+        class: 'btn btn-secondary',
+        onclick: () => keyFile.click(),
+      },
+      ['Choose a key file']
+    );
+    const keyPass = h('input', {
+      id: 'key-pass',
+      'data-testid': 'key-pass',
+      type: 'password',
+      autocomplete: 'current-password',
+    });
+    const keyCancel = h(
+      'button',
+      {
+        id: 'key-cancel',
+        'data-testid': 'key-cancel',
+        type: 'button',
+        class: 'btn btn-secondary',
+      },
+      ['Cancel']
+    );
+    const keyUnlock = h(
+      'button',
+      {
+        id: 'key-unlock',
+        'data-testid': 'key-unlock',
+        type: 'button',
+        class: 'btn btn-secondary',
+        disabled: true,
+      },
+      ['Unlock']
+    );
+    const keyUse = h(
+      'button',
+      {
+        id: 'key-use',
+        'data-testid': 'key-use',
+        type: 'button',
+        class: 'btn btn-secondary',
+        disabled: true,
+      },
+      ['Use this key']
+    );
+    const keyStatus = h('p', {
+      id: 'key-status',
+      'data-testid': 'key-status',
+      class: 'restore-file-status',
+      role: 'status',
+    });
 
-  // ---------- Restore key unlock ----------
+    const dialog = h(
+      'div',
+      {
+        id: 'key-unlock-dialog',
+        'data-testid': 'key-unlock-dialog',
+        class: 'dialog key-dialog',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': 'key-unlock-title',
+      },
+      [
+        h('h2', { id: 'key-unlock-title', text: 'Use a saved restore key' }),
+        h('p', {
+          class: 'restore-file-hint',
+          text: 'Open a key file you saved earlier. The passphrase is never stored.',
+        }),
+        keyChoose,
+        keyFile,
+        h('label', { for: 'key-pass', text: 'Passphrase' }),
+        keyPass,
+        h('div', { class: 'dialog-actions' }, [keyCancel, keyUnlock, keyUse]),
+        keyStatus,
+      ]
+    );
+    dialog.hidden = true;
 
-  const refreshUnlockState = () => {
-    const hasFile = Boolean(keyFile.files && keyFile.files[0]);
-    keyUnlock.disabled = !(hasFile && keyPass.value.length > 0);
-  };
-  keyFile.addEventListener('change', refreshUnlockState);
-  keyPass.addEventListener('input', refreshUnlockState);
+    dialogBackdrop = h('div', { class: 'dialog-backdrop', id: 'key-unlock-backdrop' }, [dialog]);
+    dialogBackdrop.hidden = true;
+    document.body.appendChild(dialogBackdrop);
 
-  keyUnlock.addEventListener('click', async () => {
-    const file = keyFile.files && keyFile.files[0];
-    if (!file) return;
-    let text;
-    try {
-      text = await file.text();
-    } catch {
-      keyStatus.textContent = "That file couldn't be read.";
+    const refreshUnlockState = () => {
+      const hasFile = Boolean(keyFile.files && keyFile.files[0]);
+      keyUnlock.disabled = !(hasFile && keyPass.value.length > 0);
+    };
+    keyFile.addEventListener('change', refreshUnlockState);
+    keyPass.addEventListener('input', refreshUnlockState);
+
+    const closeDialog = () => {
+      dialogBackdrop.hidden = true;
+      dialog.hidden = true;
+      pendingKeySourceId = null;
+      keyUse.disabled = true;
+      document.removeEventListener('keydown', onKeydown, true);
+      if (keyLink && keyLink.focus) keyLink.focus();
+    };
+
+    const onKeydown = (event) => {
+      if (dialogBackdrop.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDialog();
+        return;
+      }
+      if (event.key === 'Tab') trapFocusTab(dialog, event);
+    };
+
+    dialogBackdrop.addEventListener('click', (event) => {
+      if (event.target === dialogBackdrop) closeDialog();
+    });
+    keyCancel.addEventListener('click', closeDialog);
+
+    keyLink.addEventListener('click', () => {
+      keyFile.value = '';
+      keyPass.value = '';
+      keyStatus.textContent = '';
+      keyUse.disabled = true;
+      pendingKeySourceId = null;
+      keyUnlock.disabled = true;
+      dialogBackdrop.hidden = false;
+      dialog.hidden = false;
+      document.addEventListener('keydown', onKeydown, true);
+      if (keyPass.disabled) keyChoose.focus();
+      else keyPass.focus();
+    });
+
+    keyUnlock.addEventListener('click', async () => {
+      const file = keyFile.files && keyFile.files[0];
+      if (!file) return;
+      let text;
+      try {
+        text = await file.text();
+      } catch {
+        keyStatus.textContent = "That file couldn't be read.";
+        return;
+      }
+      try {
+        const entries = await decryptKey(text, keyPass.value);
+        let createdAt = NOW;
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed && typeof parsed.createdAt === 'string' && parsed.createdAt) {
+            createdAt = parsed.createdAt;
+          }
+        } catch {
+          /* fall back to the page's report time */
+        }
+        keyEntryCount = new Set(entries.map((e) => String(e[0]))).size;
+        keyEntries = restoreMapFromEntries(entries);
+        keyLabel = file.name;
+        pendingKeySourceId = addKeySource(file.name, entries, createdAt);
+        keyStatus.textContent =
+          'Unlocked ' + keyEntryCount + ' placeholders from ' + file.name + '.';
+        keyUse.disabled = false;
+      } catch (err) {
+        if (err && err.code === 'NOT_A_KEY') {
+          keyStatus.textContent = "This isn't a restore key we can read.";
+        } else {
+          keyStatus.textContent = "That passphrase doesn't unlock this key.";
+        }
+        keyUse.disabled = true;
+      }
+    });
+
+    keyUse.addEventListener('click', () => {
+      if (pendingKeySourceId == null) return;
+      selectSource(pendingKeySourceId);
+      pendingKeySourceId = null;
+      closeDialog();
+      refreshRestore();
+    });
+
+    ui = { keyDialog: dialog, closeKeyDialog: closeDialog };
+  }
+
+  // ---------- Source rendering ----------
+
+  const renderSource = () => {
+    const src = selectedSource();
+    const hasSource = Boolean(src && src.count > 0);
+    restorePick.disabled = !hasSource;
+    restorePickReason.hidden = hasSource;
+    if (!hasSource) {
+      sourceBar.hidden = false;
+      checkIcon.style.display = 'none';
+      sourceText.hidden = true;
+      sourceSelect.hidden = true;
       return;
     }
-    try {
-      const entries = await decryptKey(text, keyPass.value);
-      let createdAt = NOW;
-      try {
-        const parsed = JSON.parse(text);
-        if (parsed && typeof parsed.createdAt === 'string' && parsed.createdAt) {
-          createdAt = parsed.createdAt;
-        }
-      } catch {
-        /* fall back to the page's report time */
-      }
-      keyEntryCount = new Set(entries.map((e) => String(e[0]))).size;
-      keyEntries = restoreMapFromEntries(entries);
-      keyLabel = file.name;
-      addKeySource(file.name, entries, createdAt);
-      keyStatus.textContent =
-        'Unlocked ' + keyEntryCount + ' placeholders from ' + file.name + '.';
-      refreshRestore();
-    } catch (err) {
-      if (err && err.code === 'NOT_A_KEY') {
-        keyStatus.textContent = "This isn't a restore key we can read.";
-      } else {
-        keyStatus.textContent = "That passphrase doesn't unlock this key.";
-      }
-    } finally {
-      keyUnlock.disabled = false;
+    sourceBar.hidden = false;
+    checkIcon.style.display = '';
+    sourceText.hidden = false;
+    if (src.kind === 'key') {
+      sourceText.textContent =
+        'Using ' +
+        plural(src.count, 'placeholder', 'placeholders') +
+        ' from ' +
+        src.sourceName +
+        ', unlocked from a saved restore key.';
+    } else {
+      sourceText.textContent =
+        'Using ' +
+        plural(src.count, 'placeholder', 'placeholders') +
+        ' from ' +
+        src.sourceName +
+        ', cleaned in this tab at ' +
+        (src.time || '') +
+        '.';
     }
+    const sources = listSources();
+    clear(sourceSelect);
+    for (const s of sources) {
+      const option = h('option', {
+        value: s.id,
+        text: s.label + ' \u00b7 ' + plural(s.count, 'placeholder', 'placeholders'),
+      });
+      if (s.selected) option.selected = true;
+      sourceSelect.appendChild(option);
+    }
+    if (state.selectedSourceId) sourceSelect.value = state.selectedSourceId;
+    sourceSelect.hidden = sources.length <= 1;
+  };
+
+  sourceSelect.addEventListener('change', () => {
+    selectSource(sourceSelect.value);
+    refreshRestore();
   });
 
-  // ---------- Pasted-text restore ----------
+  // ---------- Live reply rendering ----------
 
-  textarea.addEventListener('input', () => {
-    collision.textContent = '';
-    collision.hidden = true;
-    syncRunState();
-  });
-
-  runButton.addEventListener('click', () => {
-    if (!hasRestoreSource() || !textarea.value.trim()) return;
-    const map = mapForRestore();
+  const renderReply = () => {
+    const src = selectedSource();
+    const hasSource = Boolean(src && src.count > 0);
+    const hideNotes = () => {
+      normalizedNote.hidden = true;
+      unknownNote.hidden = true;
+      mismatchNote.hidden = true;
+      collisionNote.hidden = true;
+    };
+    if (!hasSource) {
+      clear(output);
+      output.appendChild(
+        h('p', {
+          class: 'restore-empty',
+          text: 'Nothing to put back yet. Clean a file in this tab, or use a saved restore key.',
+        })
+      );
+      stats.hidden = true;
+      hideNotes();
+      copyButton.disabled = true;
+      lastRestoreText = null;
+      return;
+    }
     const text = textarea.value;
+    if (text.trim().length === 0) {
+      clear(output);
+      stats.hidden = true;
+      hideNotes();
+      copyButton.disabled = true;
+      lastRestoreText = null;
+      return;
+    }
     const skip = state.session.reserved;
+    const map = selectedRestoreMap();
     const result = restoreReply(text, map, R, { skip });
     const matches = replyMatches(text, R, { skip });
 
@@ -358,30 +549,71 @@ export function mountRestoreScreen(root) {
         if (original !== null) {
           output.appendChild(h('mark', { class: 'restore-hit', text: String(original) }));
         } else {
-          output.appendChild(document.createTextNode(match.raw));
+          output.appendChild(h('span', { class: 'restore-left-as-is', text: match.raw }));
         }
       } else {
-        output.appendChild(document.createTextNode(match.raw));
+        output.appendChild(h('span', { class: 'restore-left-as-is', text: match.raw }));
       }
       last = match.end;
     }
     if (last < text.length) output.appendChild(document.createTextNode(text.slice(last)));
 
-    stats.textContent =
-      'Restored ' + result.filled + (result.filled === 1 ? ' placeholder.' : ' placeholders.');
-    stats.hidden = false;
+    if (matches.length > 0) {
+      let s = result.filled + ' filled';
+      if (matches.length > result.filled) {
+        s += ', ' + (matches.length - result.filled) + ' not recognised';
+      }
+      stats.textContent = s;
+      stats.hidden = false;
+    } else {
+      stats.textContent = '';
+      stats.hidden = true;
+    }
+
+    if (result.normalized.length > 0) {
+      const n = result.normalized.length;
+      const example = result.normalized[0];
+      normalizedNote.textContent =
+        n === 1
+          ? '1 was written differently by the AI, like ' + example + ', and was matched anyway.'
+          : n +
+            ' were written differently by the AI, like ' +
+            example +
+            ', and were matched anyway.';
+      normalizedNote.hidden = false;
+    } else {
+      normalizedNote.textContent = '';
+      normalizedNote.hidden = true;
+    }
 
     if (result.unknown.length > 0) {
-      unknown.textContent = 'Not found: ' + result.unknown.join(', ');
-      unknown.hidden = false;
+      const n = result.unknown.length;
+      unknownNote.textContent =
+        n === 1
+          ? result.unknown[0] +
+            " was left as it was. The AI changed it or it isn't in this file."
+          : result.unknown.join(', ') +
+            " were left as they were. The AI changed them or they aren't in this file.";
+      unknownNote.hidden = false;
     } else {
-      unknown.textContent = '';
-      unknown.hidden = true;
+      unknownNote.textContent = '';
+      unknownNote.hidden = true;
+    }
+
+    if (result.mismatch) {
+      mismatchNote.textContent =
+        "Some placeholders don't belong to " +
+        src.sourceName +
+        ". If this answer is about another file, use that file's restore key.";
+      mismatchNote.hidden = false;
+    } else {
+      mismatchNote.textContent = '';
+      mismatchNote.hidden = true;
     }
 
     const collisions = sourceCollisions(text);
     if (collisions.length > 0) {
-      collision.textContent = collisions
+      collisionNote.textContent = collisions
         .slice(0, 3)
         .map(
           (c) =>
@@ -393,15 +625,17 @@ export function mountRestoreScreen(root) {
             '. Check that the selected source is the one this answer came from.'
         )
         .join(' ');
-      collision.hidden = false;
+      collisionNote.hidden = false;
     } else {
-      collision.textContent = '';
-      collision.hidden = true;
+      collisionNote.textContent = '';
+      collisionNote.hidden = true;
     }
 
     lastRestoreText = result.text;
-    copyButton.disabled = false;
-  });
+    copyButton.disabled = textarea.value.trim().length === 0;
+  };
+
+  textarea.addEventListener('input', () => renderReply());
 
   copyButton.addEventListener('click', async () => {
     if (lastRestoreText == null) return;
@@ -411,116 +645,38 @@ export function mountRestoreScreen(root) {
 
   // ---------- Cleaned-file restore ----------
 
-  const fileInput = fileCard.querySelector('#restore-file');
-  const fileStatus = fileCard.querySelector('#restore-file-status');
-
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files && fileInput.files[0];
+  restoreFile.addEventListener('change', async () => {
+    const file = restoreFile.files && restoreFile.files[0];
     if (!file) return;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const detected = detectKind(file.name, bytes);
       const kind = (detected && detected.kind) || 'text';
       const decoded = decodeBytes(bytes);
-      const result = restoreDocument(kind, decoded.text, mapForRestore(), R, {
+      const result = restoreDocument(kind, decoded.text, selectedRestoreMap(), R, {
         skip: state.session.reserved,
       });
       const { base, ext } = baseName(file.name);
       const name = base + '-restored.' + ext;
       downloadBytes(name, encodeText(result.text, decoded.bom), mimeFor(kind));
-      showToast('Downloaded ' + name);
-      fileStatus.textContent =
+      restoreFileStatus.textContent =
         'Restored ' +
-        result.restored +
-        (result.restored === 1 ? ' placeholder' : ' placeholders') +
+        plural(result.restored, 'placeholder', 'placeholders') +
         ' in ' +
         name +
         '.';
-      if (result.unknown.length > 0) {
-        unknown.textContent = 'Not found: ' + result.unknown.join(', ');
-        unknown.hidden = false;
-      }
     } catch {
-      fileStatus.textContent = "That file couldn't be read.";
+      restoreFileStatus.textContent = "That file couldn't be read.";
     } finally {
-      fileInput.value = '';
+      restoreFile.value = '';
     }
   });
 
-  syncRunState();
-}
-
-function renderSourceList() {
-  const list = document.getElementById('restore-sources-list');
-  if (!list) return;
-  clear(list);
-  const sources = listSources();
-  if (!sources.length) {
-    list.appendChild(
-      h('p', { class: 'restore-sources-empty', text: 'No cleaned files or keys yet.' })
-    );
-    return;
-  }
-  for (const source of sources) {
-    const radio = h('input', {
-      type: 'radio',
-      name: 'restore-source',
-      value: source.id,
-      checked: source.selected,
-    });
-    radio.addEventListener('change', () => {
-      selectSource(source.id);
-      refreshRestore();
-    });
-    const countText =
-      source.count + (source.count === 1 ? ' placeholder' : ' placeholders');
-    const item = h(
-      'label',
-      {
-        class: 'restore-source-item',
-        'data-testid': 'restore-source',
-        'data-id': source.id,
-      },
-      [radio, h('span', { text: source.label + ' \u00b7 ' + countText })]
-    );
-    list.appendChild(item);
-  }
+  ui = Object.assign(ui || {}, { renderSource, renderReply, textarea, output });
 }
 
 export function refreshRestore() {
-  renderSourceList();
-  const label = document.getElementById('map-session');
-  if (!label) return;
-  const span = label.querySelector('.map-session-text');
-  if (!span) return;
-  const n = sessionRestoreMap().size;
-  span.textContent = 'This tab: ' + n + (n === 1 ? ' placeholder' : ' placeholders');
-
-  const selected = selectedSource();
-  const selectedKind = selected ? selected.kind : null;
-  const sessionRadio = document.getElementById('map-session-radio');
-  const keyLabelEl = document.getElementById('map-key');
-  const keyRadio = document.getElementById('map-key-radio');
-  const keyText = keyLabelEl && keyLabelEl.querySelector('.map-key-text');
-  const keySources = state.restoreSources.filter((s) => s.kind === 'key');
-  const lastKey = keySources.length ? keySources[keySources.length - 1] : null;
-  const hasKey = Boolean(lastKey);
-  if (sessionRadio) sessionRadio.checked = selectedKind !== 'key';
-  if (keyRadio) {
-    keyRadio.disabled = !hasKey;
-    keyRadio.checked = selectedKind === 'key';
-  }
-  if (keyLabelEl) {
-    keyLabelEl.classList.toggle('is-disabled', !hasKey);
-    keyLabelEl.setAttribute('aria-disabled', hasKey ? 'false' : 'true');
-    keyLabelEl.setAttribute('data-disabled', hasKey ? 'false' : 'true');
-  }
-  if (keyText) {
-    keyText.textContent = hasKey
-      ? 'Restore key: ' + lastKey.label + ' (' + lastKey.count + ')'
-      : 'Restore key: none';
-  }
-
-  const root = document.getElementById('restore-root');
-  if (root && typeof root.__piiSyncRunState === 'function') root.__piiSyncRunState();
+  if (!ui) return;
+  ui.renderSource();
+  ui.renderReply();
 }

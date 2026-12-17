@@ -189,12 +189,12 @@ test('the page counts only cleaned-output placeholders and restores renamed ones
 
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('screen-restore')).toBeVisible();
-  await expect(page.getByTestId('map-session')).toHaveText('This tab: 70 placeholders');
+  await expect(page.getByTestId('restore-source')).toContainText('support-tickets.csv');
+  await expect(page.getByTestId('restore-source')).toContainText('70');
 
   await page.getByTestId('restore-input').fill('Hi [Name_1]');
-  await page.getByTestId('restore-run').click();
   await expect(page.getByTestId('restore-output')).toHaveText('Hi Maria Gonzalez');
-  await expect(page.getByTestId('restore-stats')).toHaveText('Restored 1 placeholder.');
+  await expect(page.getByTestId('restore-stats')).toHaveText('1 filled');
   await expect(page.getByTestId('restore-unknown')).toBeHidden();
 
   expect(consoleErrors).toEqual([]);
