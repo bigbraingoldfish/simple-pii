@@ -49,7 +49,7 @@ async function readStoredChoices(page) {
 
 async function readRulesDownload(page, click, testInfo, name) {
   const [download] = await Promise.all([page.waitForEvent('download'), click()]);
-  expect(download.suggestedFilename()).toBe('simple-pii-rules.json');
+  expect(download.suggestedFilename()).toBe('simple-pii-rules-2026-03-02.json');
   const target = testInfo.outputPath(name);
   await download.saveAs(target);
   const fs = await import('node:fs');
@@ -137,14 +137,19 @@ test('remembering off does not keep new choices', async ({ browser }) => {
   await page.getByTestId('remember-toggle').uncheck();
   await page.getByTestId('settings-close').click();
 
+  await expect
+    .poll(() => readStoredChoices(page))
+    .toEqual({ raw: '{"remember":false}', parsed: { remember: false } });
   await chooseTreatment(page, 'PHONE', 'remove');
 
   const stored = await readStoredChoices(page);
-  expect(stored === null || stored.parsed.treatments.PHONE === undefined).toBe(true);
+  expect(stored.raw).toBe('{"remember":false}');
 
   await page.reload();
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  expect(await page.evaluate(async () => window.__pii.treatments().PHONE)).not.toBe('remove');
+  await page.getByTestId('settings-open').click();
+  await expect(page.getByTestId('remember-toggle')).not.toBeChecked();
+  await page.getByTestId('settings-close').click();
   expect(await page.evaluate(async () => window.__pii.treatments().PHONE)).toBe('placeholder');
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -167,6 +172,7 @@ test('rules export writes treatments, columns, and optional terms', async ({
 
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('settings-dialog')).toBeVisible();
+  await page.getByTestId('rules-include-terms').uncheck();
 
   const payload = await readRulesDownload(
     page,
@@ -177,6 +183,7 @@ test('rules export writes treatments, columns, and optional terms', async ({
   expect(payload).toEqual({
     format: 'simple-pii-team-rules',
     version: 1,
+    name: 'Team rules',
     treatments: { EMAIL: 'mask' },
     columns: { agent: 'SKIP' },
   });
@@ -193,6 +200,7 @@ test('rules export writes treatments, columns, and optional terms', async ({
   expect(withTerms).toEqual({
     format: 'simple-pii-team-rules',
     version: 1,
+    name: 'Team rules',
     treatments: { EMAIL: 'mask' },
     columns: { agent: 'SKIP' },
     terms: [{ text: 'SPRING25', type: 'TERM' }],
@@ -211,6 +219,7 @@ test('rules import validates the file and applies allowed choices', async ({ bro
   const rulesFile = {
     format: 'simple-pii-team-rules',
     version: 1,
+    name: 'Team rules',
     treatments: { NAME: 'mask', CARD_NUMBER: 'placeholder' },
     columns: { phone: 'SKIP' },
     terms: [{ text: 'Acme', type: 'TERM' }],
@@ -222,7 +231,7 @@ test('rules import validates the file and applies allowed choices', async ({ bro
   });
 
   await expect(page.getByTestId('rules-status')).toHaveText(
-    'Loaded rules: 1 treatment, 1 column, 1 term.'
+    'Loaded "Team rules": 1 type, 1 column, 1 word.'
   );
   expect(await page.evaluate(async () => window.__pii.treatments().NAME)).toBe('mask');
   expect(await page.evaluate(async () => window.__pii.treatments().CARD_NUMBER)).toBe('mask');

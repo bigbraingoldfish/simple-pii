@@ -96,6 +96,7 @@ export function mountRestoreScreen(root) {
   });
   sourceSelect.hidden = true;
 
+  let unlockOpener = null;
   const keyLink = h(
     'button',
     {
@@ -364,7 +365,9 @@ export function mountRestoreScreen(root) {
       pendingKeySourceId = null;
       keyUse.disabled = true;
       document.removeEventListener('keydown', onKeydown, true);
-      if (keyLink && keyLink.focus) keyLink.focus();
+      const target =
+        unlockOpener && unlockOpener.isConnected ? unlockOpener : keyLink;
+      if (target && target.focus) target.focus();
     };
 
     const onKeydown = (event) => {
@@ -389,6 +392,7 @@ export function mountRestoreScreen(root) {
       keyUse.disabled = true;
       pendingKeySourceId = null;
       keyUnlock.disabled = true;
+      unlockOpener = document.activeElement;
       dialogBackdrop.hidden = false;
       dialog.hidden = false;
       document.addEventListener('keydown', onKeydown, true);

@@ -159,14 +159,11 @@ test('a broken file explains itself where it was dropped; pickers are styled', a
     0
   );
   await expect(page.getByTestId('rules-pick')).toBeVisible();
-  await expect(page.getByTestId('rules-export')).toBeDisabled();
-  await expect(page.getByTestId('rules-export-hint')).toBeVisible();
-  await expect(page.getByTestId('rules-export-hint')).toHaveText(
-    'Change a treatment or add a term first'
-  );
+  await expect(page.getByTestId('rules-export')).toBeEnabled();
+  await expect(page.getByTestId('rules-export')).toHaveText('Export team rules');
   await page.getByTestId('settings-close').click();
 
-  // ---------- one change enables the export ----------
+  // ---------- rules can be exported at any time ----------
   await page.getByTestId('nav-clean').click();
   await page.getByTestId('sample-tickets').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
@@ -174,7 +171,7 @@ test('a broken file explains itself where it was dropped; pickers are styled', a
 
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('rules-export')).toBeEnabled();
-  await expect(page.getByTestId('rules-export-hint')).toBeHidden();
+  await expect(page.getByTestId('rules-export')).toHaveText('Export team rules');
 
   // ---------- an empty rules file says so ----------
   await page.getByTestId('rules-import').setInputFiles({

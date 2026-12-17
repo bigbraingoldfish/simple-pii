@@ -10,24 +10,18 @@ import {
   rulesFilePayload,
   importRulesText,
   clearSavedData,
+  formatSourceDate,
+  NOW,
 } from './store.js';
 import { withUpdate } from './update.js';
 
 let refs = null;
 let refreshHook = () => {};
 let escapeHandler = null;
+let settingsOpener = null;
 
 function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
-}
-
-function hasSomethingToExport() {
-  for (const [type, value] of Object.entries(state.chosenTreatments)) {
-    const cat = R.byType.get(type);
-    const def = cat ? cat.default : null;
-    if (value !== def) return true;
-  }
-  return Object.keys(state.savedColumns).length > 0 || state.terms.length > 0;
 }
 
 function build() {
@@ -45,6 +39,14 @@ function build() {
     id: 'rules-include-terms',
     'data-testid': 'rules-include-terms',
     type: 'checkbox',
+    checked: true,
+  });
+
+  const rulesName = h('input', {
+    id: 'rules-name',
+    'data-testid': 'rules-name',
+    type: 'text',
+    value: 'Team rules',
   });
 
   const status = h('p', {
@@ -59,31 +61,21 @@ function build() {
       id: 'rules-export',
       'data-testid': 'rules-export',
       type: 'button',
-      class: 'btn btn-secondary',
-      disabled: true,
+      class: 'btn btn-primary',
       onclick: () => {
-        const payload = rulesFilePayload({ includeTerms: includeTerms.checked });
+        const payload = rulesFilePayload({
+          includeTerms: includeTerms.checked,
+          name: rulesName.value,
+        });
         downloadBytes(
-          'simple-pii-rules.json',
+          'simple-pii-rules-' + formatSourceDate(NOW) + '.json',
           new TextEncoder().encode(JSON.stringify(payload, null, 2)),
           'application/json'
         );
       },
     },
-    ['Export rules']
+    ['Export team rules']
   );
-
-  const exportHint = h('p', {
-    id: 'rules-export-hint',
-    'data-testid': 'rules-export-hint',
-    text: 'Change a treatment or add a term first',
-  });
-
-  const syncExportState = () => {
-    const on = hasSomethingToExport();
-    exportButton.disabled = !on;
-    exportHint.hidden = on;
-  };
 
   const importInput = h('input', {
     id: 'rules-import',
@@ -110,18 +102,19 @@ function build() {
         status.textContent =
           total === 0
             ? 'Nothing to load: this rules file is empty.'
-            : 'Loaded rules: ' +
-              plural(result.treatments, 'treatment', 'treatments') +
+            : 'Loaded "' +
+              (result.name || 'Rules') +
+              '": ' +
+              plural(result.treatments, 'type', 'types') +
               ', ' +
               plural(result.columns, 'column', 'columns') +
               ', ' +
-              plural(result.terms, 'term', 'terms') +
+              plural(result.terms, 'word', 'words') +
               '.';
       } else {
         status.textContent = "That file isn't a Simple PII rules file.";
       }
       input.value = '';
-      syncExportState();
       refreshHook();
     },
   });
@@ -187,7 +180,7 @@ function build() {
           rememberToggle,
           h('label', {
             for: 'remember-toggle',
-            text: 'Remember my choices on this computer',
+            text: 'Remember my settings on this computer',
           }),
         ]),
         h('h3', { text: 'Team rules' }),
@@ -195,6 +188,8 @@ function build() {
           class: 'dialog-note',
           text: 'Export the treatments and column modes as a rules file that teammates can load.',
         }),
+        h('label', { for: 'rules-name', text: 'Rules file name' }),
+        rulesName,
         h('div', { class: 'dialog-actions' }, [
           exportButton,
           h('label', { class: 'field-row inline', for: 'rules-include-terms' }, [
@@ -202,7 +197,6 @@ function build() {
             'Include custom terms',
           ]),
         ]),
-        exportHint,
         h('button', {
           id: 'rules-pick',
           'data-testid': 'rules-pick',
@@ -223,8 +217,7 @@ function build() {
     ]
   );
 
-  refs = { dialog, rememberToggle, includeTerms, status, importInput, exportHint };
-  syncExportState();
+  refs = { dialog, rememberToggle, includeTerms, rulesName, status, importInput };
   return refs;
 }
 
@@ -237,14 +230,9 @@ export function mountSettings(onRefresh) {
 
 export function openSettings() {
   if (!refs) mountSettings(refreshHook);
+  settingsOpener = document.activeElement;
   refs.rememberToggle.checked = Boolean(state.remember);
   refs.dialog.hidden = false;
-  if (refs.exportHint) {
-    const on = hasSomethingToExport();
-    const btn = refs.dialog.querySelector('#rules-export');
-    if (btn) btn.disabled = !on;
-    refs.exportHint.hidden = on;
-  }
   refs.rememberToggle.focus();
   if (!escapeHandler) {
     escapeHandler = (event) => {
@@ -267,6 +255,9 @@ export function closeSettings() {
     document.removeEventListener('keydown', escapeHandler, true);
     escapeHandler = null;
   }
-  const opener = document.getElementById('settings-open');
-  if (opener && opener.isConnected) opener.focus();
+  if (settingsOpener && settingsOpener.isConnected) settingsOpener.focus();
+  else {
+    const opener = document.getElementById('settings-open');
+    if (opener && opener.isConnected) opener.focus();
+  }
 }

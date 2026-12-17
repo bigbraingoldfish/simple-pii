@@ -1,5 +1,5 @@
 // Review step: findings panel, columns panel, toolbar, and highlighted preview.
-import { h, clear, fmt } from './dom.js';
+import { h, clear, fmt, trapFocusTab } from './dom.js';
 import {
   R,
   state,
@@ -392,8 +392,7 @@ function renderRailTools(entry) {
           type: 'button',
           class: 'btn btn-quiet',
           onclick: () => {
-            columnsSheetOpen = true;
-            refreshHook();
+            openColumnsSheet();
           },
         },
         ['Column settings']
@@ -401,6 +400,27 @@ function renderRailTools(entry) {
     );
   }
   return h('section', { 'data-testid': 'rail-tools', class: 'rail-tools' }, children);
+}
+
+let columnsOpener = null;
+
+function openColumnsSheet() {
+  columnsOpener = document.activeElement;
+  columnsSheetOpen = true;
+  refreshHook();
+}
+
+function closeColumnsSheet({ returnFocus = true } = {}) {
+  if (!columnsSheetOpen) return;
+  columnsSheetOpen = false;
+  refreshHook();
+  if (returnFocus) {
+    const opener =
+      columnsOpener && columnsOpener.isConnected
+        ? columnsOpener
+        : document.getElementById('columns-open');
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+  }
 }
 
 function renderColumnsSheet(entry) {
@@ -418,8 +438,16 @@ function renderColumnsSheet(entry) {
   );
   sheet.addEventListener('click', (e) => {
     if (e.target !== sheet) return;
-    columnsSheetOpen = false;
-    refreshHook();
+    closeColumnsSheet();
+  });
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeColumnsSheet();
+    } else if (e.key === 'Tab') {
+      trapFocusTab(sheet, e);
+    }
   });
   const inner = h('div', { class: 'sheet' });
   inner.appendChild(h('h2', { id: 'columns-sheet-title', text: 'Column settings' }));
@@ -484,14 +512,18 @@ function renderColumnsSheet(entry) {
         type: 'button',
         class: 'btn btn-secondary',
         onclick: () => {
-          columnsSheetOpen = false;
-          refreshHook();
+          closeColumnsSheet();
         },
       },
       ['Close']
     )
   );
   sheet.appendChild(inner);
+  setTimeout(() => {
+    if (!columnsSheetOpen) return;
+    const first = sheet.querySelector('select.column-mode');
+    if (first && first.isConnected) first.focus();
+  }, 0);
   return sheet;
 }
 
@@ -728,6 +760,7 @@ function setActiveRow(table, rowNo) {
 
 let rowDetailEl = null;
 let rowDetailKeyHandler = null;
+let rowDetailOpener = null;
 
 function closeRowDetail({ focusGrid = true } = {}) {
   if (rowDetailKeyHandler) {
@@ -739,13 +772,17 @@ function closeRowDetail({ focusGrid = true } = {}) {
     rowDetailEl = null;
   }
   if (focusGrid) {
-    const grid = document.getElementById('grid');
-    if (grid && grid.isConnected) grid.focus();
+    const target =
+      rowDetailOpener && rowDetailOpener.isConnected
+        ? rowDetailOpener
+        : document.getElementById('grid');
+    if (target && target.isConnected && typeof target.focus === 'function') target.focus();
   }
 }
 
 function openRowDetail(entry, rowNo) {
   if (rowDetailEl) closeRowDetail({ focusGrid: false });
+  rowDetailOpener = document.activeElement;
   const shape = tableShape(entry.ds);
   const row = shape.rows[rowNo - 1] || [];
   const fields = [];
@@ -1083,6 +1120,7 @@ let openRailKey = null;
 let columnsSheetOpen = false;
 let lastRailFileId = null;
 let railEscapeHandler = null;
+let railOpener = null;
 let railMedia = null;
 let railMediaHandler = null;
 
@@ -1174,6 +1212,7 @@ export function renderReviewStep(entry, refresh) {
   });
 
   function openRail() {
+    railOpener = document.activeElement;
     railOpen = true;
     rail.classList.add('is-open');
     railBackdrop.hidden = false;
@@ -1188,7 +1227,10 @@ export function renderReviewStep(entry, refresh) {
     rail.classList.remove('is-open');
     railBackdrop.hidden = true;
     railSummary.setAttribute('aria-expanded', 'false');
-    if (focusSummary) railSummary.focus();
+    if (focusSummary) {
+      const target = railOpener && railOpener.isConnected ? railOpener : railSummary;
+      if (target && target.isConnected && typeof target.focus === 'function') target.focus();
+    }
   }
 
   railSummary.addEventListener('click', () => {
@@ -1199,13 +1241,12 @@ export function renderReviewStep(entry, refresh) {
 
   if (railEscapeHandler) document.removeEventListener('keydown', railEscapeHandler);
   railEscapeHandler = (event) => {
-    if (event.key !== 'Escape') return;
-    if (columnsSheetOpen) {
-      event.preventDefault();
-      columnsSheetOpen = false;
-      refreshHook();
+    if (columnsSheetOpen) return;
+    if (event.key === 'Tab' && railOpen) {
+      trapFocusTab(rail, event);
       return;
     }
+    if (event.key !== 'Escape') return;
     if (railOpen) {
       event.preventDefault();
       closeRail({ focusSummary: true });

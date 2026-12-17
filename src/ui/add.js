@@ -1,11 +1,12 @@
 // Add step, paste dialog, and scan-progress overlay.
-import { h, clear } from './dom.js';
+import { h, clear, trapFocusTab } from './dom.js';
 import { hideToast } from './toast.js';
 import { R } from './store.js';
 
 const refs = {};
 let handlers = {};
 let dialogKeydown = null;
+let pasteOpener = null;
 
 export function renderProgress() {
   refs.progress = h('div', {
@@ -159,12 +160,12 @@ export function renderAddStep(handlersIn) {
     { id: 'trust-strip', 'data-testid': 'trust-strip' },
     [
       h('li', { text: 'Runs in this browser tab. Nothing is uploaded.' }),
-      h('li', { text: "Nothing is saved. Close the tab and it's gone." }),
+      h('li', { text: 'Your settings (never your data) are remembered on this computer. You can turn that off in Settings.' }),
       h('li', { text: 'You review every change before you export.' }),
     ]
   );
 
-  const loadError = h('p', {
+  const loadError = h('div', {
     id: 'load-error',
     'data-testid': 'load-error',
     class: 'load-error',
@@ -368,7 +369,7 @@ export function renderPasteDialog() {
       onclick: () => {
         const name = nameInput.value.trim() || 'pasted-text.txt';
         const text = textarea.value;
-        closePasteDialog();
+        closePasteDialog({ returnFocus: false });
         if (handlers.onPaste) handlers.onPaste(name, text);
       },
     },
@@ -416,12 +417,19 @@ export function renderPasteDialog() {
 export function openPasteDialog() {
   hideToast();
   if (!refs.paste) return;
+  pasteOpener = document.activeElement;
+  refs.pasteText.value = '';
+  refs.pasteName.value = 'pasted-text.txt';
+  refs.pasteSubmit.disabled = true;
   refs.paste.hidden = false;
   if (!dialogKeydown) {
     dialogKeydown = (e) => {
-      if (e.key === 'Escape' && refs.paste && !refs.paste.hidden) {
+      if (!refs.paste || refs.paste.hidden) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         closePasteDialog();
+      } else if (e.key === 'Tab') {
+        trapFocusTab(refs.paste, e);
       }
     };
     document.addEventListener('keydown', dialogKeydown, true);
@@ -429,9 +437,17 @@ export function openPasteDialog() {
   if (refs.pasteText) refs.pasteText.focus();
 }
 
-export function closePasteDialog() {
+export function closePasteDialog({ returnFocus = true } = {}) {
   if (!refs.paste) return;
   refs.paste.hidden = true;
+  if (dialogKeydown) {
+    document.removeEventListener('keydown', dialogKeydown, true);
+    dialogKeydown = null;
+  }
+  if (returnFocus) {
+    const opener = pasteOpener && pasteOpener.isConnected ? pasteOpener : document.getElementById('paste-open');
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+  }
 }
 
 export function showProgress({ name, bytes, mode = 'checking' } = {}) {
@@ -465,15 +481,29 @@ export function hideProgress() {
   if (refs.progress) refs.progress.hidden = true;
 }
 
-export function showError(message) {
+export function showErrors(entries, { nameEach = entries.length > 1 } = {}) {
   if (!refs.loadError) return;
-  refs.loadError.textContent = String(message);
+  clear(refs.loadError);
+  for (const entry of entries) {
+    const text = nameEach ? entry.name + ': ' + entry.message : entry.message;
+    refs.loadError.appendChild(
+      h('div', {
+        class: 'load-error-line',
+        'data-testid': 'load-error-line',
+        text,
+      })
+    );
+  }
   refs.loadError.hidden = false;
+}
+
+export function showError(message) {
+  showErrors([{ name: '', message }], { nameEach: false });
 }
 
 export function clearError() {
   if (!refs.loadError) return;
-  refs.loadError.textContent = '';
+  clear(refs.loadError);
   refs.loadError.hidden = true;
 }
 

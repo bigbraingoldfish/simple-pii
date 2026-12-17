@@ -1,6 +1,6 @@
 // Finding details popover: explains why a value was flagged and lets the person
 // change it or mark it not sensitive.
-import { h } from './dom.js';
+import { h, trapFocusTab } from './dom.js';
 import { R, state, activeEntry, decideOn, ignoreEverywhereOn } from './store.js';
 import { withUpdate } from './update.js';
 import { treatmentOf, replacementFor } from '../engine/treat.js';
@@ -226,6 +226,10 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
 
   listeners = {
     keydown: (e) => {
+      if (e.key === 'Tab') {
+        trapFocusTab(current && current.el, e);
+        return;
+      }
       if (e.key !== 'Escape') return;
       e.preventDefault();
       closeDetectionPopover();
@@ -240,7 +244,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
   document.addEventListener('keydown', listeners.keydown, true);
   document.addEventListener('pointerdown', listeners.pointerdown, true);
 
-  const close = el.querySelector('[data-testid="det-close"]');
-  if (close) close.focus();
+  const first = el.querySelector('button:not([disabled])');
+  if (first) first.focus();
   return el;
 }

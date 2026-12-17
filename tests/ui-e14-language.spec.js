@@ -66,7 +66,7 @@ test('the page uses plain language and no stale copy', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors } = await openTestPage(browser);
 
   await expect(page.getByTestId('trust-strip')).toContainText(
-    "Nothing is saved. Close the tab and it's gone."
+    "Your settings (never your data) are remembered on this computer. You can turn that off in Settings."
   );
 
   await shot(page, 'ui-e14-add-light.png');

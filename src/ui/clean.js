@@ -41,6 +41,7 @@ import {
   updateProgress,
   hideProgress,
   showError,
+  showErrors,
   clearError,
   showNote,
   clearNote,
@@ -57,6 +58,13 @@ const SCAN_FAILED_MESSAGE =
 let controller = null;
 let busy = false;
 let pendingOpenAsText = null;
+let loadChain = Promise.resolve();
+
+function enqueue(job) {
+  const run = loadChain.then(job, job);
+  loadChain = run.catch(() => {});
+  return run;
+}
 
 export function mountCleanScreen(root) {
   const reviewBody = h('div', { id: 'review-body', 'data-testid': 'review-body' });
@@ -83,6 +91,10 @@ export function mountCleanScreen(root) {
   ]);
 
   root.appendChild(layout);
+
+  const loadErr = layout.querySelector('.clean-main #load-error');
+  const cleanMain = layout.querySelector('.clean-main');
+  if (loadErr && cleanMain) cleanMain.insertBefore(loadErr, cleanMain.firstChild);
 
   document.body.appendChild(renderPasteDialog());
 
@@ -247,10 +259,15 @@ export function refresh() {
       }
     }
   }
+
+  if (state.focusSwitcher) {
+    state.focusSwitcher = false;
+    const switcher = document.getElementById('file-switcher');
+    if (switcher && switcher.isConnected) switcher.focus();
+  }
 }
 
-async function runLoad(name, size, job) {
-  if (busy) return { busy: true };
+async function runLoad(name, size, job, { quietErrors = false } = {}) {
   busy = true;
   clearError();
   clearNote();
@@ -277,14 +294,16 @@ async function runLoad(name, size, job) {
     }
     if (result && result.error) {
       hideProgress();
-      showError(loadErrorMessage(result.error));
-      setStep('add');
-      if (
-        (result.error.code === 'UNCLOSED_QUOTE' || result.error.code === 'BAD_JSON') &&
-        result.text != null
-      ) {
-        pendingOpenAsText = { name, text: result.text };
-        showOpenAsText();
+      if (!quietErrors) {
+        showError(loadErrorMessage(result.error));
+        setStep('add');
+        if (
+          (result.error.code === 'UNCLOSED_QUOTE' || result.error.code === 'BAD_JSON') &&
+          result.text != null
+        ) {
+          pendingOpenAsText = { name, text: result.text };
+          showOpenAsText();
+        }
       }
       return result;
     }
@@ -298,8 +317,10 @@ async function runLoad(name, size, job) {
     hideProgress();
     hideOpenAsText();
     pendingOpenAsText = null;
-    showError(SCAN_FAILED_MESSAGE);
-    setStep('add');
+    if (!quietErrors) {
+      showError(SCAN_FAILED_MESSAGE);
+      setStep('add');
+    }
     return { error: { code: 'SCAN_FAILED' } };
   } finally {
     busy = false;
@@ -307,25 +328,51 @@ async function runLoad(name, size, job) {
   }
 }
 
-function loadFromBytes(name, bytes, opts = {}) {
-  return runLoad(name, bytes.length, (signal, onProgress) =>
-    loadBytes(name, bytes, { ...opts, signal, onProgress })
+function loadFromBytes(name, bytes, opts = {}, runOpts = {}) {
+  return enqueue(() =>
+    runLoad(
+      name,
+      bytes.length,
+      (signal, onProgress) => loadBytes(name, bytes, { ...opts, signal, onProgress }),
+      runOpts
+    )
   );
 }
 
-function loadFromText(name, text, opts = {}) {
+function loadFromText(name, text, opts = {}, runOpts = {}) {
   const size = new TextEncoder().encode(text).length;
-  return runLoad(name, size, (signal, onProgress) =>
-    loadTextSource(name, text, { ...opts, signal, onProgress })
+  return enqueue(() =>
+    runLoad(
+      name,
+      size,
+      (signal, onProgress) => loadTextSource(name, text, { ...opts, signal, onProgress }),
+      runOpts
+    )
   );
 }
 
 async function onFiles(files) {
   try {
-    for (const file of files) {
+    if (files.length === 1) {
+      const file = files[0];
       const bytes = new Uint8Array(await file.arrayBuffer());
       await loadFromBytes(file.name, bytes);
+      return;
     }
+    if (files.length === 0) return;
+    const failures = [];
+    let loaded = 0;
+    for (const file of files) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const result = await loadFromBytes(file.name, bytes, {}, { quietErrors: true });
+      if (result && result.error) {
+        failures.push({ name: file.name, message: loadErrorMessage(result.error) });
+      } else if (result && !result.cancelled) {
+        loaded += 1;
+      }
+    }
+    if (failures.length > 0) showErrors(failures);
+    setStep(loaded > 0 ? 'review' : 'add');
   } finally {
     const input = document.getElementById('file-input');
     if (input) input.value = '';
@@ -336,8 +383,10 @@ async function onSample(key) {
   const sample = SAMPLES[key];
   if (!sample) return;
   const size = new TextEncoder().encode(sample.text).length;
-  const result = await runLoad(sample.name, size, (signal, onProgress) =>
-    loadSample(key, { signal, onProgress })
+  const result = await enqueue(() =>
+    runLoad(sample.name, size, (signal, onProgress) =>
+      loadSample(key, { signal, onProgress })
+    )
   );
   return result;
 }

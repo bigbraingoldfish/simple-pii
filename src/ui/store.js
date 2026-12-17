@@ -68,7 +68,7 @@ function validColumnMode(mode) {
 }
 
 function readStoredChoices() {
-  const empty = { treatments: {}, columns: {} };
+  const empty = { remember: true, treatments: {}, columns: {} };
   let raw;
   try {
     raw = localStorage.getItem(CHOICES_KEY);
@@ -84,6 +84,7 @@ function readStoredChoices() {
   }
   if (!isPlainObject(parsed)) return empty;
 
+  const remember = parsed.remember !== false;
   const treatments = {};
   if (isPlainObject(parsed.treatments)) {
     for (const [type, value] of Object.entries(parsed.treatments)) {
@@ -101,7 +102,7 @@ function readStoredChoices() {
     }
   }
 
-  return { treatments, columns };
+  return { remember, treatments, columns };
 }
 
 export const state = {
@@ -126,12 +127,14 @@ export const state = {
   restoreSources: [],
   selectedSourceId: null,
   nextKeySourceSeq: 1,
+  focusSwitcher: false,
 };
 
 // Re-apply the choices stored on this computer to the current state. Used at
 // module init and whenever the session is reset without clearing saved data.
 function applyStoredChoices() {
   const stored = readStoredChoices();
+  state.remember = stored.remember;
   state.chosenTreatments = { ...stored.treatments };
   state.savedColumns = { ...stored.columns };
   state.treatments = defaultTreatments();
@@ -160,6 +163,15 @@ export function persistChoices() {
 
 export function setRemember(on) {
   state.remember = Boolean(on);
+  if (!state.remember) {
+    try {
+      localStorage.setItem(CHOICES_KEY, JSON.stringify({ remember: false }));
+    } catch {
+      /* storage unavailable: choices still apply to this tab */
+    }
+  } else {
+    persistChoices();
+  }
   return state.remember;
 }
 
@@ -406,15 +418,26 @@ export const SAMPLES = {
   chats: { name: 'chat-transcripts.jsonl', text: chatsText },
 };
 
+function uniqueDatasetName(name) {
+  const taken = new Set(state.datasets.map((entry) => entry.ds.name));
+  if (!taken.has(name)) return name;
+  const { base, ext } = baseName(name);
+  for (let n = 2; ; n += 1) {
+    const candidate = base + ' (' + n + ').' + ext;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
 async function loadBytesInto(name, bytes, opts) {
   clearUndo();
   if (seededScanFailure) {
     seededScanFailure = false;
     throw Object.assign(new Error('Seeded scan failure'), { code: 'SCAN_FAILED' });
   }
+  const uniqueName = uniqueDatasetName(name);
   let loaded;
   try {
-    loaded = await loadDatasetAsync(name, bytes, R, {
+    loaded = await loadDatasetAsync(uniqueName, bytes, R, {
       forceKind: opts.forceKind,
       signal: opts.signal,
       tick: opts.tick,
@@ -463,6 +486,7 @@ async function loadBytesInto(name, bytes, opts) {
   state.selectedSourceId = 'file:' + ds.id;
   state.activeId = ds.id;
   state.step = 'review';
+  state.focusSwitcher = true;
   state.view = 'clean';
   state.filterChanged = false;
   state.page = 1;
@@ -857,7 +881,7 @@ export async function applySavedColumns(entry, opts = {}) {
   return count;
 }
 
-export function rulesFilePayload({ includeTerms = false } = {}) {
+export function rulesFilePayload({ includeTerms = false, name = 'Team rules' } = {}) {
   const columns = {};
   for (const [key, value] of Object.entries(state.savedColumns)) {
     // Safety net: a normalized key can never carry a personal value, but drop
@@ -868,6 +892,7 @@ export function rulesFilePayload({ includeTerms = false } = {}) {
   const payload = {
     format: 'simple-pii-team-rules',
     version: 1,
+    name: String(name == null ? '' : name).trim() || 'Team rules',
     treatments: { ...state.chosenTreatments },
     columns,
   };
@@ -889,7 +914,8 @@ export function importRulesText(text, opts = {}) {
     return Promise.resolve({ ok: false });
   }
 
-  let counts = { treatments: 0, columns: 0, terms: 0 };
+  const rulesName = String(parsed.name == null ? '' : parsed.name).trim() || 'Rules';
+  let counts = { treatments: 0, columns: 0, terms: 0, name: rulesName };
   return runMutation(() => {
     let treatments = 0;
     let columns = 0;
@@ -931,10 +957,12 @@ export function importRulesText(text, opts = {}) {
       entry.savedColumnCount = assignSavedModes(entry);
     }
     persistChoices();
-    counts = { treatments, columns, terms };
+    counts = { treatments, columns, terms, name: rulesName };
     return 'all';
   }, opts).then((res) =>
-    res && res.cancelled ? { ok: false, cancelled: true } : { ok: true, ...counts }
+    res && res.cancelled
+      ? { ok: false, cancelled: true }
+      : { ok: true, ...counts, name: rulesName }
   );
 }
 
@@ -1251,6 +1279,7 @@ export function resetAll() {
   state.restoreSources = [];
   state.selectedSourceId = null;
   state.nextKeySourceSeq = 1;
+  state.focusSwitcher = false;
   // Saved settings survive a reset: re-apply the stored choices and leave the
   // person's remember-off choice alone.
   applyStoredChoices();

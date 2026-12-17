@@ -1743,3 +1743,10 @@ button.rail-chip[aria-expanded="true"] { background: var(--raised); border-color
 .restore-pick-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2);}
 .restore-pick-reason{font-size:14px;color:var(--muted);}
 .key-dialog{gap:10px;}
+
+.load-error-line + .load-error-line {
+  margin-top: 4px;
+}
+#load-error {
+  margin: 0 0 8px;
+}

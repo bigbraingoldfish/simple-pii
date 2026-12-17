@@ -1,5 +1,5 @@
 // Custom terms dialog and the "Mark as personal" selection button.
-import { h, clear } from './dom.js';
+import { h, clear, trapFocusTab } from './dom.js';
 import { R, addTerm, removeTerm, termsSnapshot, activeEntry } from './store.js';
 import { hideToast } from './toast.js';
 import { withUpdate } from './update.js';
@@ -21,6 +21,7 @@ let addBtn = null;
 let refreshFn = null;
 let termKeyListener = null;
 let termMounted = false;
+let termOpener = null;
 
 function typeLabel(type) {
   const entry = R.byType.get(type);
@@ -88,6 +89,10 @@ export function syncTermList() {
 }
 
 function onTermKey(e) {
+  if (e.key === 'Tab') {
+    trapFocusTab(dialog, e);
+    return;
+  }
   if (e.key !== 'Escape') return;
   e.preventDefault();
   closeTermDialog();
@@ -200,19 +205,25 @@ export function mountTermDialog(options = {}) {
 export function openTermDialog(prefill = '') {
   if (!dialog) return;
   hideToast();
+  termOpener = document.activeElement;
   textInput.value = prefill == null ? '' : String(prefill);
   typeSelect.value = 'TERM';
   addBtn.disabled = textInput.value.trim() === '';
   syncTermList();
   dialog.hidden = false;
   installTermKeyListener();
-  typeSelect.focus();
+  textInput.focus();
 }
 
-export function closeTermDialog() {
+export function closeTermDialog({ returnFocus = true } = {}) {
   if (!dialog) return;
   dialog.hidden = true;
   removeTermKeyListener();
+  if (returnFocus) {
+    const opener =
+      termOpener && termOpener.isConnected ? termOpener : document.getElementById('term-open');
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+  }
 }
 
 // ---------- Mark as personal ----------
