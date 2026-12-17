@@ -344,16 +344,14 @@ test('found values use the mark, placeholders use the mono chip, and catalog col
 
       await page.getByTestId('view-original').click();
       const hl = await page
-        .locator('[data-testid="hl"]')
+        .locator('[data-testid="hl"][data-status="applied"]')
         .first()
         .evaluate((el) => {
           const cs = getComputedStyle(el);
           return { background: cs.backgroundColor, color: cs.color };
         });
-      expect(toHex(hl.background), `${theme} hl background`).toBe(expected['--mark']);
-      expect(toHex(hl.color), `${theme} hl colour`).toBe(
-        theme === 'light' ? expected['--ink'] : '#FFE89A'
-      );
+      expect(toHex(hl.background), `${theme} hl background`).toBe(expected['--tok-bg']);
+      expect(toHex(hl.color), `${theme} hl colour`).toBe(expected['--tok']);
 
       await page.getByTestId('view-clean').click();
       const out = await page

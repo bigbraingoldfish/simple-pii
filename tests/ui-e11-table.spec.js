@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { setTheme } from './helpers/ui.js';
+
+const rules = JSON.parse(readFileSync(new URL('../fixtures/rules-v1.json', import.meta.url), 'utf8'));
+const TYPE_LABEL = Object.fromEntries(rules.catalog.map((c) => [c.type, c.label]));
 import {
   openColumnsSheet,
   setColumnMode,
@@ -26,31 +29,6 @@ async function ensureOriginal(page) {
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
-
-// The display-only type tags rendered by `hl::before` (see src/ui/review.js).
-const TAGS = {
-  SECRET: 'SECRET',
-  GIFT_CARD: 'GIFT',
-  CARD_NUMBER: 'CARD',
-  CARD_CVV: 'CVV',
-  PIN: 'PIN',
-  IBAN: 'IBAN',
-  BANK_ACCOUNT: 'BANK',
-  SSN: 'SSN',
-  NINO: 'NI',
-  CARD_EXPIRY: 'EXPIRY',
-  BANK_CODE: 'ROUTING',
-  EMAIL: 'EMAIL',
-  PHONE: 'PHONE',
-  ADDRESS: 'ADDRESS',
-  POSTCODE: 'POSTCODE',
-  DOB: 'DOB',
-  IP: 'IP',
-  URL: 'LINK',
-  NAME: 'NAME',
-  ID: 'ID',
-  TERM: 'TERM',
-};
 
 async function openTestPage(browser, { viewport = { width: 1280, height: 720 } } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
@@ -90,45 +68,6 @@ const viewportMetrics = (page) =>
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
-
-const tagMetrics = async (page) => {
-  const btn = page.getByTestId('view-original');
-  if ((await btn.count()) > 0 && (await btn.getAttribute('aria-pressed')) === 'false') {
-    await btn.click();
-  }
-  return page.evaluate(async () => {
-    const parse = (color) => {
-      const nums = (color || '').match(/[\d.]+/g);
-      return nums ? nums.slice(0, 3).map(Number) : [0, 0, 0];
-    };
-    const luminance = (rgb) => {
-      const channel = rgb.map((v) => {
-        const c = v / 255;
-        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-      });
-      return 0.2126 * channel[0] + 0.7152 * channel[1] + 0.0722 * channel[2];
-    };
-    const contrast = (a, b) => {
-      const la = luminance(parse(a));
-      const lb = luminance(parse(b));
-      const hi = Math.max(la, lb);
-      const lo = Math.min(la, lb);
-      return (hi + 0.05) / (lo + 0.05);
-    };
-    return Array.from(document.querySelectorAll('[data-testid="hl"]')).map((hl) => {
-      const cs = getComputedStyle(hl, '::before');
-      return {
-        id: hl.getAttribute('data-id'),
-        type: hl.getAttribute('data-type'),
-        tag: hl.getAttribute('data-tag'),
-        content: cs.content,
-        fontSize: parseFloat(cs.fontSize),
-        contrast: contrast(cs.color, cs.backgroundColor),
-        text: hl.textContent,
-      };
-    });
-  });
-};
 
 test('the table fits its box without sideways scrolling and keeps its sticky header', async ({
   browser,
@@ -197,44 +136,59 @@ test('the findings and columns panels do not scroll inside themselves', async ({
   await context.close();
 });
 
-test('type tags are visible, labelled and display only', async ({ browser }) => {
+test('highlights are display only, untagged, and cleaned download equals output', async ({
+  browser,
+}) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await loadTickets(page);
+  await page.getByTestId('view-original').click();
 
-  const tags = await tagMetrics(page);
-  expect(tags.length).toBeGreaterThan(20);
+  const metrics = await page.evaluate(async () => {
+    const detections = await window.__pii.detections();
+    return Array.from(document.querySelectorAll('[data-testid="hl"]')).map((hl) => {
+      const before = getComputedStyle(hl, '::before');
+      const after = getComputedStyle(hl, '::after');
+      return {
+        id: hl.getAttribute('data-id'),
+        type: hl.getAttribute('data-type'),
+        status: hl.getAttribute('data-status'),
+        tag: hl.getAttribute('data-tag'),
+        ariaLabel: hl.getAttribute('aria-label'),
+        text: hl.textContent,
+        nodes: hl.childNodes.length,
+        firstType: hl.firstChild ? hl.firstChild.nodeType : 0,
+        before: before.content,
+        after: after.content,
+      };
+    });
+  });
+  expect(metrics.length).toBeGreaterThan(20);
   const detections = await page.evaluate(async () => window.__pii.detections());
   const byId = new Map(detections.map((d) => [d.id, d]));
-  for (const t of tags) {
-    expect(TAGS[t.type], `known type for ${t.type}`).toBeTruthy();
-    expect(t.tag).toBe(TAGS[t.type]);
-    expect(t.content).toBe('"' + t.tag + '"');
-    expect(t.fontSize).toBeGreaterThanOrEqual(10);
-    expect(t.contrast).toBeGreaterThanOrEqual(4.5);
-    const det = byId.get(t.id);
-    expect(det).toBeTruthy();
-    expect(t.text).toBe(det.value);
+  for (const m of metrics) {
+    const det = byId.get(m.id);
+    expect(det, `detection for ${m.id}`).toBeTruthy();
+    expect(m.tag, 'no data-tag attribute').toBeNull();
+    expect(m.before === 'none' || m.before === 'normal', 'no ::before content').toBe(true);
+    expect(m.text).toBe(det.value);
+    expect(m.nodes).toBe(1);
+    expect(m.firstType).toBe(3);
+    expect(m.ariaLabel).toContain('confidence');
+    expect(m.ariaLabel).toContain(TYPE_LABEL[m.type]);
+    if (m.status === 'pending') {
+      expect(m.after).not.toBe('none');
+      expect(m.after).not.toBe('normal');
+      expect(m.after).toContain('?');
+    } else {
+      expect(m.after === 'none' || m.after === 'normal').toBe(true);
+    }
   }
 
   // Locked type chip label and its size.
   const chip = page.getByTestId('rail-chip').first();
-  await expect(chip).toHaveText('Password or secret key 3, removed');
+  await expect(chip).toHaveText('Password or secret key 3 found, removed');
   const chipFontSize = await chip.evaluate(async (el) => parseFloat(getComputedStyle(el).fontSize));
   expect(chipFontSize).toBe(13);
-
-  // Each highlight holds exactly its detected value as a single text node: the
-  // tag lives in CSS, not in the DOM text, so it cannot reach any output.
-  const nodes = await page.evaluate(async () =>
-    Array.from(document.querySelectorAll('[data-testid="hl"]')).map((hl) => ({
-      text: hl.textContent,
-      nodes: hl.childNodes.length,
-      firstType: hl.firstChild ? hl.firstChild.nodeType : 0,
-    }))
-  );
-  for (const n of nodes) {
-    expect(n.nodes).toBe(1);
-    expect(n.firstType).toBe(3);
-  }
 
   // Cleaned download bytes equal the __pii output bytes.
   const pending = await page.evaluate(async () =>
@@ -380,11 +334,13 @@ test('no sideways scroll in either theme, and tags stay readable in the dark', a
   expect(layout.rows).toBeGreaterThanOrEqual(3);
   expect(layout.clamp).toBe('3');
 
-  const tags = await tagMetrics(page);
-  for (const t of tags) {
-    expect(t.fontSize).toBeGreaterThanOrEqual(10);
-    expect(t.contrast).toBeGreaterThanOrEqual(4.5);
-  }
+  const noTags = await page.evaluate(async () =>
+    Array.from(document.querySelectorAll('[data-testid="hl"]')).every((hl) => {
+      const before = getComputedStyle(hl, '::before');
+      return hl.getAttribute('data-tag') === null && (before.content === 'none' || before.content === 'normal');
+    })
+  );
+  expect(noTags).toBe(true);
 
   for (const width of [900, 1280, 1440]) {
     await page.setViewportSize({ width, height: 720 });

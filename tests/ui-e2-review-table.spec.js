@@ -114,7 +114,7 @@ test('the Review step lists findings, shows highlights, and follows treatments',
     )
   );
   for (const type of expectedPrefix) {
-    expect(counts[type]).toBe(Number(tickets.counts[type]).toLocaleString('en-US'));
+    expect(counts[type]).toBe(Number(tickets.counts[type]).toLocaleString('en-US') + ' found');
   }
 
   const cardChip = page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]');

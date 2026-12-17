@@ -30,7 +30,7 @@ function expectedFor(key) {
       prefixTypes.push(cat.type);
     } else {
       chipTypes.push(cat.type);
-      chipTexts[cat.type] = cat.label + ' ' + fmt(count) + ', ' + WORD[cat.default];
+      chipTexts[cat.type] = cat.label + ' ' + fmt(count) + ' found, ' + WORD[cat.default];
     }
   }
   return { prefixTypes, chipTypes, chipTexts, counts };
@@ -89,7 +89,7 @@ test.describe('UI-E20 findings rail', () => {
         const count = await page
           .locator('[data-testid="rail-type"][data-type="' + type + '"] [data-testid="rail-count"]')
           .textContent();
-        expect(count).toBe(fmt(expected.counts[type]));
+        expect(count).toBe(fmt(expected.counts[type]) + ' found');
       }
       for (const type of expected.chipTypes) {
         const text = await page
@@ -232,12 +232,12 @@ test.describe('UI-E20 findings rail', () => {
     await cardSeg.locator('[data-testid="treatment-opt"][data-value="remove"]').click();
     await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]')).toHaveText(
-      'Card number 2, removed'
+      'Card number 2 found, removed'
     );
     await page.locator('[data-testid="toast-undo"]').click();
     await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]')).toHaveText(
-      'Card number 2, masked'
+      'Card number 2 found, masked'
     );
     problems();
     await context.close();
@@ -299,7 +299,7 @@ test.describe('UI-E20 findings rail', () => {
       const count = await page
         .locator('[data-testid="rail-type"][data-type="' + type + '"] [data-testid="rail-count"]')
         .textContent();
-      expect(count).toBe(fmt(expected.counts[type]));
+      expect(count).toBe(fmt(expected.counts[type]) + ' found');
     }
     await expect(page.getByTestId('rail-intro')).toHaveText(
       'We found 119 personal details in 24 rows. Everything below is already handled with safe defaults.'

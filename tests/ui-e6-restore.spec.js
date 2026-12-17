@@ -66,6 +66,33 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await expect(marks.nth(1)).toHaveText('+44 7700 900123');
   await expect(page.getByTestId('restore-output')).toHaveText(outputText);
   await expect(page.getByTestId('restore-stats')).toHaveText('2 filled, 1 not recognised');
+
+  const restoreColours = await page.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const probe = document.createElement('span');
+    document.body.appendChild(probe);
+    probe.style.backgroundColor = 'var(--tok-bg)';
+    const tokBg = getComputedStyle(probe).backgroundColor;
+    probe.style.backgroundColor = 'var(--mark)';
+    const markBg = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const hit = document.querySelector('#restore-output mark.restore-hit');
+    const screen = document.getElementById('screen-restore');
+    const usingMark = screen
+      ? Array.from(screen.querySelectorAll('*')).some(
+          (el) => getComputedStyle(el).backgroundColor === markBg
+        )
+      : false;
+    return {
+      hitBackground: hit ? getComputedStyle(hit).backgroundColor : null,
+      tokBg,
+      usingMark,
+      hasMarkToken: Boolean(cs.getPropertyValue('--mark').trim()),
+    };
+  });
+  expect(restoreColours.hitBackground).toBe(restoreColours.tokBg);
+  expect(restoreColours.usingMark).toBe(false);
+
   await expect(page.getByTestId('restore-unknown')).toContainText('[NAME_9]');
   await expect(page.getByTestId('restore-unknown')).toContainText(
     "The AI changed it or it isn't in this file."
