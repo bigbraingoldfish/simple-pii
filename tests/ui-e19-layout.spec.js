@@ -146,7 +146,9 @@ test.describe('UI-E19 workspace layout', () => {
 
     await page.getByTestId('delimiter-select').selectOption(',');
     await page.evaluate(() => window.__pii.whenIdle());
-    await expect(page.locator('#columns-panel [data-testid="column-row"]')).toHaveCount(1);
+    await page.getByTestId('columns-open').click();
+  await expect(page.locator('#columns-sheet [data-testid="column-row"]')).toHaveCount(1);
+  await page.getByTestId('columns-sheet-close').click();
     await expect(page.getByTestId('delimiter-select')).toHaveValue(',');
     problems();
     await context.close();
@@ -158,8 +160,8 @@ test.describe('UI-E19 workspace layout', () => {
       await loadSample(page, 'tickets');
       await expect(page.getByTestId('rail')).toBeVisible();
       await expect(page.getByTestId('rail-summary')).toBeHidden();
-      await expect(page.locator('#rail [data-testid="findings-panel"]')).toBeVisible();
-      await expect(page.locator('#rail [data-testid="columns-panel"]')).toBeVisible();
+      await expect(page.locator('#rail [data-testid="rail-people"]')).toBeVisible();
+      await expect(page.locator('#rail [data-testid="rail-numbers"]')).toBeVisible();
       const rects = await page.evaluate(() => {
         const r = document.getElementById('rail').getBoundingClientRect();
         const p = document.getElementById('preview').getBoundingClientRect();

@@ -269,7 +269,9 @@ test('the CSV table preview keeps its marks and summary', async ({ browser }) =>
   await expect(page.locator('#grid tbody tr')).toHaveCount(24);
   await ensureOriginal(page);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(119);
-  await expect(page.getByTestId('findings-summary')).toHaveText('119 items in 17 types');
+  await expect(page.getByTestId('rail-intro')).toHaveText(
+    'We found 119 personal details in 24 rows. Everything below is already handled with safe defaults.'
+  );
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();

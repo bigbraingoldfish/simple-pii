@@ -1128,7 +1128,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e19-layout.spec.js`, expect exit code 0; the test loads every sample at three sizes in both themes and asserts the first row is on screen with no scrolling, then checks the rail placement, the sheet, and the file menu.
   - **If this fails, the user sees:** Their data far down the page again, or panels that push it there.
 
-- [ ] `UI-E20` | HIGH | The findings rail: one line per type in two groups, a segmented choice on the open row, true labels for locked types, and column settings in a sheet (branch: `phase/ui-e20`)
+- [x] `UI-E20` | HIGH | The findings rail: one line per type in two groups, a segmented choice on the open row, true labels for locked types, and column settings in a sheet (branch: `phase/ui-e20`)
 
   > Test: Load the tickets sample, open Person name in the rail, choose Mask, and confirm the table's names change to masked values and the row's example changes.
 

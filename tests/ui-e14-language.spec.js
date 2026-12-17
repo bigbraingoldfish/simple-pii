@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openRailEntry } from './helpers/rail.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -121,15 +122,25 @@ test('the kept line and summary labels read as sentences', async ({ browser }) =
   expect(report.summary.keptByYou).toBe(1);
   expect(report.types.length).toBeGreaterThan(0);
 
-  const options = await page.evaluate(async () => {
-    const set = new Set();
-    for (const sel of document.querySelectorAll('[data-testid="treatment-select"]')) {
-      for (const opt of sel.options) set.add(opt.textContent.trim().toLowerCase());
+  const effective = {};
+  for (const row of report.types) {
+    await openRailEntry(page, row.type);
+    const seg = page.locator('[data-testid="treatment-seg"][data-type="' + row.type + '"]');
+    if ((await seg.count()) > 0 && (await seg.isVisible())) {
+      effective[row.type] = await seg
+        .locator('[data-testid="treatment-opt"][aria-pressed="true"]')
+        .getAttribute('data-value');
+    } else {
+      const chipText = await page
+        .locator('[data-testid="rail-chip"][data-type="' + row.type + '"]')
+        .textContent();
+      const word = chipText.split(',').pop().trim();
+      effective[row.type] =
+        { masked: 'mask', removed: 'remove', kept: 'keep', placeholder: 'placeholder' }[word] ||
+        word;
     }
-    return Array.from(set);
-  });
-  expect(options.length).toBeGreaterThan(0);
-  for (const row of report.types) expect(options).toContain(row.treatment);
+  }
+  for (const row of report.types) expect(effective[row.type]).toBe(row.treatment);
 
   await shot(page, 'ui-e14-review-light.png');
 

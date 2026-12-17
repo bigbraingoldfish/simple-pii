@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { chooseTreatment } from './helpers/rail.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -163,7 +164,7 @@ test('a broken file explains itself where it was dropped; pickers are styled', a
   await page.getByTestId('nav-clean').click();
   await page.getByTestId('sample-tickets').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
-  await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
+  await chooseTreatment(page, 'EMAIL', 'mask');
 
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('rules-export')).toBeEnabled();

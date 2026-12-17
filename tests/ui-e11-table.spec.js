@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import {
+  openColumnsSheet,
+  setColumnMode,
+  closeColumnsSheet,
+} from './helpers/rail.js';
 
 
 
@@ -170,27 +175,31 @@ test('many compact rows with a sticky header and first column', async ({ browser
 });
 
 test('the findings and columns panels do not scroll inside themselves', async ({ browser }) => {
-  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser, {
+    viewport: { width: 1440, height: 900 },
+  });
   await loadTickets(page);
   await expect(page.getByTestId('rail')).toBeVisible();
 
   const sizes = await page.evaluate(async () => {
-    const ids = ['findings-panel', 'columns-panel'];
     const out = {};
-    for (const id of ids) {
-      const panel = document.getElementById(id);
-      out[id] = { scrollHeight: panel.scrollHeight, clientHeight: panel.clientHeight };
-      const body = panel.querySelector('.panel-body');
-      out[id + ':body'] = { hidden: body.hidden, scrollHeight: body.scrollHeight, clientHeight: body.clientHeight };
-    }
+    const rail = document.getElementById('rail');
+    const people = document.querySelector('[data-testid="rail-people"]');
+    const numbers = document.querySelector('[data-testid="rail-numbers"]');
+    const tools = document.querySelector('[data-testid="rail-tools"]');
+    out.rail = { scrollHeight: rail.scrollHeight, clientHeight: rail.clientHeight };
+    out.people = { hidden: people.hidden, scrollHeight: people.scrollHeight, clientHeight: people.clientHeight };
+    out.numbers = { hidden: numbers.hidden, scrollHeight: numbers.scrollHeight, clientHeight: numbers.clientHeight };
+    out.tools = { hidden: tools.hidden, scrollHeight: tools.scrollHeight, clientHeight: tools.clientHeight };
     return out;
   });
   for (const [key, size] of Object.entries(sizes)) {
-    if (key.endsWith(':body') && size.hidden) continue;
+    if (size.hidden) continue;
     expect(size.scrollHeight, `${key} scrolls inside itself`).toBe(size.clientHeight);
   }
-  expect(sizes['findings-panel:body'].hidden).toBe(false);
-  expect(sizes['columns-panel:body'].hidden).toBe(false);
+  expect(sizes.people.hidden).toBe(false);
+  expect(sizes.numbers.hidden).toBe(false);
+  expect(sizes.tools.hidden).toBe(false);
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -215,11 +224,11 @@ test('type tags are visible, labelled and display only', async ({ browser }) => 
     expect(t.text).toBe(det.value);
   }
 
-  // Type lock label and its size.
-  const lock = page.getByTestId('type-lock').first();
-  await expect(lock).toHaveText('Always removed');
-  const lockFontSize = await lock.evaluate(async (el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(lockFontSize).toBe(13);
+  // Locked type chip label and its size.
+  const chip = page.getByTestId('rail-chip').first();
+  await expect(chip).toHaveText('Password or secret key 3, removed');
+  const chipFontSize = await chip.evaluate(async (el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(chipFontSize).toBe(13);
 
   // Each highlight holds exactly its detected value as a single text node: the
   // tag lives in CSS, not in the DOM text, so it cannot reach any output.
@@ -277,7 +286,9 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
   });
   expect(target.findings).toBeGreaterThan(0);
 
-  await page.locator('[data-testid="column-mode"][data-col="' + target.col + '"]').selectOption('SKIP');
+  await openColumnsSheet(page);
+  await setColumnMode(page, '[data-testid="column-mode"][data-col="' + target.col + '"]', 'SKIP');
+  await closeColumnsSheet(page);
 
   const header = page.locator('#grid th').nth(target.col);
   await expect(header).toContainText('Not changed');
@@ -332,7 +343,7 @@ test('plain text has no column panel and no zero count', async ({ browser }) => 
   await page.evaluate(async () => window.__pii.loadText('note.txt', 'nothing sensitive here\n'));
   await expect(page.getByTestId('check-bar')).toBeVisible();
 
-  expect(await page.locator('#columns-panel').count()).toBe(0);
+  expect(await page.locator('[data-testid="columns-open"]').count()).toBe(0);
 
   const text = await page.getByTestId('check-open').textContent();
   expect(text).not.toContain('0');

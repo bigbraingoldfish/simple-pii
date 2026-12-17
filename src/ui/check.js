@@ -11,7 +11,6 @@ import {
   exportCleaned,
 } from './store.js';
 import { fieldHeader } from '../engine/json.js';
-import { openTermDialog } from './terms.js';
 import { withUpdate } from './update.js';
 import { downloadBytes, mimeFor } from './download.js';
 import { hideToast } from './toast.js';
@@ -502,16 +501,6 @@ export function renderCheckBar(entry, refresh) {
     },
     ['Check these ', requiredSpan, optionalSpan]
   );
-  const termBtn = h(
-    'button',
-    {
-      id: 'term-open',
-      'data-testid': 'term-open',
-      type: 'button',
-      onclick: () => openTermDialog(''),
-    },
-    ['Add a term']
-  );
   const required = mustDecideCount(entry);
   const optional = Math.max(0, pendingCount(entry) - required);
   requiredSpan.textContent = required > 0 ? String(required) : '';
@@ -524,7 +513,6 @@ export function renderCheckBar(entry, refresh) {
   );
   const bar = h('div', { id: 'check-bar', 'data-testid': 'check-bar', class: 'check-bar' }, [
     openBtn,
-    termBtn,
   ]);
   return bar;
 }

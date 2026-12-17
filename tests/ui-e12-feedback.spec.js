@@ -1,4 +1,11 @@
 import { test, expect } from '@playwright/test';
+import {
+  chooseTreatment,
+  openRailEntry,
+  openColumnsSheet,
+  setColumnMode,
+  closeColumnsSheet,
+} from './helpers/rail.js';
 import { mkdirSync } from 'node:fs';
 
 
@@ -46,7 +53,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await expect(page.getByTestId('remember-toggle')).toBeChecked();
 
   await page.getByTestId('settings-close').click();
-  await page.locator('[data-testid="treatment-select"][data-type="EMAIL"]').selectOption('mask');
+  await chooseTreatment(page, 'EMAIL', 'mask');
   expect(
     await page.evaluate(async () => JSON.parse(localStorage.getItem('simple-pii:choices:v1')).treatments.EMAIL)
   ).toBe('mask');
@@ -96,17 +103,18 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   expect(await page.evaluate(async () => window.__pii.summary())).toEqual(summaryBefore);
 
   // ---------- (c) Treatment change: toast with count, Undo restores ----------
-  const nameSelect = page.locator('[data-testid="treatment-select"][data-type="NAME"]');
-  await nameSelect.selectOption('mask');
+  await chooseTreatment(page, 'NAME', 'mask');
   await expect(page.getByTestId('toast')).toHaveText(/\d+ .+ items will now use .+\./);
   mkdirSync('.autodev/pipeline/visual-smoke', { recursive: true });
   await page.screenshot({ path: '.autodev/pipeline/visual-smoke/UI-E12-toast.png' });
   await page.getByTestId('toast-undo').click();
+  await openRailEntry(page, 'NAME');
   await expect(
-    page.locator('[data-testid="treatment-select"][data-type="NAME"]')
-  ).toHaveValue('placeholder');
+    page.locator('[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-opt"][data-value="placeholder"][aria-pressed="true"]')
+  ).toHaveCount(1);
 
   // ---------- (d) Skip a column: toast and Undo ----------
+  await openColumnsSheet(page);
   const firstRow = page.locator('[data-testid="column-row"]').first();
   await firstRow.locator('[data-testid="column-mode"]').selectOption('SKIP');
   await expect(page.getByTestId('toast')).toContainText('will be left as is.');
@@ -117,6 +125,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await expect(
     page.locator('[data-testid="column-row"]').first().locator('[data-testid="column-chip"]')
   ).not.toHaveText('Skipped');
+  await closeColumnsSheet(page);
 
   // ---------- (e) Term match counts and the prefilled Mark as personal ----------
   await page.evaluate(async () => window.__pii.openTerms());
