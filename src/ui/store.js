@@ -117,7 +117,7 @@ export const state = {
   modes: {},
   step: 'add',
   doneFor: null,
-  view: 'original',
+  view: 'clean',
   filterChanged: false,
   page: 1,
   headerOverride: {},
@@ -356,6 +356,13 @@ export function kindLabel(kind) {
   return KIND_BADGE[kind] || 'Text';
 }
 
+export const ENCODING_LABEL = {
+  'utf-8': 'UTF-8',
+  'utf-16le': 'UTF-16 LE',
+  'utf-16be': 'UTF-16 BE',
+  'windows-1252': 'Windows-1252',
+};
+
 export const SAMPLES = {
   tickets: { name: 'support-tickets.csv', text: ticketsText },
   customers: { name: 'customer-list.csv', text: customersText },
@@ -419,7 +426,7 @@ async function loadBytesInto(name, bytes, opts) {
   state.selectedSourceId = 'file:' + ds.id;
   state.activeId = ds.id;
   state.step = 'review';
-  state.view = 'original';
+  state.view = 'clean';
   state.filterChanged = false;
   state.page = 1;
   return { entry };
@@ -1169,7 +1176,7 @@ export function resetAll() {
   state.modes = {};
   state.step = 'add';
   state.doneFor = null;
-  state.view = 'original';
+  state.view = 'clean';
   state.filterChanged = false;
   state.page = 1;
   state.headerOverride = {};

@@ -16,6 +16,14 @@ import { encodeText } from '../src/engine/text.js';
 import { cleanName } from '../src/engine/report.js';
 import { restoreDocument, restoreMapFromEntries } from '../src/engine/restore.js';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
@@ -564,9 +572,15 @@ test('contrast is at least 4.5 in both themes and the page never scrolls sideway
       for (const width of [900, 1280, 1440]) {
         await page.setViewportSize({ width, height: 800 });
         await page.getByTestId('nav-clean').click();
+        await ensureFileMenuOpen(page);
         await page.getByTestId('add-another').click();
+        await expect(page.getByTestId('add-step')).toBeVisible();
         await assertNoSidewaysScroll(page, `Add ${width}`);
+        await page.getByTestId('back-to-review').click();
+        await expect(page.getByTestId('review-step')).toBeVisible();
+        await ensureFileMenuOpen(page);
         await page.locator('[data-testid="file-item"][aria-current="true"]').click();
+        await expect(page.getByTestId('file-menu')).toBeHidden();
         await assertNoSidewaysScroll(page, `Review ${width}`);
         await assertNoSidewaysScroll(page, `Export ${width}`);
         await page.getByTestId('nav-restore').click();

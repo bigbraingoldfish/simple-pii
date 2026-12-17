@@ -1,6 +1,7 @@
 // Review step: findings panel, columns panel, toolbar, and highlighted preview.
 import { h, clear, fmt } from './dom.js';
 import { R, state, setTreatment, setColumnMode } from './store.js';
+import { canExport } from '../engine/report.js';
 import { tableShape, cellKey } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
@@ -321,116 +322,10 @@ export function renderColumnsPanel(entry) {
     );
   }
 
-  const noticeList = h(
-    'ul',
-    {},
-    (R.notices.notChecked || []).map((line) => h('li', { text: line }))
-  );
-  body.appendChild(
-    h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
-      h('summary', { text: "What Simple PII doesn't check" }),
-      noticeList,
-      h('p', { text: R.notices.noFindingsWarning }),
-    ])
-  );
-
   return panel;
 }
 
 // ---------- Toolbar and pager ----------
-
-function renderToolbar(entry) {
-  const isDoc =
-    entry &&
-    (entry.ds.kind === 'text' || entry.ds.kind === 'json' || entry.ds.kind === 'jsonl');
-  const isTable = entry && (entry.ds.kind === 'csv' || entry.ds.kind === 'tsv');
-
-  const original = h(
-    'button',
-    {
-      id: 'view-original',
-      'data-testid': 'view-original',
-      type: 'button',
-      'aria-pressed': state.view === 'original' ? 'true' : 'false',
-      onclick: () => {
-        state.view = 'original';
-        refreshHook();
-      },
-    },
-    ['Original']
-  );
-
-  const clean = h(
-    'button',
-    {
-      id: 'view-clean',
-      'data-testid': 'view-clean',
-      type: 'button',
-      'aria-pressed': state.view === 'clean' ? 'true' : 'false',
-      onclick: () => {
-        state.view = 'clean';
-        refreshHook();
-      },
-    },
-    ['Cleaned']
-  );
-
-  const split = h(
-    'button',
-    {
-      id: 'view-split',
-      'data-testid': 'view-split',
-      type: 'button',
-      'aria-pressed': state.view === 'split' ? 'true' : 'false',
-      onclick: () => {
-        state.view = 'split';
-        refreshHook();
-      },
-    },
-    ['Side by side']
-  );
-
-  const filter = h('input', {
-    type: 'checkbox',
-    id: 'filter-changed',
-    'data-testid': 'filter-changed',
-    checked: Boolean(state.filterChanged),
-    onchange: (e) => {
-      state.filterChanged = Boolean(e.target.checked);
-      state.page = 1;
-      refreshHook();
-    },
-  });
-
-  const skipToTable = h(
-    'button',
-    {
-      id: 'skip-to-table',
-      'data-testid': 'skip-to-table',
-      type: 'button',
-      class: 'skip-to-table btn btn-quiet',
-      hidden: !isTable,
-      onclick: () => {
-        const grid = document.getElementById('grid');
-        if (!grid) return;
-        grid.setAttribute('tabindex', '-1');
-        grid.focus();
-      },
-    },
-    ['Skip to table']
-  );
-
-  return h('div', { id: 'review-toolbar', 'data-testid': 'review-toolbar', class: 'review-toolbar' }, [
-    skipToTable,
-    h('div', { class: 'view-group seg', role: 'group', 'aria-label': 'View' }, [
-      original,
-      clean,
-      isDoc ? split : null,
-    ]),
-    isTable ? h('label', { class: 'filter-label' }, [filter, ' Only rows with changes']) : null,
-    h('span', { class: 'toolbar-spacer' }),
-  ]);
-}
 
 function renderPager(total, { disabled = false } = {}) {
   const maxPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -698,89 +593,35 @@ export function setReviewStepHandlers(handlers) {
 let openHandler = null;
 let pendingFocusId = null;
 
-let panelOpen = { findings: null, columns: null };
-let panelResizeHandler = null;
-let panelApply = null;
+let railOpen = false;
+let lastRailFileId = null;
+let railEscapeHandler = null;
+let railMedia = null;
+let railMediaHandler = null;
 
-function panelDefault(width) {
-  return width >= 1400;
-}
-
-function togglePanel(key) {
-  const current = panelOpen[key] == null ? panelDefault(window.innerWidth) : panelOpen[key];
-  panelOpen[key] = !current;
-  if (panelApply) panelApply();
+function firstFocusable(container) {
+  const els = container.querySelectorAll(
+    'button, select, input, a[href], [tabindex]:not([tabindex="-1"])'
+  );
+  for (const el of els) {
+    if (el.hidden || el.closest('[hidden]')) continue;
+    if (el.getAttribute('aria-hidden') === 'true') continue;
+    return el;
+  }
+  return null;
 }
 
 export function renderReviewStep(entry, refresh) {
   if (typeof refresh === 'function') refreshHook = refresh;
   const isText = entry.ds.kind === 'text';
   const isTable = entry.ds.kind === 'csv' || entry.ds.kind === 'tsv';
+  if (lastRailFileId !== entry.ds.id) {
+    lastRailFileId = entry.ds.id;
+    railOpen = false;
+  }
+
   const body = h('div', { class: 'review-body' });
   body.appendChild(renderCheckBar(entry, refresh));
-
-  const findingsPanel = renderFindingsPanel(entry);
-  const columnsPanel = isText ? null : renderColumnsPanel(entry);
-
-  const findingsToggle = h(
-    'button',
-    {
-      id: 'panel-toggle-findings',
-      'data-testid': 'panel-toggle-findings',
-      type: 'button',
-      class: 'panel-toggle btn btn-quiet',
-      'aria-expanded': 'false',
-      'aria-controls': 'findings-panel-body',
-      onclick: () => togglePanel('findings'),
-    },
-    ['What we found']
-  );
-  const columnsToggle = isText
-    ? null
-    : h(
-        'button',
-        {
-          id: 'panel-toggle-columns',
-          'data-testid': 'panel-toggle-columns',
-          type: 'button',
-          class: 'panel-toggle btn btn-quiet',
-          'aria-expanded': 'false',
-          'aria-controls': 'columns-panel-body',
-          onclick: () => togglePanel('columns'),
-        },
-        [isTable ? 'Columns' : 'Fields']
-      );
-  const panelsBar = h('div', { class: 'panels-bar', 'data-testid': 'panels-bar' }, [
-    findingsToggle,
-    columnsToggle,
-  ]);
-  body.appendChild(panelsBar);
-  body.appendChild(findingsPanel);
-  if (columnsPanel) body.appendChild(columnsPanel);
-
-  const panels = { findings: findingsPanel, columns: columnsPanel };
-  const toggles = { findings: findingsToggle, columns: columnsToggle };
-  panelApply = () => {
-    for (const key of ['findings', 'columns']) {
-      const panel = panels[key];
-      if (!panel) continue;
-      const panelBody = panel.querySelector('.panel-body');
-      const btn = toggles[key];
-      const open = panelOpen[key] == null ? panelDefault(window.innerWidth) : panelOpen[key];
-      if (panelBody) panelBody.hidden = !open;
-      // A collapsed panel shows nothing at all: the toggle above it is the only
-      // affordance, so no empty bordered box is left behind.
-      panel.hidden = !open;
-      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-  };
-  panelApply();
-
-  if (panelResizeHandler) window.removeEventListener('resize', panelResizeHandler);
-  panelResizeHandler = () => {
-    if (panelApply) panelApply();
-  };
-  window.addEventListener('resize', panelResizeHandler);
 
   const onOpen = (det, el) =>
     openDetectionPopover(det, el, {
@@ -792,9 +633,171 @@ export function renderReviewStep(entry, refresh) {
     });
   openHandler = onOpen;
 
-  body.appendChild(renderToolbar(entry));
-  if (isTable) body.appendChild(renderTable(entry));
-  else body.appendChild(renderDocument(entry, onOpen));
+  const total = entry.detections.length;
+  const mustDecide = canExport(entry.detections, R).mustDecide || 0;
+  const handled = total - mustDecide;
+  const railSummary = h(
+    'button',
+    {
+      id: 'rail-summary',
+      'data-testid': 'rail-summary',
+      type: 'button',
+      class: 'rail-summary',
+      'aria-controls': 'rail',
+      'aria-expanded': 'false',
+    },
+    [
+      fmt(total) +
+        (total === 1 ? ' detail found, ' : ' details found, ') +
+        fmt(handled) +
+        ' handled',
+    ]
+  );
+
+  const railChildren = [renderFindingsPanel(entry)];
+  if (!isText) railChildren.push(renderColumnsPanel(entry));
+  const rail = h(
+    'aside',
+    {
+      id: 'rail',
+      'data-testid': 'rail',
+      class: 'rail' + (railOpen ? ' is-open' : ''),
+      'aria-label': 'What we found',
+    },
+    railChildren
+  );
+
+  const railBackdrop = h('div', {
+    id: 'rail-backdrop',
+    'data-testid': 'rail-backdrop',
+    class: 'rail-backdrop',
+    hidden: !railOpen,
+  });
+
+  function openRail() {
+    railOpen = true;
+    rail.classList.add('is-open');
+    railBackdrop.hidden = false;
+    railSummary.setAttribute('aria-expanded', 'true');
+    const first = firstFocusable(rail);
+    if (first) first.focus();
+  }
+
+  function closeRail({ focusSummary = false } = {}) {
+    if (!railOpen) return;
+    railOpen = false;
+    rail.classList.remove('is-open');
+    railBackdrop.hidden = true;
+    railSummary.setAttribute('aria-expanded', 'false');
+    if (focusSummary) railSummary.focus();
+  }
+
+  railSummary.addEventListener('click', () => {
+    if (railOpen) closeRail({ focusSummary: true });
+    else openRail();
+  });
+  railBackdrop.addEventListener('click', () => closeRail({ focusSummary: true }));
+
+  if (railEscapeHandler) document.removeEventListener('keydown', railEscapeHandler);
+  railEscapeHandler = (event) => {
+    if (event.key === 'Escape' && railOpen) {
+      event.preventDefault();
+      closeRail({ focusSummary: true });
+    }
+  };
+  document.addEventListener('keydown', railEscapeHandler);
+
+  if (railMedia && railMediaHandler) railMedia.removeEventListener('change', railMediaHandler);
+  if (typeof window.matchMedia === 'function') {
+    railMedia = window.matchMedia('(max-width: 1179.98px)');
+    railMediaHandler = () => {
+      if (!railMedia.matches) {
+        railOpen = false;
+        rail.classList.remove('is-open');
+        railBackdrop.hidden = true;
+        railSummary.setAttribute('aria-expanded', 'false');
+      }
+    };
+    railMedia.addEventListener('change', railMediaHandler);
+  }
+
+  // ----- Preview -----
+  const previewChildren = [];
+  previewChildren.push(h('ul', { id: 'file-warnings', 'data-testid': 'file-warnings', hidden: true }));
+  previewChildren.push(
+    h('p', { id: 'header-only-note', 'data-testid': 'header-only-note', class: 'file-note', hidden: true })
+  );
+  previewChildren.push(h('p', { id: 'language-warning', 'data-testid': 'language-warning', hidden: true }));
+  previewChildren.push(
+    h('p', {
+      id: 'saved-choices-note',
+      'data-testid': 'saved-choices-note',
+      class: 'saved-choices-note',
+      hidden: true,
+    })
+  );
+  previewChildren.push(
+    h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
+      h('summary', { text: "What Simple PII doesn't check" }),
+      h('ul', {}, (R.notices.notChecked || []).map((line) => h('li', { text: line }))),
+      h('p', { text: R.notices.noFindingsWarning }),
+    ])
+  );
+
+  let filterChanged = null;
+  if (isTable) {
+    filterChanged = h('input', {
+      type: 'checkbox',
+      id: 'filter-changed',
+      'data-testid': 'filter-changed',
+      checked: Boolean(state.filterChanged),
+      onchange: (e) => {
+        state.filterChanged = Boolean(e.target.checked);
+        state.page = 1;
+        refreshHook();
+      },
+    });
+  }
+  const skipToTable = h(
+    'button',
+    {
+      id: 'skip-to-table',
+      'data-testid': 'skip-to-table',
+      type: 'button',
+      class: 'skip-to-table btn btn-quiet',
+      hidden: !isTable,
+      onclick: () => {
+        const grid = document.getElementById('grid');
+        if (!grid) return;
+        grid.setAttribute('tabindex', '-1');
+        grid.focus();
+      },
+    },
+    ['Skip to table']
+  );
+  const previewNote = h('div', { id: 'preview-note', 'data-testid': 'preview-note' }, [
+    skipToTable,
+    isTable
+      ? h('label', { class: 'filter-label' }, [filterChanged, ' Only rows with changes'])
+      : null,
+  ]);
+  previewChildren.push(previewNote);
+  if (isTable) previewChildren.push(renderTable(entry));
+  else previewChildren.push(renderDocument(entry, onOpen));
+
+  const preview = h(
+    'div',
+    { id: 'preview', 'data-testid': 'preview', class: 'preview' },
+    previewChildren
+  );
+
+  const reviewLayout = h('div', { class: 'review-layout' }, [
+    railSummary,
+    rail,
+    railBackdrop,
+    preview,
+  ]);
+  body.appendChild(reviewLayout);
 
   const fragment = document.createDocumentFragment();
   fragment.appendChild(body);

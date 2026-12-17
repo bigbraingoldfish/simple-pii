@@ -3,6 +3,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const rules = JSON.parse(readFileSync(resolve(here, '../fixtures/rules-v1.json'), 'utf8'));
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
@@ -110,8 +118,8 @@ test('the Support tickets sample loads and opens Review', async ({ browser }) =>
   await expect(page.getByTestId('review-step')).toBeVisible();
   await expect(page.getByTestId('add-step')).toBeHidden();
   await expect(page.getByTestId('stepper')).toHaveCount(0);
-  await expect(page.getByTestId('file-bar')).toContainText('support-tickets.csv');
-  await expect(page.getByTestId('file-bar')).toContainText('24 rows \u00b7 11 columns');
+  await expect(page.getByTestId('file-switcher')).toContainText('support-tickets.csv');
+  await expect(page.getByTestId('file-switcher')).toContainText('24 rows \u00b7 11 columns');
 
   expect(await page.evaluate(async () => window.__pii.datasets())).toEqual([
     { id: 'f1', name: 'support-tickets.csv', kind: 'csv', rows: 24, columns: 11 },
@@ -129,10 +137,12 @@ test('a second file is added and stays selectable', async ({ browser }) => {
 
   await upload(page, 'customer-list.csv', sampleBuffer('customer-list.csv'));
   await expect(page.getByTestId('file-item')).toHaveCount(2);
+  await ensureFileMenuOpen(page);
   await expect(page.getByTestId('file-item').nth(1)).toContainText('customer-list.csv');
   expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(102);
   expect(await page.evaluate(async () => window.__pii.active())).toBe('f2');
 
+  await ensureFileMenuOpen(page);
   await page.getByTestId('file-item').first().click();
   expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(119);
   await context.close();
@@ -230,6 +240,7 @@ test('removing a file and resetting the tab both work', async ({ browser }) => {
   await page.getByTestId('sample-tickets').click();
   await expect(page.getByTestId('file-item')).toHaveCount(1);
 
+  await ensureFileMenuOpen(page);
   await page.getByTestId('file-remove').click();
   await expect(page.getByTestId('file-item')).toHaveCount(0);
 

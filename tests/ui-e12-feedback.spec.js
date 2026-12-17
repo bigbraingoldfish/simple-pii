@@ -1,6 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
@@ -78,6 +86,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   });
 
   await expect(page.getByTestId('file-item')).toHaveCount(1);
+  await ensureFileMenuOpen(page);
   await page.getByTestId('file-remove').first().click();
   await expect(page.getByTestId('file-item')).toHaveCount(0);
   await expect(page.getByTestId('toast')).toContainText('Removed support-tickets.csv.');

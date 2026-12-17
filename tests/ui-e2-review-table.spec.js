@@ -3,6 +3,30 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
+
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
+async function ensureDetailsOpen(page) {
+  const details = page.locator('#file-details');
+  if ((await details.count()) > 0 && !(await details.evaluate((el) => el.open))) {
+    await details.locator('summary').click();
+  }
+}
+
+async function ensureOriginal(page) {
+  const btn = page.getByTestId('view-original');
+  if ((await btn.count()) > 0 && (await btn.getAttribute('aria-pressed')) === 'false') {
+    await btn.click();
+    await page.evaluate(() => window.__pii && window.__pii.whenIdle && window.__pii.whenIdle());
+  }
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const reference = JSON.parse(readFileSync(resolve(here, '../fixtures/reference-values.json'), 'utf8'));
 const tickets = reference.samples.tickets;
@@ -74,7 +98,9 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   // (2) Original view
   await expect(page.locator('#grid tbody tr')).toHaveCount(24);
   await expect(page.getByTestId('page-info')).toHaveText('Rows 1\u201324 of 24');
+  await ensureOriginal(page);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(119);
+  await ensureOriginal(page);
   await expect(page.locator('[data-testid="hl"][data-status="pending"]')).toHaveCount(3);
 
   const cellMarks = await page.evaluate(async () =>
@@ -152,6 +178,7 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page.locator('[data-testid="column-mode"][data-col="8"]').selectOption('SKIP');
   await page.evaluate(() => window.__pii.whenIdle());
   expect(await page.evaluate(async () => window.__pii.summary().detected)).toBe(95);
+  await ensureOriginal(page);
   await expect(page.locator('#grid td[data-col="8"] [data-testid="hl"]')).toHaveCount(0);
 
   await page.locator('[data-testid="column-mode"][data-col="8"]').selectOption('auto');
@@ -177,6 +204,7 @@ test('the Review step lists findings, shows highlights, and follows treatments',
 
   // (7) Header toggle
   await page.evaluate(async () => window.__pii.loadText('two.csv', 'jane@example.com,Jane\nbob@example.com,Bob\n'));
+  await ensureDetailsOpen(page);
   await expect(page.getByTestId('header-toggle')).not.toBeChecked();
   expect(await page.evaluate(async () => window.__pii.detections().length)).toBe(4);
   await page.getByTestId('header-toggle').check();
@@ -185,42 +213,78 @@ test('the Review step lists findings, shows highlights, and follows treatments',
 
   // (8) Delimiter select
   await page.evaluate(async () => window.__pii.loadText('semi.csv', 'a;b\n1;2\n'));
+  await ensureDetailsOpen(page);
   await expect(page.getByTestId('delimiter-select')).toHaveValue(';');
   await expect(page.locator('[data-testid="column-row"]')).toHaveCount(2);
   await page.getByTestId('delimiter-select').selectOption(',');
   await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.locator('[data-testid="column-row"]')).toHaveCount(1);
 
-  // (9) Layout: the table takes the full width and the panels sit above it
+  // (9) Layout: at wide widths the rail sits left of the preview; below 1180px
+  // the summary sits above the preview and opens the rail as a sheet.
+  const detailsEl = page.locator('#file-details');
+  if ((await detailsEl.count()) > 0 && (await detailsEl.evaluate((el) => el.open))) {
+    await detailsEl.locator('summary').click();
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await expect(page.getByTestId('panel-toggle-findings')).toBeVisible();
-  await expect(page.locator('#findings-panel .panel-body')).toBeHidden();
-  await expect(page.locator('#columns-panel .panel-body')).toBeHidden();
-  await page.getByTestId('panel-toggle-findings').click();
-  await page.getByTestId('panel-toggle-columns').click();
+  await expect(page.getByTestId('rail')).toBeVisible();
   await expect(page.locator('#findings-panel .panel-body')).toBeVisible();
   await expect(page.locator('#columns-panel .panel-body')).toBeVisible();
 
-  for (const width of [1440, 1280, 1100, 900]) {
+  for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     const metrics = await page.evaluate(async () => {
-      const panel = document.querySelector('[data-testid="findings-panel"]').getBoundingClientRect();
-      const grid = document.querySelector('[data-testid="grid"]').getBoundingClientRect();
+      const rail = document.querySelector('[data-testid="rail"]').getBoundingClientRect();
+      const preview = document.querySelector('[data-testid="preview"]').getBoundingClientRect();
       const selects = [...document.querySelectorAll('[data-testid="column-mode"]')];
       return {
-        panelLeft: panel.left,
-        panelBottom: panel.bottom,
-        gridLeft: grid.left,
-        gridTop: grid.top,
+        railRight: rail.right,
+        railWidth: rail.width,
+        previewLeft: preview.left,
         docScrollWidth: document.documentElement.scrollWidth,
         clipped: selects.filter((s) => s.scrollWidth > s.clientWidth + 1).length,
       };
     });
-    expect(Math.abs(metrics.panelLeft - metrics.gridLeft), `panel left at ${width}px`).toBeLessThanOrEqual(1);
-    expect(metrics.panelBottom, `panel above grid at ${width}px`).toBeLessThanOrEqual(metrics.gridTop);
+    expect(metrics.railRight, `rail left of preview at ${width}px`).toBeLessThanOrEqual(
+      metrics.previewLeft + 1
+    );
+    expect(metrics.railWidth, `rail width at ${width}px`).toBeGreaterThanOrEqual(299);
     expect(metrics.docScrollWidth, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(width);
     expect(metrics.clipped, `clipped column selects at ${width}px`).toBe(0);
+  }
+
+  for (const width of [1100, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.getByTestId('rail')).toBeHidden();
+    await expect(page.getByTestId('rail-summary')).toBeVisible();
+    const order = await page.evaluate(async () => {
+      const summary = document.querySelector('[data-testid="rail-summary"]').getBoundingClientRect();
+      const preview = document.querySelector('[data-testid="preview"]').getBoundingClientRect();
+      const grid = document.querySelector('[data-testid="grid"]').getBoundingClientRect();
+      return {
+        summaryBottom: summary.bottom,
+        previewTop: preview.top,
+        gridTop: grid.top,
+        docScrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+    expect(order.summaryBottom, `summary above preview at ${width}px`).toBeLessThanOrEqual(
+      order.previewTop + 1
+    );
+    expect(order.previewTop, `preview above grid at ${width}px`).toBeLessThanOrEqual(order.gridTop);
+    expect(order.docScrollWidth, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(width);
+
+    await page.getByTestId('rail-summary').click();
+    await expect(page.getByTestId('rail')).toBeVisible();
+    const clipped = await page.evaluate(async () =>
+      [...document.querySelectorAll('[data-testid="column-mode"]')].filter(
+        (s) => s.scrollWidth > s.clientWidth + 1
+      ).length
+    );
+    expect(clipped, `clipped column selects in sheet at ${width}px`).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('rail')).toBeHidden();
   }
 
   expect(consoleErrors).toEqual([]);

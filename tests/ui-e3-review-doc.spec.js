@@ -3,6 +3,23 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
+
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
+async function ensureOriginal(page) {
+  const btn = page.getByTestId('view-original');
+  if ((await btn.count()) > 0 && (await btn.getAttribute('aria-pressed')) === 'false') {
+    await btn.click();
+    await page.evaluate(() => window.__pii && window.__pii.whenIdle && window.__pii.whenIdle());
+  }
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const reference = JSON.parse(readFileSync(resolve(here, '../fixtures/reference-values.json'), 'utf8'));
 const emailFileText = readFileSync(resolve(here, '../fixtures/samples/email-thread.txt'), 'utf8');
@@ -32,7 +49,8 @@ function expectClean(consoleErrors, pageErrors, requests) {
   expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
 }
 
-function markByText(page, text) {
+async function markByText(page, text) {
+  await ensureOriginal(page);
   return page.locator('[data-testid="hl"]').filter({ hasText: text }).first();
 }
 
@@ -43,6 +61,7 @@ test('the email sample shows a document preview with marks and a side-by-side vi
 
   await page.evaluate(async () => window.__pii.loadSample('email'));
   await expect(page.getByTestId('doc')).toBeVisible();
+  await ensureOriginal(page);
   expect(await page.getByTestId('doc').textContent()).toBe(emailFileText);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(19);
 
@@ -62,10 +81,11 @@ test('the chats sample renders JSON Lines highlights in place', async ({ browser
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await page.evaluate(async () => window.__pii.loadSample('chats'));
+  await ensureOriginal(page);
   expect(await page.getByTestId('doc').textContent()).toBe(chatsFileText);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(37);
 
-  const laura = markByText(page, 'Laura Chen');
+  const laura = await markByText(page, 'Laura Chen');
   await expect(laura).toHaveCount(1);
   expect(await laura.textContent()).toBe('Laura Chen');
 
@@ -84,7 +104,9 @@ test('detections inside escaped JSON strings map to the right offsets', async ({
   await page.evaluate(async () =>
     window.__pii.loadText('esc.json', '{"note":"say \\"hi\\" to Jane Doe today"}')
   );
+  await ensureOriginal(page);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(1);
+  await ensureOriginal(page);
   expect(await page.locator('[data-testid="hl"]').first().textContent()).toBe('Jane Doe');
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -97,7 +119,7 @@ test('the details popover explains a finding and decisions update the statuses',
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await markByText(page, 'Dallas').click();
+  await (await markByText(page, 'Dallas')).click();
 
   const popover = page.getByTestId('det-popover');
   await expect(popover).toBeVisible();
@@ -119,7 +141,7 @@ test('the details popover explains a finding and decisions update the statuses',
   expect(summary.keptByYou).toBe(1);
   expect(summary.leftForReview).toBe(1);
 
-  await markByText(page, 'Dallas').click();
+  await (await markByText(page, 'Dallas')).click();
   await expect(page.getByTestId('det-apply')).toBeVisible();
   await page.getByTestId('det-apply').click();
   await page.evaluate(() => window.__pii.whenIdle());
@@ -156,7 +178,7 @@ test('the popover opens and closes from the keyboard only on the right keys', as
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  const dallas = markByText(page, 'Dallas');
+  const dallas = await markByText(page, 'Dallas');
   const id = await dallas.getAttribute('data-id');
   await page.evaluate(async (detId) => {
     document.querySelector(`[data-testid="hl"][data-id="${detId}"]`).focus();
@@ -184,8 +206,10 @@ test('not sensitive anywhere ignores every matching finding in the file', async 
 
   const text = 'Email a@example.com or A@EXAMPLE.COM again a@example.com';
   await page.evaluate(async (value) => window.__pii.loadText('e.txt', value), text);
+  await ensureOriginal(page);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(3);
 
+  await ensureOriginal(page);
   await page.locator('[data-testid="hl"]').first().click();
   await page.getByTestId('det-ignore-all').click();
   await page.evaluate(() => window.__pii.whenIdle());
@@ -243,6 +267,7 @@ test('the CSV table preview keeps its marks and summary', async ({ browser }) =>
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
   await expect(page.locator('#grid tbody tr')).toHaveCount(24);
+  await ensureOriginal(page);
   await expect(page.locator('[data-testid="hl"]')).toHaveCount(119);
   await expect(page.getByTestId('findings-summary')).toHaveText('119 items in 17 types');
 

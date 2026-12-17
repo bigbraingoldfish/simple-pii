@@ -5,6 +5,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
+async function ensureOriginal(page) {
+  const btn = page.getByTestId('view-original');
+  if ((await btn.count()) > 0 && (await btn.getAttribute('aria-pressed')) === 'false') {
+    await btn.click();
+    await page.evaluate(() => window.__pii && window.__pii.whenIdle && window.__pii.whenIdle());
+  }
+}
+
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
@@ -246,10 +263,11 @@ async function closeIfOpen(page, testId) {
 // Load a sample through the UI and wait until its review is on screen.
 async function loadSampleThroughUi(page, key, fileName) {
   await page.getByTestId('nav-clean').click();
+  await ensureFileMenuOpen(page);
   await page.getByTestId('add-another').click();
   await page.getByTestId('sample-' + key).click();
   await expect(page.getByTestId('review-step')).toBeVisible();
-  await expect(page.locator('#file-bar-name')).toHaveText(fileName);
+  await expect(page.locator('#file-switcher-name')).toHaveText(fileName);
 }
 
 async function restoreThroughUi(page, cleanedText, expectedCount) {
@@ -302,11 +320,12 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     expect(reached, 'Tab reaches sample-tickets').toBe(true);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('review-step')).toBeVisible();
-    await expect(page.locator('#file-bar-name')).toHaveText('support-tickets.csv');
+    await expect(page.locator('#file-switcher-name')).toHaveText('support-tickets.csv');
 
     // ---------- Accessibility: Review and each dialog ----------
     expectAccessible(await page.evaluate(collectViolations), 'Review');
 
+    await ensureOriginal(page);
     await page.getByTestId('hl').first().click();
     await expect(page.getByTestId('det-popover')).toBeVisible();
     expectAccessible(await page.evaluate(collectViolations), 'Review with finding popover open');
@@ -374,6 +393,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     // Back to the tickets review before deciding on its findings.
     await page.getByTestId('nav-clean').click();
     if (!(await page.getByTestId('review-step').isVisible())) {
+      await ensureFileMenuOpen(page);
       await page.locator('[data-testid="file-item"][aria-current="true"]').click();
     }
     await page.getByTestId('check-open').click();

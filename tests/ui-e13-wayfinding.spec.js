@@ -3,6 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
@@ -42,7 +50,7 @@ test('Restore explains itself and the empty file list is honest', async ({ brows
 
   // ---------- empty Add screen ----------
   await expect(page.getByTestId('add-step')).toBeVisible();
-  await expect(page.getByTestId('file-sidebar')).toBeHidden();
+  await expect(page.getByTestId('file-switcher')).toBeHidden();
 
   // ---------- fresh Restore ----------
   await page.getByTestId('nav-restore').click();
@@ -73,26 +81,27 @@ test('two files: Review names the active file', async ({ browser }) => {
   await page.getByTestId('sample-tickets').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
 
+  await ensureFileMenuOpen(page);
   await page.getByTestId('add-another').click();
   await page.getByTestId('sample-chats').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
 
-  const active = page.getByTestId('active-file');
+  const active = page.getByTestId('file-switcher');
   await expect(active).toBeVisible();
-  await expect(active).toContainText('Reviewing:');
   await expect(active).toContainText('chat-transcripts.jsonl');
-  await expect(active).toContainText('(2 of 2)');
   await expect(page.locator('[data-testid="file-item"][aria-current="true"]')).toHaveCount(1);
 
-  await shot(page, 'ui-e13-review-active-file.png');
+  await shot(page, 'ui-e13-review-file-switcher.png');
 
-  await page.getByTestId('file-switcher').click();
-  await expect(page.locator('#file-bar-name')).toHaveText('support-tickets.csv');
+  await ensureFileMenuOpen(page);
+    if (await page.getByTestId('file-item').filter({ hasText: 'support-tickets.csv' }).count()) {
+      await page.getByTestId('file-item').filter({ hasText: 'support-tickets.csv' }).click();
+    }
+  await expect(page.locator('#file-switcher-name')).toHaveText('support-tickets.csv');
 
   // ---------- dark theme keeps the same wayfinding ----------
   await page.getByTestId('theme-toggle').click();
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
-  await expect(active).toContainText(/^Reviewing: /);
 
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('restore-heading')).toHaveText('Put real values back');
