@@ -1105,7 +1105,6 @@ test('page: seeded leak run leaks nothing, stores nothing, requests nothing, and
     const allowed = new Set([
       'simple-pii:notice:v1',
       'simple-pii:theme',
-      'simple-pii:tour:v1',
       'simple-pii:choices:v1',
     ]);
     for (const [key] of dump.local) {

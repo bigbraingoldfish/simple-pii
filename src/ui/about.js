@@ -126,7 +126,6 @@ function securitySection() {
     h('ul', {}, [
       h('li', { text: "simple-pii:notice:v1 ('1' after you acknowledge the notice)" }),
       h('li', { text: "simple-pii:theme ('light' or 'dark')" }),
-      h('li', { text: "simple-pii:tour:v1 ('done' after the tour is finished or skipped)" }),
       h('li', { text: 'simple-pii:choices:v1 (treatment and column choices you chose to remember)' }),
     ]),
     h('h3', { text: 'Reports and restore keys' }),

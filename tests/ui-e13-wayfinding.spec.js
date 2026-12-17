@@ -42,10 +42,7 @@ test('Restore explains itself and the empty file list is honest', async ({ brows
 
   // ---------- empty Add screen ----------
   await expect(page.getByTestId('add-step')).toBeVisible();
-  await expect(page.locator('#file-list-heading')).toBeHidden();
-  await expect(page.getByTestId('file-list')).toBeHidden();
-  await expect(page.getByTestId('add-another')).toHaveText('Add a file');
-  await expect(page.getByTestId('add-another')).not.toContainText('another');
+  await expect(page.getByTestId('file-sidebar')).toBeHidden();
 
   // ---------- fresh Restore ----------
   await page.getByTestId('nav-restore').click();

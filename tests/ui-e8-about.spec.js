@@ -9,8 +9,6 @@ const rules = JSON.parse(
   fs.readFileSync(new URL('../fixtures/rules-v1.json', import.meta.url), 'utf8')
 );
 
-const TOUR_STEP_1 =
-  'Everything we found is listed here by type. Each type has one rule for how it changes.';
 
 async function openPage(browser, url) {
   const context = await browser.newContext();
@@ -76,7 +74,6 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
   for (const key of [
     'simple-pii:notice:v1',
     'simple-pii:theme',
-    'simple-pii:tour:v1',
     'simple-pii:choices:v1',
   ]) {
     expect(securityText).toContain(key);
@@ -144,67 +141,15 @@ test('the privacy badge and footer link open the right sections', async ({ brows
   await context.close();
 });
 
-test('the tour runs once, can be skipped, and stays hidden in test mode', async ({ browser }) => {
-  // Context A: full walkthrough, then reload proves it does not come back.
-  {
-    const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser, PLAIN_URL);
-    await page.getByTestId('notice-ack').click();
-    await page.getByTestId('sample-tickets').click();
-
-    await expect(page.getByTestId('tour')).toBeVisible();
-    await expect(page.getByTestId('tour-count')).toHaveText('1 of 5');
-    await expect(page.getByTestId('tour-text')).toHaveText(TOUR_STEP_1);
-
-    for (let i = 0; i < 4; i += 1) {
-      await page.getByTestId('tour-next').click();
-    }
-    await expect(page.getByTestId('tour-count')).toHaveText('5 of 5');
-    await expect(page.getByTestId('tour-next')).toHaveText('Done');
-
-    await page.getByTestId('tour-next').click();
-    await expect(page.getByTestId('tour')).toHaveCount(0);
-    const stored = await page.evaluate(async () => localStorage.getItem('simple-pii:tour:v1'));
-    expect(stored).toBe('done');
-
-    await page.reload();
-    await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-    await page.getByTestId('sample-tickets').click();
-    await expect(page.getByTestId('review-step')).toBeVisible();
-    await expect(page.locator('#tour')).toHaveCount(0);
-
-    expectNoConsoleError(consoleErrors);
-    expect(pageErrors).toEqual([]);
-    expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
-    await context.close();
-  }
-
-  // Context B: skip stores done.
-  {
-    const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser, PLAIN_URL);
-    await page.getByTestId('notice-ack').click();
-    await page.getByTestId('sample-tickets').click();
-    await expect(page.getByTestId('tour')).toBeVisible();
-    await page.getByTestId('tour-skip').click();
-    await expect(page.getByTestId('tour')).toHaveCount(0);
-    const stored = await page.evaluate(async () => localStorage.getItem('simple-pii:tour:v1'));
-    expect(stored).toBe('done');
-
-    expectNoConsoleError(consoleErrors);
-    expect(pageErrors).toEqual([]);
-    expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
-    await context.close();
-  }
-
-  // Context C: test mode never shows the tour.
-  {
-    const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser, TEST_URL);
-    await page.getByTestId('sample-tickets').click();
-    await expect(page.getByTestId('review-step')).toBeVisible();
-    await expect(page.locator('#tour')).toHaveCount(0);
-
-    expectNoConsoleError(consoleErrors);
-    expect(pageErrors).toEqual([]);
-    expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
-    await context.close();
-  }
+test('no tour appears after loading a sample', async ({ browser }) => {
+  const { context, page, consoleErrors, pageErrors, requests } = await openPage(browser, PLAIN_URL);
+  await page.getByTestId('notice-ack').click();
+  await page.getByTestId('sample-tickets').click();
+  await expect(page.getByTestId('review-step')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#tour, [data-testid="tour"]')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('simple-pii:tour:v1'))).toBeNull();
+  expectNoConsoleError(consoleErrors);
+  expect(pageErrors).toEqual([]);
+  expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
+  await context.close();
 });

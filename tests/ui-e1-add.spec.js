@@ -35,43 +35,32 @@ async function upload(page, name, buffer) {
   });
 }
 
-test('first-visit notice traps focus, ignores Escape, and remembers acknowledgement', async ({
-  browser,
-}) => {
+test('first-visit notice shows inline and remembers acknowledgement', async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto('http://localhost:4111/');
 
-  const modal = page.getByTestId('notice-modal');
-  await expect(modal).toBeVisible();
-  await expect(page.locator('#notice-title')).toHaveText(rules.notices.notice.title);
-  const paragraphs = page.locator('#notice-modal .dialog p');
+  const card = page.getByTestId('notice-card');
+  await expect(card).toBeVisible();
+  await expect(page.locator('#notice-card h2')).toHaveText(rules.notices.notice.title);
+  const paragraphs = page.locator('#notice-card p');
   await expect(paragraphs).toHaveCount(3);
   expect(await paragraphs.allTextContents()).toEqual(rules.notices.notice.paragraphs);
+  await expect(page.getByTestId('notice-ack')).toHaveText('I understand');
+  expect(await page.locator('[role="dialog"]:visible').count()).toBe(0);
 
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('Tab');
-  const focused = await page.evaluate(async () => {
-    const el = document.activeElement;
-    if (!el) return null;
-    const modalEl = document.getElementById('notice-modal');
-    return {
-      inside: Boolean(modalEl && modalEl.contains(el)),
-      testid: el.getAttribute('data-testid'),
-    };
-  });
-  expect(focused.inside).toBe(true);
-  expect(focused.testid).toBe('notice-ack');
-
-  await page.keyboard.press('Escape');
-  await expect(modal).toBeVisible();
+  await page.getByTestId('sample-tickets').click();
+  await expect(page.getByTestId('review-step')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(async () => window.__pii.reset());
+  await expect(page.getByTestId('notice-card')).toBeVisible();
 
   await page.getByTestId('notice-ack').click();
-  await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('notice-card')).toHaveCount(0);
   expect(await page.evaluate(async () => localStorage.getItem('simple-pii:notice:v1'))).toBe('1');
 
   await page.reload();
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  await expect(page.getByTestId('notice-modal')).toHaveCount(0);
+  await expect(page.getByTestId('notice-card')).toHaveCount(0);
   await context.close();
 });
 
@@ -86,22 +75,23 @@ test('Add step shows the drop zone, samples, and trust strip without network use
   await expect(page.getByTestId('paste-open')).toBeVisible();
 
   const expected = [
-    ['sample-tickets', 'Support tickets', '24 tickets with card numbers, addresses, and passwords in the text'],
-    ['sample-customers', 'Customer list', 'A 12-row customer export with names, emails, birthdays, and ZIP codes'],
-    ['sample-email', 'Email thread', 'A billing email with a card number, bank details, and signatures'],
-    ['sample-chats', 'Chat log', 'Five support chats in JSON Lines'],
+    ['sample-tickets', 'Support tickets', 'CSV'],
+    ['sample-customers', 'Customer list', 'CSV'],
+    ['sample-email', 'Email thread', 'Text'],
+    ['sample-chats', 'Chat log', 'JSON Lines'],
   ];
-  for (const [id, title, description] of expected) {
+  for (const [id, title, kind] of expected) {
     const card = page.getByTestId(id);
     await expect(card).toContainText(title);
-    await expect(card).toContainText(description);
+    await expect(card).toContainText(kind);
+    await expect(card.locator('.sample-desc')).toHaveCount(0);
   }
 
   const trust = page.getByTestId('trust-strip').locator('li');
   await expect(trust).toHaveCount(3);
   expect(await trust.allTextContents()).toEqual([
     'Runs in this browser tab. Nothing is uploaded.',
-    'Your files never leave this computer and are gone when you close the tab. Only your settings are remembered if you turn that on.',
+    "Nothing is saved. Close the tab and it's gone.",
     'You review every change before you export.',
   ]);
 
