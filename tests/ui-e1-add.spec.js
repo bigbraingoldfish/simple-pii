@@ -99,7 +99,7 @@ test('Add step shows the drop zone, samples, and trust strip without network use
   await expect(trust).toHaveCount(3);
   expect(await trust.allTextContents()).toEqual([
     'Runs in this browser tab. Nothing is uploaded.',
-    "Nothing is saved. Close the tab and it's gone.",
+    "Your settings (never your data) are remembered on this computer. You can turn that off in Settings.",
     'You review every change before you export.',
   ]);
 

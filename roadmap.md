@@ -1290,7 +1290,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e25-restore.spec.js`, expect exit code 0; the test restores with no source and with one, types reformatted and foreign placeholders, unlocks a key from another file and checks it is used only when chosen, and restores a file.
   - **If this fails, the user sees:** A blank result, a contradictory source line, or the wrong person's details with no warning.
 
-- [ ] `UI-E26` | MEDIUM | Settings and dialogs: remember that persists and copy that matches it, team rules any time with terms, focus that stays in dialogs and comes back, refused files named, and a paste box that starts empty (branch: `phase/ui-e26`)
+- [x] `UI-E26` | MEDIUM | Settings and dialogs: remember that persists and copy that matches it, team rules any time with terms, focus that stays in dialogs and comes back, refused files named, and a paste box that starts empty (branch: `phase/ui-e26`)
 
   > Test: Turn Remember my settings off, reload, and confirm it is still off; then export team rules without changing anything and confirm the file includes the custom terms.
 

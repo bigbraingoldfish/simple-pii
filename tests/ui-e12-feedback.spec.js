@@ -167,7 +167,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await expect(page.getByTestId('term-text')).toHaveValue(selectedText);
   expect(
     await page.evaluate(async () => document.activeElement && document.activeElement.getAttribute('data-testid'))
-  ).toBe('term-type');
+  ).toBe('term-text');
   await expect(page.getByTestId('term-list')).not.toContainText(selectedText);
 
   await page.getByTestId('term-add').click();

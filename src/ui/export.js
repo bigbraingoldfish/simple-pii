@@ -79,6 +79,7 @@ async function withGate(entry, fn) {
 let copyToastShown = false;
 
 let menuOpen = false;
+let menuOpener = null;
 let detailsOpen = false;
 let docListenersInstalled = false;
 let currentBarRefresh = null;
@@ -96,8 +97,11 @@ function closeMenu({ focusSwitcher = false } = {}) {
   menuOpen = false;
   positionMenu();
   if (focusSwitcher) {
-    const switcher = document.getElementById('file-switcher');
-    if (switcher) switcher.focus();
+    const target =
+      menuOpener && menuOpener.isConnected
+        ? menuOpener
+        : document.getElementById('file-switcher');
+    if (target && typeof target.focus === 'function') target.focus();
   }
 }
 
@@ -105,6 +109,11 @@ function installDocListeners() {
   if (docListenersInstalled) return;
   docListenersInstalled = true;
   document.addEventListener('keydown', (event) => {
+    if (menuOpen && event.key === 'Tab') {
+      const menu = document.getElementById('file-menu');
+      if (menu) trapFocusTab(menu, event);
+      return;
+    }
     if (event.key === 'Escape' && menuOpen) {
       event.preventDefault();
       closeMenu({ focusSwitcher: true });
@@ -162,6 +171,7 @@ export function renderActionBar(
       'aria-expanded': 'false',
       'aria-controls': 'file-menu',
       onclick: () => {
+        if (!menuOpen) menuOpener = document.activeElement;
         menuOpen = !menuOpen;
         positionMenu();
         if (menuOpen) {
@@ -715,6 +725,7 @@ let keyDialog = null;
 let keyRefs = null;
 let keyEscapeHandler = null;
 let keyFileName = 'text.txt';
+let keyOpener = null;
 
 function buildKeyDialog() {
   const pass1 = h('input', {
@@ -826,6 +837,7 @@ export function openKeyDialog(fileName) {
     keyFileName = (active && active.ds && active.ds.name) || 'text.txt';
   }
   hideToast();
+  keyOpener = document.activeElement;
   if (!keyDialog) {
     keyRefs = buildKeyDialog();
     keyDialog = keyRefs.dialog;
@@ -856,6 +868,7 @@ export function closeKeyDialog() {
   keyDialog.hidden = true;
   keyRefs.pass1.value = '';
   keyRefs.pass2.value = '';
-  const opener = document.getElementById('save-key-open');
-  if (opener && opener.isConnected) opener.focus();
+  const target =
+    keyOpener && keyOpener.isConnected ? keyOpener : document.getElementById('save-key-open');
+  if (target && target.isConnected && typeof target.focus === 'function') target.focus();
 }
