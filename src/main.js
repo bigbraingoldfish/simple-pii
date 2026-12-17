@@ -1,6 +1,7 @@
 import rules from '../fixtures/rules-v1.json';
 import lexicon from '../fixtures/lexicon-en.json';
-import { mountCleanScreen, refresh, setStep, selectFile } from './ui/clean.js';
+import { mountCleanScreen, refresh, setStep, selectFile, applyRouteStep } from './ui/clean.js';
+import { onRoute, notifyRoute, replaceRoute, navigate } from './ui/router.js';
 import { mountRestoreScreen, refreshRestore } from './ui/restore.js';
 import {
   R,
@@ -99,30 +100,34 @@ const GEAR_SVG =
   '<circle cx="12" cy="12" r="3.2"/>' +
   '<path d="M12 2.5l1.6 2.3 2.8-.5.6 2.8 2.5 1.3-1.1 2.6 1.7 2.3-2.2 1.8-.2 2.8-2.8.2-1.6 2.3-2.6-1.1-2.3 1.7-1.8-2.2-2.8-.2-.2-2.8-2.3-1.6 1.1-2.6-1.7-2.3 2.2-1.8.2-2.8 2.8-.2L12 2.5z"/></svg>';
 
-const ROUTES = new Map([
-  ['', 'screen-clean'],
-  ['#/', 'screen-clean'],
-  ['#/restore', 'screen-restore'],
-  ['#/about', 'screen-about'],
-]);
-
-const NAV_FOR = new Map([
-  ['screen-clean', 'nav-clean'],
-  ['screen-restore', 'nav-restore'],
-  ['screen-about', 'nav-about'],
-]);
-
 let aboutMounted = false;
 
-function route() {
+function closeNavMenu() {
   const headerEl = document.querySelector('.app-header');
   const menuEl = document.getElementById('nav-menu');
   if (headerEl && menuEl) {
     headerEl.classList.remove('nav-open');
     menuEl.setAttribute('aria-expanded', 'false');
   }
+}
+
+function applyRoute() {
+  closeNavMenu();
   const hash = location.hash;
-  const target = ROUTES.get(hash) || 'screen-clean';
+  if (hash === '') {
+    replaceRoute('#/');
+    return;
+  }
+  if (hash === '#/files' && state.datasets.length === 0) {
+    replaceRoute('#/');
+    return;
+  }
+  if (hash === '#/files' && state.datasets.length > 0 && state.activeId == null) {
+    state.activeId = state.datasets[state.datasets.length - 1].ds.id;
+  }
+  let target = 'screen-clean';
+  if (hash === '#/restore') target = 'screen-restore';
+  else if (hash === '#/about') target = 'screen-about';
 
   if (target === 'screen-about') {
     if (!aboutMounted) {
@@ -144,24 +149,36 @@ function route() {
     else el.setAttribute('hidden', '');
   }
 
-  for (const [screen, navId] of NAV_FOR) {
-    const link = document.getElementById(navId);
-    if (!link) continue;
-    if (screen === target) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
+  const navClean = document.getElementById('nav-clean');
+  const navRestore = document.getElementById('nav-restore');
+  const navAbout = document.getElementById('nav-about');
+  if (navClean) {
+    if (hash === '#/files') navClean.setAttribute('aria-current', 'page');
+    else navClean.removeAttribute('aria-current');
+  }
+  if (navRestore) {
+    if (hash === '#/restore') navRestore.setAttribute('aria-current', 'page');
+    else navRestore.removeAttribute('aria-current');
+  }
+  if (navAbout) {
+    if (hash === '#/about') navAbout.setAttribute('aria-current', 'page');
+    else navAbout.removeAttribute('aria-current');
   }
 
-
-  if (target === 'screen-clean' && location.hash === '') {
-    location.hash = '#/';
+  if (target === 'screen-clean') {
+    applyRouteStep(location.hash);
+    refresh();
   }
-
   if (target === 'screen-restore') refreshRestore();
+}
+
+function route() {
+  applyRoute();
 }
 
 function openAboutSection(id) {
   location.hash = '#/about';
-  route();
+  applyRoute();
   scrollToAboutSection(id);
 }
 
@@ -182,15 +199,17 @@ function mount() {
   const app = document.getElementById('app');
   app.innerHTML =
     '<header class="app-header" data-testid="app-header">' +
+    '<a id="app-name" data-testid="app-name" href="#/">' +
     '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="' +
     SHIELD_PATH +
     '"/></svg>' +
-    '<span id="app-name" data-testid="app-name">Simple PII</span>' +
+    'Simple PII' +
+    '</a>' +
     '<button id="nav-menu" data-testid="nav-menu" type="button" class="btn btn-quiet btn-icon" aria-label="Menu" aria-expanded="false" aria-controls="main-nav">' +
     '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
     '</button>' +
     '<nav id="main-nav">' +
-    '<a id="nav-clean" data-testid="nav-clean" href="#/">Clean a file</a>' +
+    '<a id="nav-clean" data-testid="nav-clean" href="#/">Your files</a>' +
     '<a id="nav-restore" data-testid="nav-restore" href="#/restore">Put values back</a>' +
     '<a id="nav-about" data-testid="nav-about" href="#/about">About and safety</a>' +
     '</nav>' +
@@ -283,7 +302,7 @@ function mount() {
   const settingsOpen = document.getElementById('settings-open');
   settingsOpen.addEventListener('click', () => openSettings());
 
-  window.addEventListener('hashchange', route);
+  onRoute(applyRoute);
   route();
   syncThemeLabel();
 }
@@ -309,8 +328,9 @@ Object.assign(window.__pii, {
   loadText(name, text) {
     return loadTextSource(name, text).then((r) => {
       if (r.entry) {
-        refresh();
         refreshRestore();
+        if (location.hash !== '#/files') navigate('#/files');
+        else refresh();
         return describeControlSurface(r.entry);
       }
       return { error: r.error || { code: 'CANCELLED' } };
@@ -319,8 +339,9 @@ Object.assign(window.__pii, {
   loadSample(key) {
     return loadSampleStore(key).then((r) => {
       if (r.entry) {
-        refresh();
         refreshRestore();
+        if (location.hash !== '#/files') navigate('#/files');
+        else refresh();
         return describeControlSurface(r.entry);
       }
       return { error: r.error || { code: 'CANCELLED' } };

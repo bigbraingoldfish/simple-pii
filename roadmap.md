@@ -1371,7 +1371,7 @@
   - **How we'll check:** run `npx playwright test tests/int-e5-round.spec.js`, expect exit code 0; the test runs every sample to a download counting clicks and scroll, saves the screenshot set, runs the keyboard path, and checks network, storage and contrast.
   - **If this fails, the user sees:** Extra steps, scrolling to find Download, or a screen that drifts from the design.
 
-- [ ] `UI-E28` | CRITICAL | Home and Your files: the logo goes home, Home lists the loaded files, the workspace moves to #/files, and Add a file sits in the action bar (branch: `phase/ui-e28`)
+- [x] `UI-E28` | CRITICAL | Home and Your files: the logo goes home, Home lists the loaded files, the workspace moves to #/files, and Add a file sits in the action bar (branch: `phase/ui-e28`)
 
   > Test: Load the tickets sample, click "Simple PII" at the top left, and confirm the start screen shows with the tickets file listed under Your files and an Open button that returns to it.
 

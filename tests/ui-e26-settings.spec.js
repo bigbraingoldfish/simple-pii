@@ -213,6 +213,8 @@ test('paste dialog resets each open and duplicate names are numbered', async ({ 
 
   await page.getByTestId('file-switcher').click();
   await page.getByTestId('add-another').click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/');
+  await expect(page.getByTestId('add-step')).toBeVisible();
   await page.getByTestId('paste-open').click();
   await page.getByTestId('paste-text').fill('second pasted text 4111 1111 1111 1111');
   await page.getByTestId('paste-submit').click();

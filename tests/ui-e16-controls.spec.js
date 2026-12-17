@@ -120,9 +120,14 @@ async function gotoRoute(page, hash) {
 async function returnToReview(page) {
   const review = page.getByTestId('review-step');
   if (!(await review.isVisible())) {
-    const back = page.getByTestId('back-to-review');
-    if (await back.isVisible()) await back.click();
+    const open = page.getByTestId('home-file-open').first();
+    if ((await open.count()) > 0) await open.click();
+    else {
+      const nav = page.getByTestId('nav-clean');
+      if ((await nav.count()) > 0) await nav.click();
+    }
   }
+  await expect(review).toBeVisible();
 }
 
 async function loadTickets(page) {
@@ -130,6 +135,10 @@ async function loadTickets(page) {
     if (window.__pii.datasets().length === 0) await window.__pii.loadSample('tickets');
   });
   await page.evaluate(() => window.__pii.whenIdle());
+  await page.evaluate(() => {
+    if (location.hash !== '#/files') location.hash = '#/files';
+  });
+  await expect(page.getByTestId('review-step')).toBeVisible();
   // Make sure the review step (with the table preview) is showing.
   await ensureFileMenuOpen(page);
   await page.locator('[data-testid="file-item"][aria-current="true"]').click();
@@ -146,11 +155,11 @@ test('every control on every route and dialog uses the shared control system', a
         await loadTickets(page);
 
         // Routes: clean, restore, about.
-        for (const route of ['#/', '#/restore', '#/about']) {
+        for (const route of ['#/', '#/files', '#/restore', '#/about']) {
           await gotoRoute(page, route);
           await auditControls(page, `${theme}@${width} route ${route}`);
         }
-        await gotoRoute(page, '#/');
+        await gotoRoute(page, '#/files');
 
         // Paste dialog.
         await ensureFileMenuOpen(page);
@@ -304,7 +313,7 @@ test('no sideways scroll on any route from 320 to 1440', async ({ browser }) => 
   try {
     for (const width of [320, 390, 760, 1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const route of ['#/', '#/restore', '#/about']) {
+      for (const route of ['#/', '#/files', '#/restore', '#/about']) {
         await gotoRoute(page, route);
         const dims = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,

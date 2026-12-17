@@ -1,6 +1,7 @@
 // Export step: summary of what will change, what stays, the before-you-share
 // box, the work reminder, the cleaned-file and report actions, and the toast.
 import { h, clear, trapFocusTab } from './dom.js';
+import { navigate } from './router.js';
 import {
   R,
   state,
@@ -258,7 +259,7 @@ export function renderActionBar(
       class: 'btn btn-quiet',
       onclick: () => {
         menuOpen = false;
-        if (onAddAnother) onAddAnother();
+        navigate('#/');
       },
     },
     ['Add another file']
@@ -488,6 +489,36 @@ export function renderActionBar(
     },
     [statusLine, copyClean, downloadClean]
   );
+  const addFile = h(
+    'a',
+    {
+      id: 'add-file',
+      'data-testid': 'add-file',
+      class: 'btn btn-secondary add-file',
+      href: '#/',
+      'aria-label': 'Add a file',
+    },
+    [
+      (() => {
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('width', '16');
+        svg.setAttribute('height', '16');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.75');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', 'M12 5v14M5 12h14');
+        svg.appendChild(path);
+        return svg;
+      })(),
+      h('span', { class: 'add-file-text', text: 'Add a file' }),
+    ]
+  );
+
   const actionBar = h(
     'div',
     {
@@ -495,7 +526,7 @@ export function renderActionBar(
       'data-testid': 'action-bar',
       class: 'action-bar',
     },
-    [switcherWrap, viewSwitch]
+    [switcherWrap, addFile, viewSwitch]
   );
   const mobileBar = h('div', {
     id: 'mobile-bar',

@@ -1,5 +1,6 @@
 // Clean data screen: file list, stepper, Add step, Review file bar, first-visit notice.
 import { h, clear, fmt } from './dom.js';
+import { navigate, replaceRoute } from './router.js';
 import {
   R,
   TEST_MODE,
@@ -15,6 +16,9 @@ import {
   syncFileSource,
   resetAll,
   SAMPLES,
+  kindLabel,
+  shapeText,
+  canExportFor,
   setDelimiter,
   setHeaderOverride,
   setUndo,
@@ -81,7 +85,6 @@ export function mountCleanScreen(root) {
     onOpenAsText,
     onCancel,
     onNoticeAck: acknowledgeNotice,
-    onBackToReview: () => setStep('review'),
   });
 
   const progress = renderProgress();
@@ -106,7 +109,6 @@ export function mountCleanScreen(root) {
     onOpenAsText,
     onCancel,
     onNoticeAck: acknowledgeNotice,
-    onBackToReview: () => setStep('review'),
   });
 
   setUndoRefresh(refresh);
@@ -118,10 +120,17 @@ export function mountCleanScreen(root) {
   applyFirstVisitNotice();
 }
 
+export function applyRouteStep(hash) {
+  state.step = hash === '#/files' ? 'review' : 'add';
+}
+
 export function setStep(step) {
-  state.step = step === 'review' ? 'review' : 'add';
-  if (state.step !== 'review') state.doneFor = null;
-  refresh();
+  const next = step === 'review' ? 'review' : 'add';
+  state.step = next;
+  if (next !== 'review') state.doneFor = null;
+  const target = next === 'review' ? '#/files' : '#/';
+  if (location.hash === target) refresh();
+  else navigate(target);
   // Each step starts at its own top: the previous step may have been scrolled.
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo(0, 0);
@@ -133,7 +142,8 @@ export function selectFile(id) {
   state.activeId = id;
   state.step = 'review';
   state.doneFor = null;
-  refresh();
+  if (location.hash === '#/files') refresh();
+  else navigate('#/files');
 }
 
 export function removeFile(id) {
@@ -144,15 +154,22 @@ export function removeFile(id) {
   if (state.doneFor === id) state.doneFor = null;
   if (state.activeId === id) {
     state.activeId = state.datasets.length ? state.datasets[state.datasets.length - 1].ds.id : null;
-    state.step = state.datasets.length ? 'review' : 'add';
   }
-  refresh();
+  if (state.datasets.length === 0) {
+    state.step = 'add';
+    state.activeId = null;
+    replaceRoute('#/');
+  } else {
+    state.step = location.hash === '#/' ? 'add' : 'review';
+    refresh();
+  }
   setUndo(() => {
     state.datasets.splice(Math.min(index, state.datasets.length), 0, entry);
     state.activeId = entry.ds.id;
     state.step = 'review';
     syncFileSource(entry);
-    refresh();
+    if (location.hash !== '#/files') navigate('#/files');
+    else refresh();
   }, 'other');
   showToast('Removed ' + entry.ds.name + '.', { duration: 8000, undo: true });
 }
@@ -175,8 +192,68 @@ function syncUnloadGuard() {
 
 export function refresh() {
   syncUnloadGuard();
-  const back = document.getElementById('back-to-review');
-  if (back) back.hidden = state.datasets.length === 0;
+
+  const homeEl = document.getElementById('home-files');
+  const homeList = document.getElementById('home-file-list');
+  if (homeEl && homeList) {
+    clear(homeList);
+    homeEl.hidden = state.datasets.length === 0;
+    for (const item of state.datasets) {
+      const ds = item.ds;
+      const mustDecide = canExportFor(ds.id).mustDecide;
+      const statusText =
+        mustDecide === 1
+          ? '1 item needs you'
+          : mustDecide > 1
+            ? mustDecide + ' items need you'
+            : 'Ready';
+      homeList.appendChild(
+        h('div', { class: 'home-file', 'data-testid': 'home-file', 'data-id': ds.id }, [
+          h('div', { class: 'home-file-main' }, [
+            h('div', { class: 'home-file-name', text: ds.name }),
+            h('div', {
+              class: 'home-file-meta',
+              text: kindLabel(ds.kind) + ' \u00b7 ' + shapeText(ds, item),
+            }),
+            h('div', {
+              class:
+                'home-file-status ' + (mustDecide > 0 ? 'is-attn' : 'is-safe'),
+              text: statusText,
+            }),
+          ]),
+          h('div', { class: 'home-file-actions' }, [
+            h(
+              'button',
+              {
+                'data-testid': 'home-file-open',
+                type: 'button',
+                class: 'btn btn-secondary btn-sm',
+                text: 'Open',
+                onclick: () => selectFile(ds.id),
+              },
+              []
+            ),
+            h(
+              'button',
+              {
+                'data-testid': 'home-file-remove',
+                type: 'button',
+                class: 'btn btn-quiet btn-sm',
+                'aria-label': 'Remove ' + ds.name,
+                title: 'Remove ' + ds.name,
+                text: 'Remove',
+                onclick: () => removeFile(ds.id),
+              },
+              []
+            ),
+          ]),
+        ])
+      );
+    }
+  }
+
+  const navClean = document.getElementById('nav-clean');
+  if (navClean) navClean.setAttribute('href', state.datasets.length > 0 ? '#/files' : '#/');
 
   const entry = activeEntry();
 

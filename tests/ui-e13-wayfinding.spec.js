@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { chooseTreatment } from './helpers/rail.js';
+import { goHome } from './helpers/ui.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -164,7 +165,7 @@ test('a broken file explains itself where it was dropped; pickers are styled', a
   await page.getByTestId('settings-close').click();
 
   // ---------- rules can be exported at any time ----------
-  await page.getByTestId('nav-clean').click();
+  await goHome(page);
   await page.getByTestId('sample-tickets').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
   await chooseTreatment(page, 'EMAIL', 'mask');

@@ -195,16 +195,21 @@ test('tabs route and mark the current page', async ({ browser }) => {
   await page.goto('/?test=1&now=2026-03-02T09:00:00.000Z');
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
 
+  await expect(page.getByTestId('nav-clean')).toHaveText('Your files');
+  expect(await page.getByTestId('nav-clean').getAttribute('href')).toBe('#/');
+  await page.getByTestId('sample-tickets').click();
+  await expect(page.getByTestId('review-step')).toBeVisible({ timeout: 15000 });
+
   const cases = [
     ['nav-restore', '#/restore', 'screen-restore'],
     ['nav-about', '#/about', 'screen-about'],
-    ['nav-clean', '#/', 'screen-clean'],
+    ['nav-clean', '#/files', 'screen-clean'],
   ];
 
   for (const [navId, hash, screenId] of cases) {
     await page.getByTestId(navId).click();
     await expect(page).toHaveURL(new RegExp(hash.replace('#/', '#\\/')));
-    expect(await page.evaluate(async () => location.hash)).toBe(hash);
+    await expect.poll(() => page.evaluate(async () => location.hash)).toBe(hash);
 
     await expect(page.getByTestId(screenId)).toBeVisible();
     for (const other of ['screen-clean', 'screen-restore', 'screen-about']) {

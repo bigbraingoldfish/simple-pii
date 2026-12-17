@@ -107,9 +107,11 @@ test.describe('UI-E19 workspace layout', () => {
     await expect(page.getByTestId('file-item')).toHaveCount(1);
     await expect(page.getByTestId('file-remove')).toHaveCount(1);
     await expect(page.getByTestId('add-another')).toBeVisible();
+    await expect(page.getByTestId('add-file')).toBeVisible();
 
     await page.getByTestId('add-another').click();
     await expect(page.getByTestId('add-step')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/');
     expect(await page.evaluate(() => window.__pii.datasets().length)).toBe(1);
 
     await page.getByTestId('sample-customers').click();
