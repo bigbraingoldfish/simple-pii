@@ -142,7 +142,7 @@ test('Cancel stops a second load and discards the file', async ({ browser }) => 
   await page.waitForFunction(() => window.__pii.datasets().length === 1, undefined, {
     timeout: 10000,
   });
-  const before = await page.getByTestId('file-item').count();
+  const before = await page.evaluate(async () => window.__pii.datasets().length);
   expect(before).toBe(1);
   const activeBefore = await page.evaluate(async () => window.__pii.active());
 
@@ -158,7 +158,7 @@ test('Cancel stops a second load and discards the file', async ({ browser }) => 
   await expect(page.getByTestId('scan-progress')).toBeHidden({ timeout: 2000 });
   await expect(page.getByTestId('load-note')).toBeVisible();
   await expect(page.getByTestId('load-note')).toHaveText('Stopped. Nothing from that file was kept.');
-  expect(await page.getByTestId('file-item').count()).toBe(before);
+  expect(await page.evaluate(async () => window.__pii.datasets().length)).toBe(before);
   expect(await page.evaluate(async () => window.__pii.active())).toBe(activeBefore);
   expectNoErrors(consoleErrors, pageErrors);
   await context.close();
@@ -201,6 +201,7 @@ test('a text longer than 200,000 characters shows only the preview head and stil
   await expect(page.getByTestId('doc-truncated')).toHaveText(
     'Showing the first 200,000 characters of 645,600. The whole file is cleaned when you export.'
   );
+  await page.getByTestId('view-original').click();
   const previewLength = await page.evaluate(
     () => (document.querySelector('[data-testid="doc"]')?.textContent || '').length
   );

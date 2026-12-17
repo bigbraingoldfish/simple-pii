@@ -1100,7 +1100,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e18-download.spec.js`, expect exit code 0; the test walks every sample to a download from the action bar, compares bytes with the engine, and checks the Saved panel's buttons and the way back.
   - **If this fails, the user sees:** No way to download, a Download button that never enables, or a dead end after downloading.
 
-- [ ] `UI-E19` | CRITICAL | The workspace layout: file switcher, view switch with Cleaned first, rail beside the preview, panels closed, and the data above the fold (branch: `phase/ui-e19`)
+- [x] `UI-E19` | CRITICAL | The workspace layout: file switcher, view switch with Cleaned first, rail beside the preview, panels closed, and the data above the fold (branch: `phase/ui-e19`)
 
   > Test: Load the tickets sample at 1440 × 900 and confirm the first table row is on screen without scrolling, the view is Cleaned, and the file name sits in the bar above it.
 

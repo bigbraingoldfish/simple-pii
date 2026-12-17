@@ -3,6 +3,14 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 const PASSPHRASE = 'correct horse battery';
@@ -72,6 +80,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   expect(sources[0].selected).toBe(true);
   const ticketsSourceId = sources[0].id;
 
+  await ensureFileMenuOpen(page);
   await page.getByTestId('file-remove').click();
 
   sources = await page.evaluate(async () => window.__pii.sources());

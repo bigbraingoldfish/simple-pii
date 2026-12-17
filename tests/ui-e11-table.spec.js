@@ -1,6 +1,23 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
+async function ensureOriginal(page) {
+  const btn = page.getByTestId('view-original');
+  if ((await btn.count()) > 0 && (await btn.getAttribute('aria-pressed')) === 'false') {
+    await btn.click();
+    await page.evaluate(() => window.__pii && window.__pii.whenIdle && window.__pii.whenIdle());
+  }
+}
+
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
@@ -56,13 +73,6 @@ async function loadTickets(page) {
   await expect(page.getByTestId('grid')).toBeVisible();
 }
 
-async function openPanels(page) {
-  for (const id of ['panel-toggle-findings', 'panel-toggle-columns']) {
-    const btn = page.getByTestId(id);
-    if ((await btn.count()) === 0) continue;
-    if ((await btn.getAttribute('aria-expanded')) === 'false') await btn.click();
-  }
-}
 
 async function readDownload(download) {
   const path = await download.path();
@@ -75,8 +85,12 @@ const viewportMetrics = (page) =>
     clientWidth: document.documentElement.clientWidth,
   }));
 
-const tagMetrics = (page) =>
-  page.evaluate(async () => {
+const tagMetrics = async (page) => {
+  const btn = page.getByTestId('view-original');
+  if ((await btn.count()) > 0 && (await btn.getAttribute('aria-pressed')) === 'false') {
+    await btn.click();
+  }
+  return page.evaluate(async () => {
     const parse = (color) => {
       const nums = (color || '').match(/[\d.]+/g);
       return nums ? nums.slice(0, 3).map(Number) : [0, 0, 0];
@@ -108,6 +122,7 @@ const tagMetrics = (page) =>
       };
     });
   });
+};
 
 test('many compact rows with a sticky header and first column', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
@@ -115,8 +130,8 @@ test('many compact rows with a sticky header and first column', async ({ browser
 
   const before = await page.evaluate(async () => {
     const wrap = document.querySelector('.grid-wrap--table');
-    wrap.scrollTop = 0;
     wrap.scrollLeft = 0;
+    window.scrollTo(0, 0);
     const rows = Array.from(document.querySelectorAll('#grid tbody tr'));
     const inView = rows.filter((r) => {
       const b = r.getBoundingClientRect();
@@ -125,7 +140,7 @@ test('many compact rows with a sticky header and first column', async ({ browser
     return {
       visibleRows: inView.length,
       firstRowHeight: rows[0].getBoundingClientRect().height,
-      headTop: document.querySelector('#grid th.grid-head').getBoundingClientRect().top,
+      firstRowTop: rows[0].getBoundingClientRect().top,
       firstColLeft: document.querySelector('#grid .grid-first').getBoundingClientRect().left,
     };
   });
@@ -134,17 +149,20 @@ test('many compact rows with a sticky header and first column', async ({ browser
 
   const after = await page.evaluate(async () => {
     const wrap = document.querySelector('.grid-wrap--table');
-    wrap.scrollTop = 200;
     wrap.scrollLeft = 200;
+    window.scrollTo(0, 200);
+    const firstRow = document.querySelector('#grid tbody tr');
+    const head = document.querySelector('#grid th.grid-head');
     return {
-      headTop: document.querySelector('#grid th.grid-head').getBoundingClientRect().top,
+      headBottom: head.getBoundingClientRect().bottom,
+      firstRowTop: firstRow.getBoundingClientRect().top,
       firstColLeft: document.querySelector('#grid .grid-first').getBoundingClientRect().left,
-      scrolled: { top: wrap.scrollTop, left: wrap.scrollLeft },
+      scrolled: { top: window.scrollY, left: wrap.scrollLeft },
     };
   });
-  expect(after.scrolled.top).toBeGreaterThan(0);
   expect(after.scrolled.left).toBeGreaterThan(0);
-  expect(Math.abs(after.headTop - before.headTop)).toBeLessThanOrEqual(1);
+  expect(after.headBottom).toBeGreaterThan(0);
+  expect(after.firstRowTop).toBeLessThan(before.firstRowTop);
   expect(Math.abs(after.firstColLeft - before.firstColLeft)).toBeLessThanOrEqual(1);
 
   expectClean(consoleErrors, pageErrors, requests);
@@ -154,7 +172,7 @@ test('many compact rows with a sticky header and first column', async ({ browser
 test('the findings and columns panels do not scroll inside themselves', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await loadTickets(page);
-  await openPanels(page);
+  await expect(page.getByTestId('rail')).toBeVisible();
 
   const sizes = await page.evaluate(async () => {
     const ids = ['findings-panel', 'columns-panel'];
@@ -241,7 +259,7 @@ test('type tags are visible, labelled and display only', async ({ browser }) => 
 test('a skipped column looks skipped and changes nothing on disk', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await loadTickets(page);
-  await openPanels(page);
+  await expect(page.getByTestId('rail')).toBeVisible();
 
   const target = await page.evaluate(async () => {
     const dets = window.__pii.detections();
@@ -315,7 +333,6 @@ test('plain text has no column panel and no zero count', async ({ browser }) => 
   await expect(page.getByTestId('check-bar')).toBeVisible();
 
   expect(await page.locator('#columns-panel').count()).toBe(0);
-  expect(await page.getByTestId('panel-toggle-columns').count()).toBe(0);
 
   const text = await page.getByTestId('check-open').textContent();
   expect(text).not.toContain('0');

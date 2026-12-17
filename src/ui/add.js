@@ -196,6 +196,13 @@ export function renderAddStep(handlersIn) {
 
   const demoCard = renderDemoCard();
 
+  const backToReview = h(
+    'button',
+    { id: 'back-to-review', 'data-testid': 'back-to-review', type: 'button', class: 'btn btn-quiet', hidden: true,
+      onclick: () => { if (handlers.onBackToReview) handlers.onBackToReview(); } },
+    ['Back to your files']
+  );
+
   const startLayout = h('div', { class: 'start-layout' }, [
     h('div', { class: 'start-main' }, [
       h('h1', {
@@ -208,6 +215,7 @@ export function renderAddStep(handlersIn) {
         'data-testid': 'start-sub',
         text: 'Simple PII finds names, emails, card numbers and other personal details and swaps them out, right here in your browser. You check every change before you download.',
       }),
+      backToReview,
       dropzone,
       loadError,
       openAsText,

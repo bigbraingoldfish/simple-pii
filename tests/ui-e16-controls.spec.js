@@ -2,6 +2,14 @@
 // and a header that fits a phone.
 import { test, expect } from '@playwright/test';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const BASE = 'http://localhost:4111/';
 const TEST_URL = BASE + '?test=1&now=2026-03-02T09:00:00.000Z';
 
@@ -109,12 +117,21 @@ async function gotoRoute(page, hash) {
   await page.waitForTimeout(50);
 }
 
+async function returnToReview(page) {
+  const review = page.getByTestId('review-step');
+  if (!(await review.isVisible())) {
+    const back = page.getByTestId('back-to-review');
+    if (await back.isVisible()) await back.click();
+  }
+}
+
 async function loadTickets(page) {
   await page.evaluate(async () => {
     if (window.__pii.datasets().length === 0) await window.__pii.loadSample('tickets');
   });
   await page.evaluate(() => window.__pii.whenIdle());
   // Make sure the review step (with the table preview) is showing.
+  await ensureFileMenuOpen(page);
   await page.locator('[data-testid="file-item"][aria-current="true"]').click();
 }
 
@@ -136,6 +153,7 @@ test('every control on every route and dialog uses the shared control system', a
         await gotoRoute(page, '#/');
 
         // Paste dialog.
+        await ensureFileMenuOpen(page);
         await page.getByTestId('add-another').click();
         await page.getByTestId('paste-open').click();
         await auditControls(page, `${theme}@${width} paste-dialog`);
@@ -162,6 +180,8 @@ test('every control on every route and dialog uses the shared control system', a
         await page.getByTestId('settings-close').click();
 
         // Restore-key dialog (needs a placeholder from the tickets sample).
+        await returnToReview(page);
+        await ensureFileMenuOpen(page);
         await page.locator('[data-testid="file-item"][aria-current="true"]').click();
         await page.evaluate(async () => {
           for (let guard = 0; guard < 200; guard += 1) {
@@ -184,6 +204,8 @@ test('every control on every route and dialog uses the shared control system', a
         await page.getByTestId('done-back').click();
 
         // Detection popover.
+        await returnToReview(page);
+        await ensureFileMenuOpen(page);
         await page.locator('[data-testid="file-item"][aria-current="true"]').click();
         const det = page.locator('[data-detection]').first();
         await det.click();

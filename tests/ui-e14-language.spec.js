@@ -3,6 +3,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
+async function ensureOriginal(page) {
+  const btn = page.getByTestId('view-original');
+  if ((await btn.count()) > 0 && (await btn.getAttribute('aria-pressed')) === 'false') {
+    await btn.click();
+    await page.evaluate(() => window.__pii && window.__pii.whenIdle && window.__pii.whenIdle());
+  }
+}
+
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const PLAIN_URL = 'http://localhost:4111/';
 const ORIGIN = 'http://localhost:4111/';
@@ -56,6 +73,7 @@ test('the page uses plain language and no stale copy', async ({ browser }) => {
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
 
   // A pattern / name rule reason reads as a sentence.
+  await ensureOriginal(page);
   const firstHl = page.getByTestId('hl').first();
   await firstHl.click();
   const reason = page.getByTestId('det-method');
@@ -68,6 +86,7 @@ test('the page uses plain language and no stale copy', async ({ browser }) => {
     window.__pii.detections().find((d) => d.method === 'column')
   );
   expect(columnDet).toBeTruthy();
+  await ensureOriginal(page);
   await page.locator(`[data-testid="hl"][data-id="${columnDet.id}"]`).click();
   await expect(reason).toHaveText(/^Found because the .+ column holds .+ values\.$/);
   expect(await reason.innerText()).not.toContain('looks like:');

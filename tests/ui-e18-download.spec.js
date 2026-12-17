@@ -2,6 +2,14 @@ import { test, expect } from '@playwright/test';
 import crypto from 'node:crypto';
 import { encodeText } from '../src/engine/text.js';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
@@ -158,7 +166,7 @@ test('the action bar gates, downloads, and the Saved panel returns to the worksp
   await page.getByTestId('done-back').click();
   await expect(page.getByTestId('done-panel')).toBeHidden();
   if (!(await page.getByTestId('findings-summary').isVisible())) {
-    await page.getByTestId('panel-toggle-findings').click();
+    await expect(page.getByTestId('rail')).toBeVisible();
   }
   await expect(page.getByTestId('findings-summary')).toBeVisible();
   await expect(page.getByTestId('status-ready')).toHaveText(readyText);

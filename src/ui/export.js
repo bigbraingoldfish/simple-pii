@@ -1,6 +1,6 @@
 // Export step: summary of what will change, what stays, the before-you-share
 // box, the work reminder, the cleaned-file and report actions, and the toast.
-import { h, trapFocusTab } from './dom.js';
+import { h, clear, trapFocusTab } from './dom.js';
 import {
   R,
   state,
@@ -9,7 +9,14 @@ import {
   NOW,
   markRestoreKeySaved,
   sourceEntriesForTab,
+  ENCODING_LABEL,
+  kindLabel,
+  shapeText,
+  fileSizeText,
+  setDelimiter,
+  setHeaderOverride,
 } from './store.js';
+import { withUpdate } from './update.js';
 import { encryptKey } from '../engine/keyfile.js';
 import {
   canExport,
@@ -66,11 +73,276 @@ async function withGate(entry, fn) {
   }
 }
 
-export function renderActionBar(entry, { onDownloaded } = {}) {
+let menuOpen = false;
+let detailsOpen = false;
+let docListenersInstalled = false;
+let currentBarRefresh = null;
+
+function positionMenu() {
+  const menu = document.getElementById('file-menu');
+  const switcher = document.getElementById('file-switcher');
+  if (!menu || !switcher) return;
+  menu.hidden = !menuOpen;
+  switcher.setAttribute('aria-expanded', String(menuOpen));
+}
+
+function closeMenu({ focusSwitcher = false } = {}) {
+  if (!menuOpen) return;
+  menuOpen = false;
+  positionMenu();
+  if (focusSwitcher) {
+    const switcher = document.getElementById('file-switcher');
+    if (switcher) switcher.focus();
+  }
+}
+
+function installDocListeners() {
+  if (docListenersInstalled) return;
+  docListenersInstalled = true;
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menuOpen) {
+      event.preventDefault();
+      closeMenu({ focusSwitcher: true });
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!menuOpen) return;
+    const target = event.target;
+    if (target instanceof Element) {
+      if (target.closest('#file-menu') || target.closest('#file-switcher')) return;
+    }
+    closeMenu();
+  });
+}
+
+const DELIMITER_OPTIONS = [
+  ['Comma', ','],
+  ['Semicolon', ';'],
+  ['Tab', '\t'],
+  ['Pipe', '|'],
+];
+
+export function renderActionBar(
+  entry,
+  { onDownloaded, onSelectFile, onRemoveFile, onAddAnother, refresh } = {}
+) {
   const gate = canExport(entry.detections, R);
   const summary = summarize(entry.detections, state.treatments, R);
   const n = gate.mustDecide;
+  if (typeof refresh === 'function') currentBarRefresh = refresh;
+  installDocListeners();
 
+  // ----- File switcher + menu -----
+  const switcherName = h('span', {
+    id: 'file-switcher-name',
+    class: 'file-switcher-name',
+    'data-testid': 'file-switcher-name',
+    text: entry.ds.name,
+  });
+  const switcherMeta = h('span', {
+    id: 'file-switcher-meta',
+    class: 'file-switcher-meta',
+    'data-testid': 'file-switcher-meta',
+    text: shapeText(entry.ds, entry),
+  });
+  const chevron = h('span', { class: 'file-switcher-chevron', 'aria-hidden': 'true', text: '\u25be' });
+  const switcher = h(
+    'button',
+    {
+      id: 'file-switcher',
+      'data-testid': 'file-switcher',
+      type: 'button',
+      class: 'btn file-switcher',
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      'aria-controls': 'file-menu',
+      onclick: () => {
+        menuOpen = !menuOpen;
+        positionMenu();
+        if (menuOpen) {
+          const first = document.querySelector('#file-menu .file-item') || document.getElementById('add-another');
+          if (first) first.focus();
+        } else {
+          switcher.focus();
+        }
+      },
+    },
+    [switcherName, switcherMeta, chevron]
+  );
+
+  const menuList = h('ul', {});
+  for (const item of state.datasets) {
+    const ds = item.ds;
+    const remove = h(
+      'button',
+      {
+        class: 'file-remove btn btn-quiet btn-icon',
+        'data-testid': 'file-remove',
+        type: 'button',
+        'aria-label': 'Remove ' + ds.name,
+        title: 'Remove ' + ds.name,
+        text: '\u00d7',
+        onclick: (e) => {
+          e.stopPropagation();
+          menuOpen = false;
+          if (onRemoveFile) onRemoveFile(ds.id);
+        },
+      },
+      []
+    );
+    const li = h(
+      'li',
+      {
+        class: 'file-item',
+        'data-testid': 'file-item',
+        'data-id': ds.id,
+        role: 'button',
+        tabindex: '0',
+        'aria-current': ds.id === state.activeId ? 'true' : 'false',
+        onclick: () => {
+          menuOpen = false;
+          if (onSelectFile) onSelectFile(ds.id);
+        },
+        onkeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            menuOpen = false;
+            if (onSelectFile) onSelectFile(ds.id);
+          }
+        },
+      },
+      [
+        h('span', { class: 'file-name', text: ds.name }),
+        h('span', { class: 'kind-badge', text: kindLabel(ds.kind) }),
+        h('span', { class: 'file-size', text: fileSizeText(ds) }),
+        remove,
+      ]
+    );
+    menuList.appendChild(li);
+  }
+  const addAnother = h(
+    'button',
+    {
+      id: 'add-another',
+      'data-testid': 'add-another',
+      type: 'button',
+      class: 'btn btn-quiet',
+      onclick: () => {
+        menuOpen = false;
+        if (onAddAnother) onAddAnother();
+      },
+    },
+    ['Add another file']
+  );
+  const menu = h(
+    'div',
+    {
+      id: 'file-menu',
+      'data-testid': 'file-menu',
+      class: 'file-menu',
+      role: 'menu',
+      hidden: !menuOpen,
+    },
+    [menuList, addAnother]
+  );
+  const switcherWrap = h('div', { class: 'file-switcher-wrap' }, [switcher, menu]);
+
+  // ----- File details -----
+  const detailsBody = h('div', { class: 'file-details-body' }, [
+    h('span', {
+      id: 'file-kind',
+      'data-testid': 'file-kind',
+      class: 'kind-badge',
+      text: kindLabel(entry.ds.kind),
+    }),
+    h('span', {
+      id: 'file-encoding',
+      'data-testid': 'file-encoding',
+      text: ENCODING_LABEL[entry.ds.encoding] || entry.ds.encoding || '',
+    }),
+  ]);
+  if (entry.ds.kind === 'csv' || entry.ds.kind === 'tsv') {
+    const select = h(
+      'select',
+      {
+        id: 'delimiter-select',
+        'data-testid': 'delimiter-select',
+        'aria-label': 'Delimiter',
+        onchange: async (e) => {
+          const value = e.target.value;
+          await withUpdate(entry.ds.name, ({ onProgress }) =>
+            setDelimiter(entry, value, { onProgress })
+          );
+          if (currentBarRefresh) currentBarRefresh();
+        },
+      },
+      DELIMITER_OPTIONS.map(([label, value]) => h('option', { value, text: label }))
+    );
+    select.value = entry.ds.delimiter;
+
+    const checkbox = h('input', {
+      type: 'checkbox',
+      id: 'header-toggle',
+      'data-testid': 'header-toggle',
+      checked: Boolean(entry.ds.header),
+      onchange: async (e) => {
+        const checked = e.target.checked;
+        await withUpdate(entry.ds.name, ({ onProgress }) =>
+          setHeaderOverride(entry, checked, { onProgress })
+        );
+        if (currentBarRefresh) currentBarRefresh();
+      },
+    });
+    detailsBody.appendChild(select);
+    detailsBody.appendChild(
+      h('label', { for: 'header-toggle' }, [checkbox, 'First row is a header'])
+    );
+  }
+  const fileDetails = h(
+    'details',
+    { id: 'file-details', 'data-testid': 'file-details', class: 'file-details' },
+    [h('summary', { text: 'File details' }), detailsBody]
+  );
+  fileDetails.open = detailsOpen;
+  fileDetails.addEventListener('toggle', () => {
+    detailsOpen = fileDetails.open;
+  });
+
+  // ----- View switch -----
+  const isDoc =
+    entry.ds.kind === 'text' || entry.ds.kind === 'json' || entry.ds.kind === 'jsonl';
+  const viewButton = (id, testId, label, view) =>
+    h(
+      'button',
+      {
+        id,
+        'data-testid': testId,
+        type: 'button',
+        'aria-pressed': state.view === view ? 'true' : 'false',
+        onclick: () => {
+          state.view = view;
+          if (currentBarRefresh) currentBarRefresh();
+        },
+      },
+      [label]
+    );
+  const viewSwitch = h(
+    'div',
+    {
+      id: 'view-switch',
+      'data-testid': 'view-switch',
+      class: 'seg view-switch',
+      role: 'group',
+      'aria-label': 'Show',
+    },
+    [
+      viewButton('view-clean', 'view-clean', 'Cleaned', 'clean'),
+      viewButton('view-original', 'view-original', 'Original', 'original'),
+      isDoc ? viewButton('view-split', 'view-split', 'Side by side', 'split') : null,
+    ]
+  );
+
+  // ----- Status + actions -----
   const downloadClean = h(
     'button',
     {
@@ -162,7 +434,7 @@ export function renderActionBar(entry, { onDownloaded } = {}) {
       'data-testid': 'action-bar',
       class: 'action-bar',
     },
-    [downloadClean, copyClean, statusLine]
+    [switcherWrap, fileDetails, viewSwitch, statusLine, copyClean, downloadClean]
   );
 }
 

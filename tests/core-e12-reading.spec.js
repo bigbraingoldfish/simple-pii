@@ -12,6 +12,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encryptKey } from '../src/engine/keyfile.js';
 
+
+async function ensureFileMenuOpen(page) {
+  const menu = page.getByTestId('file-menu');
+  if ((await menu.count()) > 0 && !(await menu.isVisible())) {
+    await page.getByTestId('file-switcher').click();
+  }
+}
+
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const distPath = path.join(projectRoot, 'dist', 'index.html');
 
@@ -103,7 +111,7 @@ test('a header-only file loads as empty with a clear message', async ({ browser 
   await expect(page.getByTestId('header-only-note')).toHaveText(
     'This file has column names but no rows.'
   );
-  const barShape = await page.locator('#file-bar-shape').textContent();
+  const barShape = await page.locator('#file-switcher-meta').textContent();
   expect(barShape.startsWith('0 rows')).toBe(true);
 
   const dets = await page.evaluate(async () => window.__pii.detections());

@@ -7,9 +7,6 @@ import {
   activeEntry,
   datasetEntry,
   describeDataset,
-  fileSizeText,
-  kindLabel,
-  shapeText,
   loadBytes,
   loadTextSource,
   loadSample,
@@ -56,69 +53,16 @@ import {
 const NOTICE_KEY = 'simple-pii:notice:v1';
 const SCAN_FAILED_MESSAGE =
   "We couldn't finish checking this file. Nothing was changed. Try again, or open it as plain text.";
-const ENCODING_LABEL = {
-  'utf-8': 'UTF-8',
-  'utf-16le': 'UTF-16 LE',
-  'utf-16be': 'UTF-16 BE',
-  'windows-1252': 'Windows-1252',
-};
-
 let controller = null;
 let busy = false;
 let pendingOpenAsText = null;
-let activeFile = null;
 
 export function mountCleanScreen(root) {
-  const fileList = h('ul', { id: 'file-list', 'data-testid': 'file-list' });
-  const addAnother = h(
-    'button',
-    {
-      id: 'add-another',
-      'data-testid': 'add-another',
-      type: 'button',
-      onclick: () => setStep('add'),
-    },
-    ['Add another file']
-  );
-  const sidebar = h(
-    'aside',
-    { id: 'file-sidebar', 'data-testid': 'file-sidebar', class: 'file-sidebar' },
-    [h('h2', { id: 'file-list-heading', text: 'Your files' }), fileList, addAnother]
-  );
-
-  const fileBarExtra = h('span', { id: 'file-bar-extra', class: 'file-bar-extra' });
   const reviewBody = h('div', { id: 'review-body', 'data-testid': 'review-body' });
   const reviewStep = h(
     'section',
     { id: 'review-step', 'data-testid': 'review-step', hidden: true },
-    [
-      h('div', { id: 'file-bar', 'data-testid': 'file-bar' }, [
-        h('span', { class: 'file-bar-name', id: 'file-bar-name' }),
-        h('span', { class: 'kind-badge', id: 'file-bar-kind' }),
-        h('span', { class: 'file-bar-meta', id: 'file-bar-shape' }),
-        h('span', { class: 'file-bar-meta', id: 'file-bar-encoding' }),
-        fileBarExtra,
-      ]),
-      h('ul', { id: 'file-warnings', 'data-testid': 'file-warnings', hidden: true }),
-      h('p', {
-        id: 'header-only-note',
-        'data-testid': 'header-only-note',
-        class: 'file-note',
-        hidden: true,
-      }),
-      h('p', {
-        id: 'language-warning',
-        'data-testid': 'language-warning',
-        hidden: true,
-      }),
-      h('p', {
-        id: 'saved-choices-note',
-        'data-testid': 'saved-choices-note',
-        class: 'saved-choices-note',
-        hidden: true,
-      }),
-      reviewBody,
-    ]
+    [reviewBody]
   );
   const addStep = renderAddStep({
     pickFile,
@@ -128,27 +72,12 @@ export function mountCleanScreen(root) {
     onOpenAsText,
     onCancel,
     onNoticeAck: acknowledgeNotice,
+    onBackToReview: () => setStep('review'),
   });
 
   const progress = renderProgress();
 
-  activeFile = h(
-    'div',
-    { id: 'active-file', 'data-testid': 'active-file', class: 'active-file', hidden: true },
-    [
-      h('span', { id: 'active-file-text' }),
-      h('button', {
-        id: 'file-switcher',
-        'data-testid': 'file-switcher',
-        type: 'button',
-        text: 'Switch file',
-        onclick: () => cycleActiveFile(),
-      }),
-    ]
-  );
-
   const layout = h('div', { class: 'clean-layout' }, [
-    sidebar,
     h('div', { class: 'clean-main' }, [addStep, reviewStep, progress]),
   ]);
 
@@ -164,6 +93,7 @@ export function mountCleanScreen(root) {
     onOpenAsText,
     onCancel,
     onNoticeAck: acknowledgeNotice,
+    onBackToReview: () => setStep('review'),
   });
 
   setReviewStepHandlers({ onOpenCheck: () => openCheck() });
@@ -186,14 +116,6 @@ export function setStep(step) {
   if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo(0, 0);
   }
-}
-
-function cycleActiveFile() {
-  if (state.datasets.length <= 1) return;
-  const i = state.datasets.findIndex((e) => e.ds.id === state.activeId);
-  state.activeId = state.datasets[(i + 1) % state.datasets.length].ds.id;
-  state.doneFor = null;
-  refresh();
 }
 
 export function selectFile(id) {
@@ -245,68 +167,8 @@ function syncUnloadGuard() {
 
 export function refresh() {
   syncUnloadGuard();
-  const list = document.getElementById('file-list');
-  if (!list) return;
-
-  clear(list);
-  for (const entry of state.datasets) {    const ds = entry.ds;
-    const remove = h(
-      'button',
-      {
-        class: 'file-remove btn btn-quiet btn-icon',
-        'data-testid': 'file-remove',
-        type: 'button',
-        'aria-label': 'Remove ' + ds.name,
-        title: 'Remove ' + ds.name,
-        text: '\u00d7',
-        onclick: (e) => {
-          e.stopPropagation();
-          removeFile(ds.id);
-        },
-      },
-      []
-    );
-    const item = h(
-      'li',
-      {
-        class: 'file-item',
-        'data-testid': 'file-item',
-        'data-id': ds.id,
-        role: 'button',
-        tabindex: '0',
-        'aria-current': ds.id === state.activeId ? 'true' : 'false',
-        onclick: () => selectFile(ds.id),
-        onkeydown: (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            selectFile(ds.id);
-          }
-        },
-      },
-      [
-        h('span', { class: 'file-name', text: ds.name }),
-        h('span', { class: 'kind-badge', text: kindLabel(ds.kind) }),
-        h('span', { class: 'file-size', text: fileSizeText(ds) }),
-        remove,
-      ]
-    );
-    list.appendChild(item);
-  }
-
-  const empty = state.datasets.length === 0;
-  const headingEl = document.getElementById('file-list-heading');
-  if (headingEl) headingEl.hidden = empty;
-  list.hidden = empty;
-  const sidebarEl = document.getElementById('file-sidebar');
-  if (sidebarEl) {
-    sidebarEl.classList.toggle('is-empty', empty);
-    sidebarEl.hidden = empty;
-  }
-  const addAnotherEl = document.getElementById('add-another');
-  if (addAnotherEl) {
-    addAnotherEl.textContent = empty ? 'Add a file' : 'Add another file';
-    addAnotherEl.hidden = false;
-  }
+  const back = document.getElementById('back-to-review');
+  if (back) back.hidden = state.datasets.length === 0;
 
   const entry = activeEntry();
   syncCheckCounts(entry);
@@ -327,6 +189,10 @@ export function refresh() {
           state.doneFor = entry.ds.id;
           refresh();
         },
+        onSelectFile: (id) => selectFile(id),
+        onRemoveFile: (id) => removeFile(id),
+        onAddAnother: () => setStep('add'),
+        refresh,
       });
       if (oldBar) oldBar.remove();
       reviewEl.insertBefore(bar, reviewEl.firstChild);
@@ -335,64 +201,7 @@ export function refresh() {
     }
   }
 
-  const activeIndex = entry
-    ? Math.max(0, state.datasets.findIndex((e) => e.ds.id === entry.ds.id)) + 1
-    : 0;
-  if (showReview && state.datasets.length > 1) {
-    const textEl = activeFile.querySelector('#active-file-text');
-    if (textEl) {
-      textEl.textContent =
-        'Reviewing: ' + entry.ds.name + ' (' + activeIndex + ' of ' + state.datasets.length + ')';
-    }
-    const switcher = activeFile.querySelector('#file-switcher');
-    if (switcher) switcher.disabled = state.datasets.length <= 1;
-    activeFile.hidden = false;
-    const reviewStepEl = document.getElementById('review-step');
-    if (reviewStepEl) reviewStepEl.insertBefore(activeFile, document.getElementById('file-bar'));
-  } else {
-    activeFile.hidden = true;
-    activeFile.remove();
-  }
-
   if (showReview) {
-    const ds = entry.ds;
-    document.getElementById('file-bar-name').textContent = ds.name;
-    document.getElementById('file-bar-kind').textContent = kindLabel(ds.kind);
-    document.getElementById('file-bar-shape').textContent = shapeText(ds, entry);
-    document.getElementById('file-bar-encoding').textContent =
-      ENCODING_LABEL[ds.encoding] || ds.encoding || '';
-
-    const warnings = document.getElementById('file-warnings');
-    clear(warnings);
-    const messages = warningMessages(ds.warnings);
-    for (const message of messages) warnings.appendChild(h('li', { text: message }));
-    warnings.hidden = messages.length === 0;
-
-    const onlyNote = document.getElementById('header-only-note');
-    if (onlyNote) {
-      const isTable = ds.kind === 'csv' || ds.kind === 'tsv';
-      const only =
-        isTable && Boolean(ds.header) && Array.isArray(ds.rows) && ds.rows.length === 1;
-      onlyNote.textContent = 'This file has column names but no rows.';
-      onlyNote.hidden = !only;
-    }
-
-    renderFileBarControls(entry);
-
-    const languageWarning = document.getElementById('language-warning');
-    if (languageWarning) {
-      languageWarning.textContent = R.notices.languageWarning;
-      languageWarning.hidden = !entry.nonEnglish;
-    }
-
-    const savedNote = document.getElementById('saved-choices-note');
-    if (savedNote) {
-      const count = entry.savedColumnCount || 0;
-      savedNote.textContent =
-        'Used your saved choices for ' + count + ' ' + (count === 1 ? 'column' : 'columns') + '.';
-      savedNote.hidden = !(count > 0);
-    }
-
     const body = document.getElementById('review-body');
     if (body) {
       const reviewStepEl = document.getElementById('review-step');
@@ -417,60 +226,42 @@ export function refresh() {
         }
       }
     }
+
+    if (!showDone) {
+      const ds = entry.ds;
+      const warnings = document.getElementById('file-warnings');
+      if (warnings) {
+        clear(warnings);
+        const messages = warningMessages(ds.warnings);
+        for (const message of messages) warnings.appendChild(h('li', { text: message }));
+        warnings.hidden = messages.length === 0;
+      }
+
+      const onlyNote = document.getElementById('header-only-note');
+      if (onlyNote) {
+        const isTable = ds.kind === 'csv' || ds.kind === 'tsv';
+        const only = isTable && Boolean(ds.header) && Array.isArray(ds.rows) && ds.rows.length === 1;
+        onlyNote.textContent = 'This file has column names but no rows.';
+        onlyNote.hidden = !only;
+      }
+
+      const languageWarning = document.getElementById('language-warning');
+      if (languageWarning) {
+        languageWarning.textContent = R.notices.languageWarning;
+        languageWarning.hidden = !entry.nonEnglish;
+      }
+
+      const savedNote = document.getElementById('saved-choices-note');
+      if (savedNote) {
+        const count = entry.savedColumnCount || 0;
+        savedNote.textContent =
+          'Used your saved choices for ' + count + ' ' + (count === 1 ? 'column' : 'columns') + '.';
+        savedNote.hidden = !(count > 0);
+      }
+    }
   }
 
   syncCheck();
-}
-
-const DELIMITER_OPTIONS = [
-  ['Comma', ','],
-  ['Semicolon', ';'],
-  ['Tab', '\t'],
-  ['Pipe', '|'],
-];
-
-function renderFileBarControls(entry) {
-  const extra = document.getElementById('file-bar-extra');
-  if (!extra) return;
-  clear(extra);
-  const ds = entry.ds;
-  if (ds.kind !== 'csv' && ds.kind !== 'tsv') return;
-
-  const select = h(
-    'select',
-    {
-      id: 'delimiter-select',
-      'data-testid': 'delimiter-select',
-      'aria-label': 'Delimiter',
-      onchange: async (e) => {
-        const value = e.target.value;
-        await withUpdate(entry.ds.name, ({ onProgress }) =>
-          setDelimiter(entry, value, { onProgress })
-        );
-        refresh();
-      },
-    },
-    DELIMITER_OPTIONS.map(([label, value]) => h('option', { value, text: label }))
-  );
-  select.value = ds.delimiter;
-
-  const checkbox = h('input', {
-    type: 'checkbox',
-    id: 'header-toggle',
-    'data-testid': 'header-toggle',
-    checked: Boolean(ds.header),
-    onchange: async (e) => {
-      const checked = e.target.checked;
-      await withUpdate(entry.ds.name, ({ onProgress }) =>
-        setHeaderOverride(entry, checked, { onProgress })
-      );
-      refresh();
-    },
-  });
-  const headerLabel = h('label', { for: 'header-toggle', text: 'First row is a header' });
-
-  extra.appendChild(h('span', { class: 'file-bar-control' }, [select]));
-  extra.appendChild(h('span', { class: 'file-bar-control' }, [checkbox, headerLabel]));
 }
 
 async function runLoad(name, size, job) {
