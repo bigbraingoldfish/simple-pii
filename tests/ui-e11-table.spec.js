@@ -129,46 +129,37 @@ const tagMetrics = async (page) => {
   });
 };
 
-test('many compact rows with a sticky header and first column', async ({ browser }) => {
+test('the table fits its box without sideways scrolling and keeps its sticky header', async ({
+  browser,
+}) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await loadTickets(page);
 
-  const before = await page.evaluate(async () => {
+  const metrics = await page.evaluate(async () => {
     const wrap = document.querySelector('.grid-wrap--table');
     wrap.scrollLeft = 0;
     window.scrollTo(0, 0);
-    const rows = Array.from(document.querySelectorAll('#grid tbody tr'));
-    const inView = rows.filter((r) => {
-      const b = r.getBoundingClientRect();
-      return b.top >= 0 && b.bottom <= window.innerHeight;
-    });
+    const th = document.querySelector('#grid th.grid-head');
+    const firstCol = document.querySelector('#grid .grid-first');
+    const descCell = document.querySelector('#grid td[data-col="7"]');
+    const wrapRect = wrap.getBoundingClientRect();
     return {
-      visibleRows: inView.length,
-      firstRowHeight: rows[0].getBoundingClientRect().height,
-      firstRowTop: rows[0].getBoundingClientRect().top,
-      firstColLeft: document.querySelector('#grid .grid-first').getBoundingClientRect().left,
+      wrapScrollWidth: wrap.scrollWidth,
+      wrapClientWidth: wrap.clientWidth,
+      scrollLeftAfter: (wrap.scrollLeft = 200),
+      actualScrollLeft: wrap.scrollLeft,
+      thPosition: getComputedStyle(th).position,
+      firstColLeft: firstCol.getBoundingClientRect().left,
+      wrapLeft: wrapRect.left,
+      descRight: descCell.getBoundingClientRect().right,
+      wrapRight: wrapRect.right,
     };
   });
-  expect(before.visibleRows).toBeGreaterThanOrEqual(6);
-  expect(before.firstRowHeight).toBeLessThanOrEqual(48);
-
-  const after = await page.evaluate(async () => {
-    const wrap = document.querySelector('.grid-wrap--table');
-    wrap.scrollLeft = 200;
-    window.scrollTo(0, 200);
-    const firstRow = document.querySelector('#grid tbody tr');
-    const head = document.querySelector('#grid th.grid-head');
-    return {
-      headBottom: head.getBoundingClientRect().bottom,
-      firstRowTop: firstRow.getBoundingClientRect().top,
-      firstColLeft: document.querySelector('#grid .grid-first').getBoundingClientRect().left,
-      scrolled: { top: window.scrollY, left: wrap.scrollLeft },
-    };
-  });
-  expect(after.scrolled.left).toBeGreaterThan(0);
-  expect(after.headBottom).toBeGreaterThan(0);
-  expect(after.firstRowTop).toBeLessThan(before.firstRowTop);
-  expect(Math.abs(after.firstColLeft - before.firstColLeft)).toBeLessThanOrEqual(1);
+  expect(metrics.wrapScrollWidth).toBe(metrics.wrapClientWidth);
+  expect(metrics.actualScrollLeft).toBe(0);
+  expect(metrics.thPosition).toBe('sticky');
+  expect(metrics.descRight).toBeLessThanOrEqual(metrics.wrapRight + 1);
+  expect(Math.abs(metrics.firstColLeft - metrics.wrapLeft)).toBeLessThanOrEqual(1);
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
@@ -290,7 +281,10 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
   await setColumnMode(page, '[data-testid="column-mode"][data-col="' + target.col + '"]', 'SKIP');
   await closeColumnsSheet(page);
 
-  const header = page.locator('#grid th').nth(target.col);
+  if ((await page.locator('#grid th[data-col="' + target.col + '"]').count()) === 0) {
+    await page.getByTestId('show-all-columns').click();
+  }
+  const header = page.locator('#grid th[data-col="' + target.col + '"]');
   await expect(header).toContainText('Not changed');
   const skippedCells = page.locator('#grid td[data-col="' + target.col + '"]');
   expect(await skippedCells.count()).toBeGreaterThan(0);
@@ -299,7 +293,7 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
 
   const colours = await page.evaluate(async (col) => {
     const skipped = document.querySelector(`#grid td[data-col="${col}"]`);
-    const other = document.querySelector(`#grid td[data-col="${col === 0 ? 1 : 0}"]`);
+    const other = document.querySelector(`#grid td[data-col]:not([data-col="${col}"])`);
     return {
       skipped: getComputedStyle(skipped).color,
       other: other ? getComputedStyle(other).color : '',
@@ -372,15 +366,18 @@ test('no sideways scroll in either theme, and tags stay readable in the dark', a
   await page.getByTestId('theme-toggle').click();
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
 
-  const rows = await page.evaluate(async () => {
+  const layout = await page.evaluate(async () => {
     const wrap = document.querySelector('.grid-wrap--table');
     wrap.scrollTop = 0;
-    return Array.from(document.querySelectorAll('#grid tbody tr')).filter((r) => {
+    const rows = Array.from(document.querySelectorAll('#grid tbody tr')).filter((r) => {
       const b = r.getBoundingClientRect();
       return b.top >= 0 && b.bottom <= window.innerHeight;
     }).length;
+    const clamp = document.querySelector('#grid td .cell-clamp');
+    return { rows, clamp: clamp ? getComputedStyle(clamp).webkitLineClamp : null };
   });
-  expect(rows).toBeGreaterThanOrEqual(6);
+  expect(layout.rows).toBeGreaterThanOrEqual(3);
+  expect(layout.clamp).toBe('3');
 
   const tags = await tagMetrics(page);
   for (const t of tags) {

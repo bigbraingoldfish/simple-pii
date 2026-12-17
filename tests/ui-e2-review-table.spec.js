@@ -140,8 +140,8 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   expect(cellMarks).toEqual(['CARD_NUMBER', 'CARD_EXPIRY', 'CARD_CVV', 'NAME']);
 
   const markAttrs = await page.evaluate(async () =>
-    Array.from(document.querySelectorAll('[data-testid="hl"]')).every(
-      (el) => el.getAttribute('tabindex') === '0' && el.getAttribute('role') === 'button'
+    Array.from(document.querySelectorAll('#grid [data-testid="hl"]')).every(
+      (el) => el.getAttribute('tabindex') === '-1' && el.getAttribute('role') === 'button'
     )
   );
   expect(markAttrs).toBe(true);

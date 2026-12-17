@@ -1704,3 +1704,18 @@ button.rail-chip[aria-expanded="true"] { background: var(--raised); border-color
 .sheet .column-chip { font-size: 13px; color: var(--muted); }
 .sheet .column-mode { grid-column: 1 / -1; }
 #columns-sheet .column-row, #columns-sheet .column-chip, #columns-sheet .column-mode select { font-size: 13px; }
+
+/* ---------- UI-E22: table preview, row detail, one Tab stop ---------- */
+#preview-note { flex-wrap: wrap; row-gap: 4px; }
+#grid { width: 100%; table-layout: fixed; }
+#grid th, #grid td { max-width: none; }
+.cell-clamp { -webkit-line-clamp: 3; line-clamp: 3; max-height: 4.05em; }
+.grid tr.is-active { background: var(--raised); }
+.grid tr.is-active td:first-child { box-shadow: inset 3px 0 0 var(--tok); }
+.out:focus-visible { outline: 2px solid var(--tok); outline-offset: 2px; }
+.mark-selection { z-index: 130; }
+#row-detail.overlay { align-items: stretch; justify-content: flex-end; z-index: 90; }
+.row-detail-sheet { position: relative; width: min(560px, 92vw); height: 100%; overflow: auto; background: var(--surface); border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.row-detail-list { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.row-detail-field dt { font-size: 13px; font-weight: 500; color: var(--ink-2); margin: 0 0 2px; }
+.row-detail-field dd { margin: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }

@@ -558,7 +558,7 @@ function detectionsForCell(entry, row, col) {
   return list || [];
 }
 
-function appendSegments(td, value, dets, clean) {
+function appendSegments(td, value, dets, clean, onOpen = null, { table = false } = {}) {
   const text = value == null ? '' : String(value);
   const ordered = dets.slice().sort((a, b) => a.start - b.start || a.end - b.end);
   let cursor = 0;
@@ -568,30 +568,49 @@ function appendSegments(td, value, dets, clean) {
     if (clean && d.status === 'applied') {
       const treatment = treatmentOf(d.type, state.treatments, R);
       if (treatment !== 'keep') {
-        td.appendChild(
-          h(
-            'span',
-            {
-              class: 'out',
-              'data-testid': 'out',
-              'data-type': d.type,
-            },
-            [replacementFor(d, treatment, R)]
-          )
-        );
+        const chipAttrs = {
+          class: 'out',
+          'data-testid': 'out',
+          'data-type': d.type,
+        };
+        if (table) {
+          chipAttrs['data-id'] = d.id;
+          chipAttrs.role = 'button';
+          chipAttrs.tabindex = '-1';
+          chipAttrs['aria-label'] = typeLabel(d.type) + ' placeholder';
+        }
+        const chip = h('span', chipAttrs, [replacementFor(d, treatment, R)]);
+        if (table) {
+          chip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (onOpen) onOpen(d, chip);
+          });
+          chip.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            if (onOpen) onOpen(d, chip);
+          });
+        }
+        td.appendChild(chip);
         cursor = Math.max(cursor, d.end);
         continue;
       }
     }
     if (d.start >= d.end) continue;
-    td.appendChild(makeMark(d, { text: text.slice(d.start, d.end), onOpen: openHandler }));
+    td.appendChild(
+      makeMark(d, {
+        text: text.slice(d.start, d.end),
+        onOpen: onOpen || openHandler,
+        tabbable: !table,
+      })
+    );
     cursor = Math.max(cursor, d.end);
   }
   if (cursor < text.length) td.appendChild(document.createTextNode(text.slice(cursor)));
 }
 
 // Shared highlight element used by table cells and document panes.
-export function makeMark(det, { text = null, onOpen = null } = {}) {
+export function makeMark(det, { text = null, onOpen = null, tabbable = true } = {}) {
   const body = text == null ? String(det.value == null ? '' : det.value) : String(text);
   const mark = h(
     'mark',
@@ -604,7 +623,7 @@ export function makeMark(det, { text = null, onOpen = null } = {}) {
       'data-status': det.status,
       'data-tag': SHORT_TYPE_TAG[det.type] || String(det.type),
       'data-detection': det.id,
-      tabindex: '0',
+      tabindex: tabbable ? '0' : '-1',
       role: 'button',
       'aria-label': typeLabel(det.type) + ', ' + confidenceLabel(det.confidence) + ' confidence',
       title: (det.label || typeLabel(det.type)) + ' \u00b7 ' + det.confidence + ' confidence',
@@ -631,12 +650,208 @@ function visibleRowNumbers(entry) {
   return numbers.filter((n) => entry.changedRows && entry.changedRows.has(n));
 }
 
-function renderTable(entry) {
+function tableColumnInfo(entry) {
+  const shape = tableShape(entry.ds);
+  const width = shape.width;
+  const findingSet = new Set();
+  for (const d of entry.detections || []) {
+    if (typeof d.col === 'number') findingSet.add(d.col);
+  }
+  const findingCols = Array.from(findingSet)
+    .filter((c) => c >= 0 && c < width)
+    .sort((a, b) => a - b);
+  const all = [];
+  for (let i = 0; i < width; i += 1) all.push(i);
+  const baseVisible = Array.from(new Set([0, ...findingCols].filter((c) => c < width))).sort(
+    (a, b) => a - b
+  );
+  const visible = showAllColumns ? all : baseVisible;
+  const freeCols = [];
+  for (let col = 0; col < width; col += 1) {
+    let total = 0;
+    let n = 0;
+    for (const row of shape.rows) {
+      if (n >= 200) break;
+      const raw = row && row[col] != null ? String(row[col]).trim() : '';
+      if (!raw) continue;
+      total += raw.length;
+      n += 1;
+    }
+    if (n > 0 && total / n > 40) freeCols.push(col);
+  }
+  const hasHidden = baseVisible.length < width;
+  const firstColInFindings = findingSet.has(0);
+  let noteText;
+  if (!hasHidden || showAllColumns) {
+    noteText = 'Showing all ' + width + ' columns.';
+  } else if (firstColInFindings) {
+    const n = findingCols.length;
+    noteText =
+      'Showing the ' + n + ' ' + (n === 1 ? 'column' : 'columns') + ' with personal details.';
+  } else {
+    const n = findingCols.length;
+    const name = shape.names[0] || 'Column 1';
+    noteText =
+      'Showing the ' +
+      n +
+      ' ' +
+      (n === 1 ? 'column' : 'columns') +
+      ' with personal details, plus ' +
+      name +
+      '.';
+  }
+  const toggleText = showAllColumns
+    ? 'Show only columns with personal details'
+    : 'Show all ' + width + ' columns';
+  return { width, findingCols, visible, freeCols, hasHidden, noteText, toggleText };
+}
+
+function rowChips(table, rowNo) {
+  if (rowNo == null) return [];
+  const tr = table.querySelector('tr[data-row="' + rowNo + '"]');
+  if (!tr) return [];
+  return Array.from(tr.querySelectorAll('[data-testid="hl"], [data-testid="out"]'));
+}
+
+function setActiveRow(table, rowNo) {
+  for (const tr of table.querySelectorAll('tbody tr')) {
+    tr.classList.remove('is-active');
+    tr.removeAttribute('aria-current');
+  }
+  const target = table.querySelector('tr[data-row="' + rowNo + '"]');
+  if (target) {
+    target.classList.add('is-active');
+    target.setAttribute('aria-current', 'true');
+  }
+}
+
+let rowDetailEl = null;
+let rowDetailKeyHandler = null;
+
+function closeRowDetail({ focusGrid = true } = {}) {
+  if (rowDetailKeyHandler) {
+    document.removeEventListener('keydown', rowDetailKeyHandler, true);
+    rowDetailKeyHandler = null;
+  }
+  if (rowDetailEl) {
+    if (rowDetailEl.parentNode) rowDetailEl.parentNode.removeChild(rowDetailEl);
+    rowDetailEl = null;
+  }
+  if (focusGrid) {
+    const grid = document.getElementById('grid');
+    if (grid && grid.isConnected) grid.focus();
+  }
+}
+
+function openRowDetail(entry, rowNo) {
+  if (rowDetailEl) closeRowDetail({ focusGrid: false });
+  const shape = tableShape(entry.ds);
+  const row = shape.rows[rowNo - 1] || [];
+  const fields = [];
+  for (let col = 0; col < shape.width; col += 1) {
+    const name = shape.names[col] || 'Column ' + (col + 1);
+    const value = row[col] == null ? '' : String(row[col]);
+    fields.push(
+      h(
+        'div',
+        {
+          class: 'row-detail-field',
+          'data-testid': 'row-detail-field',
+          'data-col': String(col),
+        },
+        [
+          h('dt', { text: name }),
+          h(
+            'dd',
+            {
+              class: 'row-detail-value',
+              'data-testid': 'row-detail-value',
+              text: value,
+            }
+          ),
+        ]
+      )
+    );
+  }
+  const closeBtn = h(
+    'button',
+    {
+      'data-testid': 'row-detail-close',
+      class: 'btn btn-secondary',
+      type: 'button',
+      onclick: () => closeRowDetail(),
+    },
+    ['Close']
+  );
+  const sheet = h('div', { class: 'sheet row-detail-sheet' }, [
+    h('h2', { id: 'row-detail-title', text: 'Row ' + rowNo }),
+    h('dl', { class: 'row-detail-list' }, fields),
+    closeBtn,
+  ]);
+  const overlay = h(
+    'div',
+    {
+      id: 'row-detail',
+      'data-testid': 'row-detail',
+      class: 'overlay',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'row-detail-title',
+    },
+    [sheet]
+  );
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeRowDetail();
+  });
+  rowDetailKeyHandler = (e) => {
+    if (e.key === 'Escape') {
+      const termDialog = document.getElementById('term-dialog');
+      if (termDialog && !termDialog.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeRowDetail();
+      return;
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      closeBtn.focus();
+    }
+  };
+  document.addEventListener('keydown', rowDetailKeyHandler, true);
+  document.body.appendChild(overlay);
+  rowDetailEl = overlay;
+  closeBtn.focus();
+}
+
+function renderTable(entry, onOpen) {
   const shape = tableShape(entry.ds);
   const clean = state.view === 'clean';
   const rows = visibleRowNumbers(entry);
   const pager = renderPager(rows.length);
-  const visible = rows.slice((pager.page - 1) * PAGE_SIZE, pager.page * PAGE_SIZE);
+  const visibleRows = rows.slice((pager.page - 1) * PAGE_SIZE, pager.page * PAGE_SIZE);
+  if (gridRow != null && !visibleRows.includes(gridRow)) gridRow = null;
+
+  const info = tableColumnInfo(entry);
+  const visibleCols = info.visible;
+  const freeSet = new Set(info.freeCols);
+  const freeVisible = visibleCols.filter((c) => freeSet.has(c));
+  let widths = visibleCols.map(() => 0);
+  if (visibleCols.length > 0) {
+    if (freeVisible.length > 0 && freeVisible.length === visibleCols.length) {
+      widths = visibleCols.map(() => 100 / visibleCols.length);
+    } else if (freeVisible.length > 0) {
+      // A hair over 30% so border-collapse rounding never dips below the 30% minimum.
+      const fw = Math.min(30.5, 90 / freeVisible.length);
+      const nonFree = visibleCols.length - freeVisible.length;
+      const nw = (100 - fw * freeVisible.length) / nonFree;
+      widths = visibleCols.map((c) => (freeSet.has(c) ? fw : nw));
+    } else {
+      widths = visibleCols.map(() => 100 / visibleCols.length);
+    }
+    widths = widths.map((w) => Math.round(w * 100) / 100);
+    const sum = widths.reduce((a, b) => a + b, 0);
+    widths[widths.length - 1] = Math.round((widths[widths.length - 1] + (100 - sum)) * 100) / 100;
+  }
 
   const modeFor = (col) => {
     const c = entry.columns.find((x) => x.index === col);
@@ -648,10 +863,19 @@ function renderTable(entry) {
     'data-testid': 'grid',
     class: 'grid',
     'aria-label': 'Table of rows',
-    tabindex: '-1',
+    tabindex: '0',
   });
 
-  const headCells = shape.names.map((name, col) => {
+  const colgroup = h(
+    'colgroup',
+    {},
+    visibleCols.map((col, i) =>
+      h('col', { 'data-col': String(col), style: { width: widths[i] + '%' } })
+    )
+  );
+
+  const headCells = visibleCols.map((col) => {
+    const name = shape.names[col];
     const skipped = modeFor(col) === 'SKIP';
     const children = [document.createTextNode(name)];
     if (skipped) {
@@ -667,6 +891,7 @@ function renderTable(entry) {
       'th',
       {
         scope: 'col',
+        'data-col': String(col),
         class: 'grid-head' + (col === 0 ? ' grid-first' : '') + (skipped ? ' is-skipped' : ''),
       },
       children
@@ -675,31 +900,110 @@ function renderTable(entry) {
   const thead = h('thead', {}, [h('tr', {}, headCells)]);
   const tbody = h('tbody', {});
 
-  for (const rowNo of visible) {
+  for (const rowNo of visibleRows) {
     const row = shape.rows[rowNo - 1] || [];
     const tr = h('tr', { 'data-row': String(rowNo) });
-    for (let col = 0; col < shape.width; col += 1) {
+    if (rowNo === gridRow) {
+      tr.classList.add('is-active');
+      tr.setAttribute('aria-current', 'true');
+    }
+    for (const col of visibleCols) {
       const mode = modeFor(col);
+      const cls = [col === 0 ? 'grid-first' : '', mode === 'SKIP' ? 'is-skipped' : '', freeSet.has(col) ? 'is-free' : '']
+        .filter(Boolean)
+        .join(' ');
       const td = h('td', {
         'data-row': String(rowNo),
         'data-col': String(col),
         'data-col-mode': mode == null ? '' : String(mode),
-        class: (col === 0 ? 'grid-first' : '') + (mode === 'SKIP' ? ' is-skipped' : ''),
+        class: cls,
       });
-      const full = row[col] == null ? '' : String(row[col]);
-      if (full.length > 40 || full.includes('\n')) {
-        td.setAttribute('title', full);
-        td.setAttribute('tabindex', '0');
-      }
       const clamp = h('div', { class: 'cell-clamp' });
       const dets = detectionsForCell(entry, rowNo, col);
-      appendSegments(clamp, row[col], dets, clean);
+      appendSegments(clamp, row[col], dets, clean, onOpen, { table: true });
       td.appendChild(clamp);
       tr.appendChild(td);
     }
+    tr.addEventListener('click', (e) => {
+      const target =
+        e.target && e.target.closest
+          ? e.target.closest('[data-testid="hl"], [data-testid="out"]')
+          : null;
+      if (target) return;
+      gridRow = rowNo;
+      setActiveRow(table, rowNo);
+      openRowDetail(entry, rowNo);
+    });
     tbody.appendChild(tr);
   }
 
+  table.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
+    const active = document.activeElement;
+    const chip =
+      active && active.closest
+        ? active.closest('[data-testid="hl"], [data-testid="out"]')
+        : null;
+    const onChip = Boolean(chip && table.contains(chip));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (visibleRows.length === 0) return;
+      const curIdx = gridRow == null ? -1 : visibleRows.indexOf(gridRow);
+      let nextIdx;
+      if (e.key === 'ArrowDown') {
+        nextIdx = curIdx === -1 ? 0 : Math.min(curIdx + 1, visibleRows.length - 1);
+      } else {
+        nextIdx = curIdx === -1 ? visibleRows.length - 1 : Math.max(curIdx - 1, 0);
+      }
+      e.preventDefault();
+      const prevRow = gridRow;
+      gridRow = visibleRows[nextIdx];
+      setActiveRow(table, gridRow);
+      if (onChip) {
+        const prevChips = rowChips(table, prevRow);
+        const idx = prevChips.indexOf(chip);
+        const newChips = rowChips(table, gridRow);
+        if (newChips.length > 0) {
+          const pick = newChips[idx] || newChips[0];
+          pick.focus();
+        } else {
+          table.focus();
+        }
+      }
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (e.target === table && gridRow != null) {
+        e.preventDefault();
+        openRowDetail(entry, gridRow);
+      }
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      if (!onChip && e.target !== table) return;
+      if (gridRow == null) return;
+      const chips = rowChips(table, gridRow);
+      if (chips.length === 0) return;
+      e.preventDefault();
+      if (!onChip) {
+        (e.key === 'ArrowRight' ? chips[0] : chips[chips.length - 1]).focus();
+      } else {
+        const idx = chips.indexOf(chip);
+        if (idx === -1) {
+          chips[0].focus();
+          return;
+        }
+        const next = e.key === 'ArrowRight' ? idx + 1 : idx - 1;
+        if (next >= 0 && next < chips.length) chips[next].focus();
+      }
+      return;
+    }
+    if (e.key === 'Escape' && onChip) {
+      e.preventDefault();
+      table.focus();
+    }
+  });
+
+  table.appendChild(colgroup);
   table.appendChild(thead);
   table.appendChild(tbody);
 
@@ -765,6 +1069,8 @@ let pendingFocusId = null;
 let optionalWalk = false;
 let optionalSkippedFor = null;
 let pendingFocus = null;
+let showAllColumns = false;
+let gridRow = null;
 
 function detIdNumber(det) {
   const n = Number(String(det.id || '').replace(/^\D+/, ''));
@@ -802,6 +1108,9 @@ export function renderReviewStep(entry, refresh) {
     columnsSheetOpen = false;
     optionalWalk = false;
     optionalSkippedFor = null;
+    showAllColumns = false;
+    gridRow = null;
+    closeRowDetail({ focusGrid: false });
   }
 
   const body = h('div', { class: 'review-body' });
@@ -1092,8 +1401,38 @@ export function renderReviewStep(entry, refresh) {
     });
     if (offer) previewNote.appendChild(offer);
   }
+  if (isTable) {
+    const info = tableColumnInfo(entry);
+    previewNote.appendChild(
+      h('span', {
+        id: 'column-line',
+        'data-testid': 'column-line',
+        text: info.noteText,
+      })
+    );
+    if (info.hasHidden) {
+      previewNote.appendChild(
+        h(
+          'button',
+          {
+            id: 'show-all-columns',
+            'data-testid': 'show-all-columns',
+            type: 'button',
+            class: 'btn btn-quiet',
+            'aria-pressed': showAllColumns ? 'true' : 'false',
+            onclick: () => {
+              showAllColumns = !showAllColumns;
+              pendingFocus = 'show-all-columns';
+              refreshHook();
+            },
+          },
+          [info.toggleText]
+        )
+      );
+    }
+  }
   previewChildren.push(previewNote);
-  if (isTable) previewChildren.push(renderTable(entry));
+  if (isTable) previewChildren.push(renderTable(entry, onOpen));
   else previewChildren.push(renderDocument(entry, onOpen));
 
   const preview = h(

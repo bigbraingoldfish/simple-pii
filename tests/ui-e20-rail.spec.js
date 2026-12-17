@@ -217,7 +217,7 @@ test.describe('UI-E20 findings rail', () => {
     }));
     expect(secretInfo).toEqual({ tag: 'SPAN', role: null, tabindex: null });
     await expect(
-      page.getByRole('button', { name: /^Password or secret key/ })
+      page.locator('#rail').getByRole('button', { name: /^Password or secret key/ })
     ).toHaveCount(0);
 
     const card = page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]');
@@ -258,16 +258,18 @@ test.describe('UI-E20 findings rail', () => {
     await page.locator('[data-testid="columns-sheet-close"]').click();
     await expect(page.locator('#columns-sheet')).toBeHidden();
 
-    await expect(page.getByTestId('view-clean')).toBeVisible();
     await page.getByTestId('view-clean').click();
     await page.evaluate(() => window.__pii.whenIdle());
+    if ((await page.locator('#grid th[data-col="3"]').count()) === 0) {
+      await page.getByTestId('show-all-columns').click();
+    }
     const cells = await page
       .locator('#grid td[data-col="3"]')
       .evaluateAll((els) => els.map((el) => el.textContent));
     expect(cells.length).toBeGreaterThan(0);
     expect(cells[0]).toBe('Maria Gonzalez');
     for (const text of cells) expect(text).not.toContain('[NAME');
-    await expect(page.locator('#grid thead th').nth(3)).toContainText('Not changed');
+    await expect(page.locator('#grid th[data-col="3"]')).toContainText('Not changed');
     problems();
     await context.close();
   });
