@@ -278,7 +278,7 @@ test('no route scrolls sideways at 320, 360, 390 and 430 in both themes', async 
           await page.locator('#theme-toggle').click();
           await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
         }
-        for (const route of ['#/', '#/restore', '#/about']) {
+        for (const route of ['#/', '#/files', '#/restore', '#/about']) {
           await page.evaluate((h) => {
             location.hash = h;
           }, route);

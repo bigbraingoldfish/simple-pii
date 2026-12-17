@@ -197,11 +197,13 @@ export function renderAddStep(handlersIn) {
 
   const demoCard = renderDemoCard();
 
-  const backToReview = h(
-    'button',
-    { id: 'back-to-review', 'data-testid': 'back-to-review', type: 'button', class: 'btn btn-quiet', hidden: true,
-      onclick: () => { if (handlers.onBackToReview) handlers.onBackToReview(); } },
-    ['Back to your files']
+  const homeFiles = h(
+    'section',
+    { id: 'home-files', 'data-testid': 'home-files', class: 'home-files', hidden: true },
+    [
+      h('h2', { class: 'home-files-title', text: 'Your files' }),
+      h('div', { id: 'home-file-list', 'data-testid': 'home-file-list' }),
+    ]
   );
 
   const startLayout = h('div', { class: 'start-layout' }, [
@@ -216,13 +218,13 @@ export function renderAddStep(handlersIn) {
         'data-testid': 'start-sub',
         text: 'Simple PII finds names, emails, card numbers and other personal details and swaps them out, right here in your browser. You check every change before you download.',
       }),
-      backToReview,
       dropzone,
       loadError,
       openAsText,
       fileInput,
       h('p', { id: 'samples-label', 'data-testid': 'samples-label', text: 'No file handy? Try one of ours:' }),
       sampleChips,
+      homeFiles,
       trustStrip,
       loadNote,
       noticeCard,

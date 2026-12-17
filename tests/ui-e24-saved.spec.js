@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { goHome } from './helpers/ui.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rules = JSON.parse(
@@ -142,9 +143,11 @@ test('Put values back now opens Restore with this file selected', async ({ brows
   expect(fileSource).toBeTruthy();
   expect(fileSource.label.startsWith('support-tickets.csv,')).toBe(true);
 
-  await page.getByTestId('nav-clean').click();
-  await expect(page.getByTestId('done-panel')).toBeHidden();
+  await goHome(page);
+  await page.getByTestId('home-file-open').click();
   await expect(page.getByTestId('review-step')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/files');
+  await expect(page.getByTestId('done-panel')).toBeHidden();
   await expect(page.getByTestId('status-ready')).toHaveText(statusText);
   const statusesAfter = await page.evaluate(() =>
     window.__pii.detections().map((d) => [d.id, d.status])
@@ -202,7 +205,7 @@ test('the not-checked list lives only on About', async ({ browser }) => {
 
   await page.getByTestId('nav-restore').click();
   await expect(page.locator('#not-checked-list li')).toHaveCount(0);
-  await page.getByTestId('nav-clean').click();
+  await goHome(page);
   await expect(page.locator('#not-checked-list li')).toHaveCount(0);
 
   problems();

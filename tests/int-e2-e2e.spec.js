@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadSample, goHome } from './helpers/ui.js';
 
 
 
@@ -262,11 +263,7 @@ async function closeIfOpen(page, testId) {
 
 // Load a sample through the UI and wait until its review is on screen.
 async function loadSampleThroughUi(page, key, fileName) {
-  await page.getByTestId('nav-clean').click();
-  await ensureFileMenuOpen(page);
-  await page.getByTestId('add-another').click();
-  await page.getByTestId('sample-' + key).click();
-  await expect(page.getByTestId('review-step')).toBeVisible();
+  await loadSample(page, key);
   await expect(page.locator('#file-switcher-name')).toHaveText(fileName);
 }
 

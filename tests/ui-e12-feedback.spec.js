@@ -95,9 +95,11 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await expect(page.getByTestId('file-item')).toHaveCount(1);
   await ensureFileMenuOpen(page);
   await page.getByTestId('file-remove').first().click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/');
   await expect(page.getByTestId('file-item')).toHaveCount(0);
   await expect(page.getByTestId('toast')).toContainText('Removed support-tickets.csv.');
   await page.getByTestId('toast-undo').click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/files');
   await expect(page.getByTestId('file-item')).toHaveCount(1);
   await expect(page.getByTestId('toast')).toBeHidden();
   expect(await page.evaluate(async () => window.__pii.summary())).toEqual(summaryBefore);
