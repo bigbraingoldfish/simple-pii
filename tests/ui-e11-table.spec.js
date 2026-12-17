@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { setTheme } from './helpers/ui.js';
 import {
   openColumnsSheet,
   setColumnMode,
@@ -363,7 +364,7 @@ test('no sideways scroll in either theme, and tags stay readable in the dark', a
   }
 
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByTestId('theme-toggle').click();
+  await setTheme(page, 'dark');
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
 
   const layout = await page.evaluate(async () => {

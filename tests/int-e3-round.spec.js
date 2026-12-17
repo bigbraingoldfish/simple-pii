@@ -15,7 +15,7 @@ import {
 import { encodeText } from '../src/engine/text.js';
 import { cleanName } from '../src/engine/report.js';
 import { restoreDocument, restoreMapFromEntries } from '../src/engine/restore.js';
-import { goHome } from './helpers/ui.js';
+import { goHome, setTheme } from './helpers/ui.js';
 
 
 async function ensureFileMenuOpen(page) {
@@ -118,7 +118,7 @@ function engineCleaned(fileName) {
 
 async function ensureTheme(page, target) {
   const current = await page.evaluate(async () => document.documentElement.dataset.theme);
-  if (current !== target) await page.getByTestId('theme-toggle').click();
+  if (current !== target) await setTheme(page, target);
   await expect
     .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
     .toBe(target);

@@ -1,6 +1,7 @@
 // UI-E27 — the phone layout and the About page in the new design.
 import { test, expect, devices } from '@playwright/test';
 import fs from 'node:fs';
+import { setTheme } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -275,7 +276,7 @@ test('no route scrolls sideways at 320, 360, 390 and 430 in both themes', async 
         await page.goto(TEST_URL);
         await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
         if (theme === 'dark') {
-          await page.locator('#theme-toggle').click();
+          await setTheme(page, 'dark');
           await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
         }
         for (const route of ['#/', '#/files', '#/restore', '#/about']) {

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { setTheme } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -90,12 +91,11 @@ test('large CSV shows a moving progress bar, keeps the page responsive, and fini
     if (now >= 0) values.add(now);
     if (!clicked && now > 0 && now < 100) {
       clicked = true;
-      const clickAt = Date.now();
-      await page.getByTestId('theme-toggle').click();
-      await expect
-        .poll(() => page.evaluate(async () => document.documentElement.dataset.theme), { timeout: 1000 })
-        .not.toBe(initialTheme);
-      expect(Date.now() - clickAt).toBeLessThan(2000);
+      const nextTheme = initialTheme === 'light' ? 'dark' : 'light';
+      const started = Date.now();
+      await setTheme(page, nextTheme);
+      await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme), { timeout: 2000 }).toBe(nextTheme);
+      expect(Date.now() - started).toBeLessThan(2000);
     }
     const hidden = await page.evaluate(
       () => document.querySelector('[data-testid="scan-progress"]')?.hidden === true

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
+import { setTheme } from './helpers/ui.js';
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const distPath = path.join(projectRoot, 'dist', 'index.html');
@@ -244,23 +245,23 @@ test('theme follows the system, toggles, and persists', async ({ browser }) => {
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
 
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('light');
-  await expect(page.getByTestId('theme-toggle')).toHaveAttribute(
-    'aria-label',
-    'Dark theme'
-  );
+  expect(await page.evaluate(async () => localStorage.getItem('simple-pii:theme'))).toBeNull();
 
-  await page.getByTestId('theme-toggle').click();
+  await page.getByTestId('settings-open').click();
+  await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('settings-close').click();
+
+  await setTheme(page, 'dark');
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
-  await expect(page.getByTestId('theme-toggle')).toHaveAttribute(
-    'aria-label',
-    'Light theme'
-  );
   expect(await page.evaluate(async () => localStorage.getItem('simple-pii:theme'))).toBe('dark');
 
   await page.reload();
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
   expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
   expect(await page.evaluate(async () => localStorage.getItem('simple-pii:theme'))).toBe('dark');
+
+  await setTheme(page, 'light');
+  expect(await page.evaluate(async () => document.documentElement.dataset.theme)).toBe('light');
   await lightContext.close();
 
   const darkContext = await browser.newContext({ colorScheme: 'dark' });
@@ -268,6 +269,7 @@ test('theme follows the system, toggles, and persists', async ({ browser }) => {
   await darkPage.goto('/?test=1&now=2026-03-02T09:00:00.000Z');
   await darkPage.waitForFunction(() => window.__pii && window.__pii.ready === true);
   expect(await darkPage.evaluate(async () => document.documentElement.dataset.theme)).toBe('dark');
+  expect(await darkPage.evaluate(async () => localStorage.getItem('simple-pii:theme'))).toBeNull();
   await darkContext.close();
 });
 

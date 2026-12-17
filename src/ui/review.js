@@ -1675,7 +1675,10 @@ export function renderReviewStep(entry, refresh) {
 
   const fragment = document.createDocumentFragment();
   fragment.appendChild(body);
-  setTimeout(() => {
+  // Restore focus in a microtask: the caller appends this fragment synchronously
+  // on return, so the deferred callback runs against the connected DOM before
+  // the next task (and before a user's next keypress can be lost to <body>).
+  queueMicrotask(() => {
     if (pendingFocus) {
       const token = pendingFocus;
       pendingFocus = null;
@@ -1694,7 +1697,7 @@ export function renderReviewStep(entry, refresh) {
     pendingFocusId = null;
     const el = document.querySelector('[data-testid="hl"][data-id="' + id + '"]');
     if (el) el.focus();
-  }, 0);
+  });
   return fragment;
 }
 

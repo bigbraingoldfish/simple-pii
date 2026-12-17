@@ -1400,7 +1400,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e28-home.spec.js`, expect exit code 0; the test loads files, goes home by the logo and by Add a file, reopens files from Home, uses Back and Forward, removes and restores the last file, and checks the redirect.
   - **If this fails, the user sees:** No way back to the start screen except a hidden menu item.
 
-- [ ] `UI-E29` | HIGH | Header and Settings: a proper cog, the light and dark choice moved into Settings with Match my computer, and a settings dialog laid out on one grid (branch: `phase/ui-e29`)
+- [x] `UI-E29` | HIGH | Header and Settings: a proper cog, the light and dark choice moved into Settings with Match my computer, and a settings dialog laid out on one grid (branch: `phase/ui-e29`)
 
   > Test: Open Settings from the cog, choose Dark under Appearance, close it, reload, and confirm the page is still dark and the header has no separate theme icon.
 

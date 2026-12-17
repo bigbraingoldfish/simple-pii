@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTheme } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -145,7 +146,7 @@ async function readTokens(page) {
 
 async function ensureTheme(page, target) {
   const current = await page.evaluate(() => document.documentElement.dataset.theme);
-  if (current !== target) await page.getByTestId('theme-toggle').click();
+  if (current !== target) await setTheme(page, target);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
     .toBe(target);

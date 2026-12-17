@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { setTheme } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -125,7 +126,7 @@ test('Download stays in view at three widths and in both themes', async ({ brows
     await expect(page.getByTestId('status-ready')).toBeVisible();
     await expect(page.getByTestId('download-clean')).toBeEnabled();
     await expectDownloadInViewport(page);
-    await page.getByTestId('theme-toggle').click();
+    await setTheme(page, 'dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expectDownloadInViewport(page);
     expectClean(session);

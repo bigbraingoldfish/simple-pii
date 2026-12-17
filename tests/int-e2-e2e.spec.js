@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadSample, goHome } from './helpers/ui.js';
+import { loadSample, goHome, setTheme } from './helpers/ui.js';
 
 
 
@@ -239,7 +239,7 @@ function ratio(a, b) {
 
 async function ensureTheme(page, target) {
   const current = await page.evaluate(async () => document.documentElement.dataset.theme);
-  if (current !== target) await page.getByTestId('theme-toggle').click();
+  if (current !== target) await setTheme(page, target);
   await expect
     .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
     .toBe(target);

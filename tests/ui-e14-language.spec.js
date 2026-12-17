@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openRailEntry } from './helpers/rail.js';
+import { setTheme } from './helpers/ui.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -182,18 +183,35 @@ test('header icons are labelled and visible in both themes', async ({ browser })
   expect(gear.href).toBeNull();
   expect(gear.xlink).toBeNull();
 
-  const toggle = page.getByTestId('theme-toggle');
-  await expect(toggle).toHaveAttribute('title', 'Dark theme');
-  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('title', 'Light theme');
-  await expect(toggle).toHaveAttribute('aria-label', 'Light theme');
+  await expect(page.getByTestId('theme-toggle')).toHaveCount(0);
 
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme);
+    const cog = await page.evaluate(() => {
+      const svg = document.querySelector('#settings-open svg');
+      const path = svg && svg.querySelector('path');
+      const circle = svg && svg.querySelector('circle');
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--ink)';
+      document.body.appendChild(probe);
+      const ink = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        paths: svg ? svg.querySelectorAll('path').length : 0,
+        circles: svg ? svg.querySelectorAll('circle').length : 0,
+        circleR: circle ? circle.getAttribute('r') : null,
+        stroke: path ? getComputedStyle(path).stroke : null,
+        ink,
+      };
+    });
+    expect(cog.paths).toBe(1);
+    expect(cog.circles).toBe(1);
+    expect(cog.circleR).toBe('3');
+    expect(cog.stroke).toBe(cog.ink);
+  }
+
+  await setTheme(page, 'dark');
   await shot(page, 'ui-e14-header-dark.png');
-
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('title', 'Dark theme');
-  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme');
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
@@ -238,7 +256,6 @@ const CONTRAST_SCRIPT = `(() => {
     'nav-restore': '#nav-restore',
     'privacy-badge': '#privacy-badge',
     'settings-open': '#settings-open',
-    'theme-toggle': '#theme-toggle',
     'view-original': '#view-original',
     'view-clean': '#view-clean',
     'kind-badge': '.kind-badge',

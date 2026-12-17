@@ -42,6 +42,7 @@ import { restoreText } from './engine/restore.js';
 import { mountSettings, openSettings } from './ui/settings.js';
 import { mountAboutScreen, scrollToAboutSection } from './ui/about.js';
 import { setAboutOpener } from './ui/export.js';
+import { initTheme } from './ui/theme.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -64,41 +65,14 @@ document.addEventListener('securitypolicyviolation', (e) => {
 
 const TEST_MODE = new URLSearchParams(location.search).get('test') === '1';
 
-const STORAGE_KEY = 'simple-pii:theme';
-
-function readStoredTheme() {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    return v === 'light' || v === 'dark' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-function initialTheme() {
-  const stored = readStoredTheme();
-  if (stored) return stored;
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-document.documentElement.dataset.theme = initialTheme();
+initTheme();
 if (TEST_MODE) document.documentElement.dataset.testMode = '1';
 
 const SHIELD_PATH = 'M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z';
 
-const SUN_SVG =
-  '<svg class="icon-sun" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
-  '<circle cx="12" cy="12" r="4"/>' +
-  '<path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>';
-
-const MOON_SVG =
-  '<svg class="icon-moon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' +
-  '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
-
 const GEAR_SVG =
-  '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">' +
-  '<circle cx="12" cy="12" r="3.2"/>' +
-  '<path d="M12 2.5l1.6 2.3 2.8-.5.6 2.8 2.5 1.3-1.1 2.6 1.7 2.3-2.2 1.8-.2 2.8-2.8.2-1.6 2.3-2.6-1.1-2.3 1.7-1.8-2.2-2.8-.2-.2-2.8-2.3-1.6 1.1-2.6-1.7-2.3 2.2-1.8.2-2.8 2.8-.2L12 2.5z"/></svg>';
+  '<svg class="icon-cog" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round">' +
+  '<path d="M 10.8 4.597 L 10.8 2.072 A 10 10 0 0 1 13.2 2.072 L 13.2 4.597 A 7.5 7.5 0 0 1 16.386 5.916 L 18.171 4.132 A 10 10 0 0 1 19.868 5.829 L 18.084 7.614 A 7.5 7.5 0 0 1 19.403 10.8 L 21.928 10.8 A 10 10 0 0 1 21.928 13.2 L 19.403 13.2 A 7.5 7.5 0 0 1 18.084 16.386 L 19.868 18.171 A 10 10 0 0 1 18.171 19.868 L 16.386 18.084 A 7.5 7.5 0 0 1 13.2 19.403 L 13.2 21.928 A 10 10 0 0 1 10.8 21.928 L 10.8 19.403 A 7.5 7.5 0 0 1 7.614 18.084 L 5.829 19.868 A 10 10 0 0 1 4.132 18.171 L 5.916 16.386 A 7.5 7.5 0 0 1 4.597 13.2 L 2.072 13.2 A 10 10 0 0 1 2.072 10.8 L 4.597 10.8 A 7.5 7.5 0 0 1 5.916 7.614 L 4.132 5.829 A 10 10 0 0 1 5.829 4.132 L 7.614 5.916 A 7.5 7.5 0 0 1 10.8 4.597 Z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 let aboutMounted = false;
 
@@ -186,15 +160,6 @@ function openAboutSection(id) {
 // mounted before the scroll runs (no lazy-mount timing race).
 setAboutOpener(openAboutSection);
 
-function syncThemeLabel() {
-  const button = document.getElementById('theme-toggle');
-  if (!button) return;
-  const isDark = document.documentElement.dataset.theme === 'dark';
-  const label = isDark ? 'Light theme' : 'Dark theme';
-  button.setAttribute('aria-label', label);
-  button.setAttribute('title', label);
-}
-
 function mount() {
   const app = document.getElementById('app');
   app.innerHTML =
@@ -221,10 +186,6 @@ function mount() {
     '</button>' +
     '<button id="settings-open" data-testid="settings-open" type="button" class="btn btn-quiet btn-icon" aria-label="Settings" title="Settings">' +
     GEAR_SVG +
-    '</button>' +
-    '<button id="theme-toggle" data-testid="theme-toggle" type="button" class="btn btn-quiet btn-icon" aria-label="Dark theme" title="Dark theme">' +
-    SUN_SVG +
-    MOON_SVG +
     '</button>' +
     '</header>' +
     '<main>' +
@@ -272,19 +233,6 @@ function mount() {
     });
   }
 
-  const themeToggle = document.getElementById('theme-toggle');
-  themeToggle.addEventListener('click', () => {
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    themeToggle.setAttribute('aria-label', next === 'dark' ? 'Light theme' : 'Dark theme');
-    themeToggle.setAttribute('title', next === 'dark' ? 'Light theme' : 'Dark theme');
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      /* storage unavailable: theme still applies to this tab */
-    }
-  });
-
   const privacyBadge = document.getElementById('privacy-badge');
   privacyBadge.addEventListener('click', () => {
     openAboutSection('privacy');
@@ -304,7 +252,6 @@ function mount() {
 
   onRoute(applyRoute);
   route();
-  syncThemeLabel();
 }
 
 mount();

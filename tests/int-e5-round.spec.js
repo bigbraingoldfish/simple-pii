@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTheme } from './helpers/ui.js';
 import { compileRules } from '../src/engine/rules.js';
 import { loadDataset, scanDataset, decisionKey } from '../src/engine/scan.js';
 import {
@@ -94,7 +95,7 @@ function expectQuiet({ requests, consoleErrors, pageErrors }) {
 
 async function ensureTheme(page, target) {
   const current = await page.evaluate(() => document.documentElement.dataset.theme);
-  if (current !== target) await page.getByTestId('theme-toggle').click();
+  if (current !== target) await setTheme(page, target);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
     .toBe(target);
