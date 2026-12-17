@@ -1074,7 +1074,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e17-start.spec.js`, expect exit code 0; the test opens the page as a first-time visitor, checks the layout and notice, loads a sample without a tour, and checks wide and phone widths in both themes.
   - **If this fails, the user sees:** A legal modal and a tour before anything else, or a start screen that does not say what the tool is for.
 
-- [ ] `UI-E18` | CRITICAL | Download from the workspace: the steps, the Export step and go-export retired, Download and Copy in an action bar, the Saved panel's structure, and every affected spec migrated (branch: `phase/ui-e18`)
+- [x] `UI-E18` | CRITICAL | Download from the workspace: the steps, the Export step and go-export retired, Download and Copy in an action bar, the Saved panel's structure, and every affected spec migrated (branch: `phase/ui-e18`)
 
   > Test: Load the tickets sample, decide the card, press Download cleaned file in the bar above the data, and confirm the Saved panel appears with Save a restore key.
 

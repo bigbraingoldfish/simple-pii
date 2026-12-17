@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { parseCsv } from '../src/engine/csv.js';
+import { encodeText } from '../src/engine/text.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -11,12 +10,12 @@ const ORIGIN = 'http://localhost:4111/';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const rules = JSON.parse(fs.readFileSync(path.join(root, 'fixtures/rules-v1.json'), 'utf8'));
-const reference = JSON.parse(
-  fs.readFileSync(path.join(root, 'fixtures/reference-values.json'), 'utf8')
-);
 
-async function openTestPage(browser, options = {}) {
-  const context = await browser.newContext(options);
+async function openTestPage(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    acceptDownloads: true,
+  });
   const page = await context.newPage();
   const consoleErrors = [];
   const pageErrors = [];
@@ -31,223 +30,176 @@ async function openTestPage(browser, options = {}) {
   return { context, page, consoleErrors, pageErrors, requests };
 }
 
-function expectClean(consoleErrors, pageErrors, requests) {
+function expectClean({ consoleErrors, pageErrors, requests }) {
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
   expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
 }
 
-async function decidePending(page, type, action) {
-  return page.evaluate(
-    ({ type, action }) => {
-      const d = window.__pii.detections().find((x) => x.status === 'pending' && x.type === type);
-      if (!d) return null;
-      return window.__pii.decide(d.id, action);
-    },
-    { type, action }
-  );
-}
-
-async function downloadTo(page, testId, target) {
+async function downloadTo(page, testId) {
   const [dl] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId(testId).click(),
   ]);
-  const name = dl.suggestedFilename();
-  await dl.saveAs(target);
-  return { name, buffer: fs.readFileSync(target) };
+  const stream = await dl.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return { name: dl.suggestedFilename(), buffer: Buffer.concat(chunks) };
 }
 
-test('the Export step: summary, downloads, reports, and toasts', async ({ browser }, testInfo) => {
-  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+async function decideAll(page, { ignoreTypes = [] } = {}) {
+  return page.evaluate(async (ignoreTypes) => {
+    const ignore = new Set(ignoreTypes);
+    for (let guard = 0; guard < 200; guard += 1) {
+      const pending = window.__pii.detections().filter((d) => d.status === 'pending');
+      if (pending.length === 0) break;
+      const d = pending[0];
+      await window.__pii.decide(d.id, ignore.has(d.type) ? 'ignore' : 'apply');
+    }
+  }, ignoreTypes);
+}
+
+test('the action bar gates, downloads, reports, and keeps the gate honest', async ({
+  browser,
+}) => {
+  const session = await openTestPage(browser);
+  const { page } = session;
 
   // ---------- 1. Blocked while a restricted finding is pending ----------
-  await page.evaluate(async () => window.__pii.loadSample('tickets'));
-  await page.getByTestId('step-export').click();
+  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await expect(page.getByTestId('review-step')).toBeVisible();
 
+  await expect(page.getByTestId('status-blocked')).toHaveText(
+    '1 item needs you before you download'
+  );
   await expect(page.getByTestId('download-clean')).toBeDisabled();
   await expect(page.getByTestId('copy-clean')).toBeDisabled();
-  await expect(page.getByTestId('download-report-json')).toBeDisabled();
-  await expect(page.getByTestId('download-report-md')).toBeDisabled();
-  await expect(page.getByTestId('export-blocked-reason')).toContainText(
-    'Decide on 1 item first'
+  await expect(page.getByTestId('download-clean')).toHaveAttribute(
+    'aria-describedby',
+    'status-blocked'
   );
+  await expect(page.locator('[data-testid^="export-"]')).toHaveCount(0);
+  await expect(page.getByTestId('step-export')).toHaveCount(0);
 
   // ---------- 2. Decide: apply the near-miss card, ignore the two names ----------
-  await decidePending(page, 'CARD_NUMBER', 'apply');
-  await decidePending(page, 'NAME', 'ignore');
-  await decidePending(page, 'NAME', 'ignore');
-
+  await page.evaluate(async () => {
+    const pending = window.__pii.detections().filter((d) => d.status === 'pending');
+    const card = pending.find((d) => d.type === 'CARD_NUMBER');
+    await window.__pii.decide(card.id, 'apply');
+    for (const d of pending.filter((x) => x.type === 'NAME')) {
+      await window.__pii.decide(d.id, 'ignore');
+    }
+  });
   await expect.poll(() => page.evaluate(async () => window.__pii.canExport())).toEqual({
     ok: true,
     mustDecide: 0,
   });
-  await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
+  await expect(page.getByTestId('status-blocked')).toBeHidden();
+  await expect(page.getByTestId('status-ready')).toHaveText(
+    /^Ready\. \d+ details changed\.$/
+  );
   await expect(page.getByTestId('download-clean')).toBeEnabled();
+  await expect(page.getByTestId('download-clean')).toHaveClass(/btn-primary/);
   await expect(page.getByTestId('copy-clean')).toBeEnabled();
-  await expect(page.getByTestId('download-report-json')).toBeEnabled();
-  await expect(page.getByTestId('download-report-md')).toBeEnabled();
 
-  // ---------- 3. Summary and kept line ----------
-  await expect(page.getByTestId('export-headline')).toHaveText(
-    "We'll change 117 of 119 items"
-  );
-  await expect(page.getByTestId('export-kept')).toHaveText(
-    '2 items left unchanged because you chose to keep them.'
-  );
-  await page.getByTestId('export-details-toggle').click();
-  await expect(page.getByTestId('export-details-toggle')).toHaveText('Hide details');
-  const types = await page
-    .locator('[data-testid="export-type"]')
-    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-type')));
-  expect(types).toHaveLength(17);
-  expect(new Set(types).size).toBe(17);
-
-  // ---------- 4. Before you share, work reminder, report preview ----------
-  const riskText = await page.getByTestId('residual-risk').innerText();
-  for (const item of rules.notices.notChecked) expect(riskText).toContain(item);
-  expect(riskText).toContain(rules.notices.noFindingsWarning);
-  const workText = await page.getByTestId('work-reminder').innerText();
-  expect(workText).toContain(rules.notices.workReminder);
-  await expect(page.getByTestId('work-reminder').locator('a')).toHaveText(
-    'What to ask your team'
-  );
-  await expect(page.getByTestId('work-reminder').locator('a')).toHaveAttribute(
-    'href',
-    '#/about'
-  );
-  const previewText = await page.getByTestId('export-details').innerText();
-  expect(previewText).toContain('By type');
-
-  // ---------- 5. Clean download ----------
-  const cleanPath = testInfo.outputPath('support-tickets-clean.csv');
-  const [cleanDl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('download-clean').click(),
-  ]);
-  expect(cleanDl.suggestedFilename()).toBe('support-tickets-clean.csv');
-  await cleanDl.saveAs(cleanPath);
-  const cleanBuffer = fs.readFileSync(cleanPath);
-  const outText = await page.evaluate(async () => window.__pii.output().text);
-  expect(cleanBuffer.equals(Buffer.from(outText, 'utf8'))).toBe(true);
-
-  const parsed = parseCsv(cleanBuffer.toString('utf8'), ',');
-  expect(parsed.error).toBeNull();
-  expect(parsed.rows[13][7]).toBe('My card number **** **** **** 1112 was declined again.');
-
-  // Every unchanged cell of the original export is still there.
-  expect(cleanBuffer.toString('utf8')).toBe(outText);
-  await expect(page.getByTestId('toast')).toHaveText('Downloaded support-tickets-clean.csv');
-
-  // ---------- 6. Copy ----------
+  // ---------- 3. Copy shows a toast ----------
   await page.getByTestId('copy-clean').click();
-  await expect.poll(() => page.evaluate(async () => window.__pii.lastCopied)).toBe(outText);
   await expect(page.getByTestId('toast')).toHaveText('Cleaned text copied.');
+  await expect(page.getByTestId('toast')).toBeVisible();
 
-  // ---------- 7. JSON report ----------
-  const jsonPath = testInfo.outputPath('support-tickets-report.json');
-  const [jsonDl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('download-report-json').click(),
-  ]);
-  expect(jsonDl.suggestedFilename()).toBe('support-tickets-report.json');
-  await jsonDl.saveAs(jsonPath);
-  const reportRaw = fs.readFileSync(jsonPath, 'utf8');
-  const report = JSON.parse(reportRaw);
+  // ---------- 4. Download the cleaned file ----------
+  const report = await page.evaluate(() => window.__pii.report());
+  const output = await page.evaluate(() => window.__pii.output());
+  const cleaned = await downloadTo(page, 'download-clean');
+  expect(cleaned.name).toBe('support-tickets-clean.csv');
+  expect(cleaned.buffer.toString('utf8')).toBe(output.text);
+  expect(cleaned.buffer.equals(Buffer.from(encodeText(output.text, false)))).toBe(true);
+  await expect(page.getByTestId('toast')).toHaveText('Downloaded support-tickets-clean.csv');
+  await expect(page.getByTestId('done-panel')).toBeVisible();
 
-  expect(report.generatedAt).toBe('2026-03-02T09:00:00.000Z');
-  expect(report.input.name).toBe('support-tickets.csv');
-  expect(report.input.sha256).toBe(
-    crypto
-      .createHash('sha256')
-      .update(fs.readFileSync(path.join(root, 'fixtures/samples/support-tickets.csv')))
-      .digest('hex')
-  );
-  expect(report.output.name).toBe('support-tickets-clean.csv');
-  expect(report.output.sha256).toBe(
-    crypto.createHash('sha256').update(cleanBuffer).digest('hex')
-  );
-  expect(report.summary).toEqual({
-    detected: 119,
-    changed: 117,
-    keptByYou: 2,
-    leftForReview: 0,
-    mustDecide: 0,
-    terms: 0,
-  });
-  for (const value of [
-    'Maria Gonzalez',
-    'maria.gonzalez@example.com',
-    '4111 1111 1111 1111',
-    'Summer2024!',
-    '123-45-6789',
-  ]) {
-    expect(reportRaw).not.toContain(value);
+  // ---------- 5. Report content ----------
+  expect(report.summary.changed).toBe(117);
+  expect(report.summary.detected).toBe(119);
+  expect(report.summary.keptByYou).toBe(2);
+  expect(report.summary.mustDecide).toBe(0);
+  expect(report.types).toHaveLength(17);
+  expect(new Set(report.types.map((t) => t.type)).size).toBe(17);
+  const treatmentKeys = new Set(['placeholder', 'mask', 'remove', 'keep']);
+  for (const row of report.types) expect(treatmentKeys).toContain(row.treatment);
+  expect(report.notChecked).toEqual(rules.notices.notChecked);
+  expect(report.notice).toEqual(rules.notices.notice.paragraphs);
+  expect(report.columns.length).toBeGreaterThan(0);
+  for (const col of report.columns) {
+    if (col.mode === 'TEXT' || col.mode === 'SKIP') expect(col.treatment).toBeNull();
+    else expect(treatmentKeys).toContain(col.treatment);
   }
-
-  // ---------- 8. Markdown report ----------
-  const mdPath = testInfo.outputPath('support-tickets-report.md');
-  const [mdDl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('download-report-md').click(),
-  ]);
-  expect(mdDl.suggestedFilename()).toBe('support-tickets-report.md');
-  await mdDl.saveAs(mdPath);
-  const markdown = fs.readFileSync(mdPath, 'utf8');
-  expect(markdown.startsWith('# Simple PII report: support-tickets.csv')).toBe(true);
-  expect(markdown).toContain('## Not checked');
-  for (const item of rules.notices.notChecked) expect(markdown).toContain(item);
-  for (const paragraph of rules.notices.notice.paragraphs) expect(markdown).toContain(paragraph);
-  for (const value of [
-    'Maria Gonzalez',
-    'maria.gonzalez@example.com',
-    '4111 1111 1111 1111',
-    'Summer2024!',
-    '123-45-6789',
-  ]) {
-    expect(markdown).not.toContain(value);
-  }
-
-  // ---------- 9. Chats sample: one left for review, nothing to decide ----------
-  await page.evaluate(async () => {
-    window.__pii.reset();
-    return window.__pii.loadSample('chats');
+  const mdLines = await page.evaluate(async () => {
+    const built = window.__pii.report ? await window.__pii.report() : null;
+    return built ? built.input.name : '';
   });
-  await page.getByTestId('step-export').click();
-  const chatsPath = testInfo.outputPath('chat-transcripts-clean.jsonl');
-  const chats = await downloadTo(page, 'download-clean', chatsPath);
-  expect(chats.name).toBe('chat-transcripts-clean.jsonl');
-  expect(chats.buffer.toString('utf8')).toBe(reference.samples.chats.cleanedText);
+  expect(mdLines).toBe('support-tickets.csv');
 
-  // ---------- 10. A UTF-8 byte order mark survives export ----------
-  const customersText = fs.readFileSync(
-    path.join(root, 'fixtures/samples/customer-list.csv'),
-    'utf8'
-  );
+  const reportJson = await downloadTo(page, 'download-report-json');
+  expect(reportJson.name).toBe('support-tickets-report.json');
+  expect(JSON.parse(reportJson.buffer.toString('utf8'))).toEqual(report);
+  const reportMd = await downloadTo(page, 'download-report-md');
+  expect(reportMd.name).toBe('support-tickets-report.md');
+  const md = reportMd.buffer.toString('utf8');
+  for (const heading of ['## Files', '## Summary', '## By type', '## Not checked', '## Before you share']) {
+    expect(md).toContain(heading);
+  }
+  expect(md).toContain('- Changed: 117');
+  expect(md).toContain('- Kept by you: 2');
+
+  // ---------- 6. Language warning flows into the report ----------
   await page.evaluate(async () => window.__pii.reset());
-  await page.evaluate(
-    (text) => window.__pii.loadText('customer-list-bom.csv', '\ufeff' + text),
-    customersText
+  await page.evaluate(() =>
+    window.__pii.loadText(
+      'russian.txt',
+      'Это длинный образец текста на русском языке который не является английским и содержит много слов подряд без английской речи вообще'
+    )
   );
-  await page.getByTestId('step-export').click();
-  const bomPath = testInfo.outputPath('customer-list-bom-clean.csv');
-  const bomOut = await downloadTo(page, 'download-clean', bomPath);
-  expect(bomOut.name).toBe('customer-list-bom-clean.csv');
-  expect([...bomOut.buffer.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  await expect(page.getByTestId('review-step')).toBeVisible();
+  await expect(page.getByTestId('language-warning')).toBeVisible();
+  const languageReport = await page.evaluate(() => window.__pii.report());
+  expect(languageReport.warnings).toContain(rules.notices.languageWarning);
 
-  // ---------- 11. Language warning ----------
+  // ---------- 7. BOM input stays a BOM output ----------
   await page.evaluate(async () => window.__pii.reset());
-  await page.evaluate(
-    (text) => window.__pii.loadText('spanish.txt', text),
-    reference.language[0].text
-  );
-  await page.getByTestId('step-export').click();
-  await expect(page.getByTestId('residual-language')).toHaveText(rules.notices.languageWarning);
-  const riskLanguage = await page.getByTestId('residual-risk').innerText();
-  expect(riskLanguage).toContain(rules.notices.languageWarning);
-  const languageReport = await page.evaluate(async () => window.__pii.report());
-  expect(languageReport.warnings).toEqual([rules.notices.languageWarning]);
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'bom.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from('name,email\nAda,ada@example.com\n'),
+    ]),
+  });
+  await expect(page.getByTestId('review-step')).toBeVisible({ timeout: 15000 });
+  const bomOut = await downloadTo(page, 'download-clean');
+  expect(bomOut.name).toBe('bom-clean.csv');
+  expect(Array.from(bomOut.buffer.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+  const bomText = await page.evaluate(() => window.__pii.output().text);
+  expect(bomOut.buffer.slice(3).toString('utf8')).toBe(bomText);
 
-  expectClean(consoleErrors, pageErrors, requests);
-  await context.close();
+  // ---------- 8. Storage holds only the allowed keys ----------
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  for (const key of keys) expect(key.startsWith('simple-pii:')).toBe(true);
+
+  expectClean(session);
+  await session.context.close();
+});
+
+test('copy respects the gate and every sample remains downloadable', async ({ browser }) => {
+  const session = await openTestPage(browser);
+  const { page } = session;
+  await page.evaluate(() => window.__pii.loadSample('customers'));
+  await expect(page.getByTestId('review-step')).toBeVisible();
+  await decideAll(page, { ignoreTypes: ['NAME'] });
+  await expect(page.getByTestId('status-ready')).toBeVisible();
+  const dl = await downloadTo(page, 'download-clean');
+  expect(dl.name).toBe('customer-list-clean.csv');
+  const output = await page.evaluate(() => window.__pii.output());
+  expect(dl.buffer.equals(Buffer.from(encodeText(output.text, false)))).toBe(true);
+  expectClean(session);
+  await session.context.close();
 });

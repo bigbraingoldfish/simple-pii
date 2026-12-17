@@ -107,7 +107,9 @@ test('the Support tickets sample loads and opens Review', async ({ browser }) =>
 
   const first = page.getByTestId('file-item').first();
   await expect(first).toContainText('support-tickets.csv', { timeout: 15000 });
-  await expect(page.getByTestId('step-review')).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByTestId('review-step')).toBeVisible();
+  await expect(page.getByTestId('add-step')).toBeHidden();
+  await expect(page.getByTestId('stepper')).toHaveCount(0);
   await expect(page.getByTestId('file-bar')).toContainText('support-tickets.csv');
   await expect(page.getByTestId('file-bar')).toContainText('24 rows \u00b7 11 columns');
 

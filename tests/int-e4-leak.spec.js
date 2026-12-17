@@ -1025,7 +1025,6 @@ test('page: seeded leak run leaks nothing, stores nothing, requests nothing, and
       const gate = await page.evaluate(async () => window.__pii.canExport());
       expect(gate.ok, `${file.name}: export is blocked after the decisions: ${JSON.stringify(gate)}`).toBe(true);
 
-      await page.getByTestId('step-export').click();
 
       const cleanPath = testInfo.outputPath('e4', `clean-${file.name}`);
       const cleanDownload = await clickDownload(page, 'download-clean', cleanPath);

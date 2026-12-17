@@ -115,7 +115,7 @@ async function loadTickets(page) {
   });
   await page.evaluate(() => window.__pii.whenIdle());
   // Make sure the review step (with the table preview) is showing.
-  await page.getByTestId('step-review').click();
+  await page.locator('[data-testid="file-item"][aria-current="true"]').click();
 }
 
 test('every control on every route and dialog uses the shared control system', async ({ browser }) => {
@@ -136,7 +136,7 @@ test('every control on every route and dialog uses the shared control system', a
         await gotoRoute(page, '#/');
 
         // Paste dialog.
-        await page.getByTestId('step-add').click();
+        await page.getByTestId('add-another').click();
         await page.getByTestId('paste-open').click();
         await auditControls(page, `${theme}@${width} paste-dialog`);
         await page.getByTestId('paste-cancel').click();
@@ -162,13 +162,29 @@ test('every control on every route and dialog uses the shared control system', a
         await page.getByTestId('settings-close').click();
 
         // Restore-key dialog (needs a placeholder from the tickets sample).
-        await page.getByTestId('step-export').click();
+        await page.locator('[data-testid="file-item"][aria-current="true"]').click();
+        await page.evaluate(async () => {
+          for (let guard = 0; guard < 200; guard += 1) {
+            if (window.__pii.canExport().ok) break;
+            const pending = window.__pii
+              .detections()
+              .filter((d) => d.status === 'pending');
+            if (pending.length === 0) break;
+            await window.__pii.decide(pending[0].id, 'apply');
+          }
+        });
+        await Promise.all([
+          page.waitForEvent('download'),
+          page.getByTestId('download-clean').click(),
+        ]);
+        await expect(page.getByTestId('done-panel')).toBeVisible();
         await page.getByTestId('save-key-open').click();
         await auditControls(page, `${theme}@${width} key-dialog`);
         await page.getByTestId('key-cancel').click();
+        await page.getByTestId('done-back').click();
 
         // Detection popover.
-        await page.getByTestId('step-review').click();
+        await page.locator('[data-testid="file-item"][aria-current="true"]').click();
         const det = page.locator('[data-detection]').first();
         await det.click();
         await page.getByTestId('det-popover').waitFor({ state: 'visible' });

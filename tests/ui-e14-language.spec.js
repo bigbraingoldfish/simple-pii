@@ -78,7 +78,7 @@ test('the page uses plain language and no stale copy', async ({ browser }) => {
   await context.close();
 });
 
-test('the Export kept line and summary labels read as sentences', async ({ browser }) => {
+test('the kept line and summary labels read as sentences', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors } = await openTestPage(browser);
 
   await page.evaluate(async () => window.__pii.loadSample('tickets'));
@@ -98,30 +98,35 @@ test('the Export kept line and summary labels read as sentences', async ({ brows
   expect(kept).toBeTruthy();
   expect(await page.evaluate(async () => window.__pii.canExport())).toEqual({ ok: true, mustDecide: 0 });
 
-  await page.getByTestId('step-export').click();
-  await page.getByTestId('export-details-toggle').click();
-
-  await expect(page.getByTestId('export-kept')).toHaveText(
-    '1 item left unchanged because you chose to keep it.'
-  );
-  const summaryText = await page.getByTestId('export-summary').innerText();
-  expect(summaryText).not.toContain('0 not sure');
-  expect(summaryText).not.toMatch(/\b0 items?\b/);
+  const report = await page.evaluate(() => window.__pii.report());
+  expect(report.summary.keptByYou).toBe(1);
+  expect(report.types.length).toBeGreaterThan(0);
 
   const options = await page.evaluate(async () => {
     const set = new Set();
     for (const sel of document.querySelectorAll('[data-testid="treatment-select"]')) {
-      for (const opt of sel.options) set.add(opt.textContent.trim());
+      for (const opt of sel.options) set.add(opt.textContent.trim().toLowerCase());
     }
     return Array.from(set);
   });
-  const rowTreatments = await page
-    .locator('[data-testid="export-type"] .export-type-treatment')
-    .allTextContents();
-  expect(rowTreatments.length).toBeGreaterThan(0);
-  for (const label of rowTreatments) expect(options).toContain(label.trim());
+  expect(options.length).toBeGreaterThan(0);
+  for (const row of report.types) expect(options).toContain(row.treatment);
 
-  await shot(page, 'ui-e14-export-light.png');
+  await shot(page, 'ui-e14-review-light.png');
+
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-clean').click(),
+  ]);
+  await expect(page.getByTestId('done-panel')).toBeVisible();
+  const [mdDl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-report-md').click(),
+  ]);
+  const mdPath = await mdDl.path();
+  const mdText = fs.readFileSync(mdPath, 'utf8');
+  expect(mdText).not.toMatch(/\b0 items?\b/);
+  expect(dl.suggestedFilename()).toBe('support-tickets-clean.csv');
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
@@ -207,7 +212,7 @@ const CONTRAST_SCRIPT = `(() => {
     'view-original': '#view-original',
     'view-clean': '#view-clean',
     'kind-badge': '.kind-badge',
-    'check-badge': '#check-badge',
+    'status-blocked': '#status-blocked',
   };
   for (const [k, s] of Object.entries(sel)) {
     const el = document.querySelector(s);

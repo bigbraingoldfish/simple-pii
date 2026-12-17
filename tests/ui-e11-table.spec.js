@@ -225,7 +225,6 @@ test('type tags are visible, labelled and display only', async ({ browser }) => 
     await page.evaluate(async (id) => await window.__pii.decide(id, 'apply'), det.id);
   }
   expect(await page.evaluate(async () => window.__pii.canExport().ok)).toBe(true);
-  await page.getByTestId('step-export').click();
   await expect(page.getByTestId('download-clean')).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -292,14 +291,14 @@ test('keyboard order and Skip to table', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await loadTickets(page);
 
-  await page.locator('#step-review').focus();
+  await page.getByTestId('go-to-decision').focus();
   let landed = null;
   for (let i = 0; i < 3; i += 1) {
     await page.keyboard.press('Tab');
     landed = await page.evaluate(async () => document.activeElement && document.activeElement.id);
-    if (landed === 'check-open' || landed === 'go-export') break;
+    if (landed === 'check-open' || landed === 'go-to-decision') break;
   }
-  expect(['check-open', 'go-export']).toContain(landed);
+  expect(['check-open', 'go-to-decision']).toContain(landed);
 
   await page.getByTestId('skip-to-table').click();
   expect(

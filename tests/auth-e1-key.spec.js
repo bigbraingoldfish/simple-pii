@@ -100,7 +100,11 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   const cleaned = await page.evaluate(async () => window.__pii.output());
   expect(cleaned.ok).toBe(true);
 
-  await page.getByTestId('step-export').click();
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('download-clean').click(),
+  ]);
+  await expect(page.getByTestId('done-panel')).toBeVisible();
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
 

@@ -1,25 +1,50 @@
 import { test, expect } from '@playwright/test';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
+const ORIGIN = 'http://localhost:4111/';
 
-async function openTestPage(browser, viewport = { width: 1280, height: 720 }) {
-  const context = await browser.newContext({ viewport });
+async function openTestPage(browser, options = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    ...options,
+  });
   const page = await context.newPage();
   const consoleErrors = [];
+  const pageErrors = [];
+  const requests = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
   });
-  page.on('pageerror', (err) => consoleErrors.push(String(err)));
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+  page.on('request', (req) => requests.push(req.url()));
   await page.goto(TEST_URL);
   await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
-  return { context, page, consoleErrors };
+  return { context, page, consoleErrors, pageErrors, requests };
 }
 
-async function decideAllMustDecide(page) {
-  for (let i = 0; i < 3; i += 1) {
-    const must = await page.evaluate(async () => window.__pii.canExport().mustDecide);
-    if (must === 0) break;
-    await page.getByTestId('check-item').first().getByTestId('check-apply').click();
+function expectClean({ consoleErrors, pageErrors, requests }) {
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
+}
+
+async function decideAll(page) {
+  if (await page.getByTestId('check-panel').isVisible()) {
+    for (let i = 0; i < 6; i += 1) {
+      const must = await page.evaluate(async () => window.__pii.canExport().mustDecide);
+      if (must === 0) break;
+      await page.getByTestId('check-item').first().getByTestId('check-apply').click();
+      await page.evaluate(() => window.__pii.whenIdle());
+    }
+  } else {
+    await page.evaluate(async () => {
+      for (let guard = 0; guard < 200; guard += 1) {
+        if (window.__pii.canExport().ok) break;
+        const pending = window.__pii.detections().filter((d) => d.status === 'pending');
+        if (pending.length === 0) break;
+        await window.__pii.decide(pending[0].id, 'apply');
+      }
+    });
   }
   await expect
     .poll(() => page.evaluate(async () => window.__pii.canExport().mustDecide))
@@ -27,120 +52,100 @@ async function decideAllMustDecide(page) {
 }
 
 async function expectDownloadInViewport(page) {
-  const box = await page.getByTestId('download-clean').boundingBox();
-  expect(box).not.toBeNull();
-  expect(box.y).toBeGreaterThanOrEqual(0);
-  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
+  const inView = await page.evaluate(() => {
+    const el = document.getElementById('download-clean');
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth;
+  });
+  expect(inView).toBe(true);
 }
 
-test('one clear path: disabled steps state a reason, and Next: Export leads to Download', async ({
+test('one clear path: the action bar states a reason, and Download is always in view', async ({
   browser,
 }) => {
-  const { context, page, consoleErrors } = await openTestPage(browser);
+  const session = await openTestPage(browser);
+  const { page } = session;
 
-  // ---------- Empty page ----------
-  for (const id of ['step-review', 'step-export']) {
-    const step = page.locator('#' + id);
-    await expect(step).toHaveAttribute('title', 'Add a file first');
-    await expect(step).toHaveAttribute('aria-description', 'Add a file first');
-  }
-  await expect(page.getByTestId('stepper-hint')).toBeVisible();
-  await expect(page.getByTestId('stepper-hint')).toHaveText(
-    'Start by adding a file or trying a sample'
+  // Empty page shows the Add step, not the retired stepper.
+  await expect(page.getByTestId('add-step')).toBeVisible();
+  await expect(page.locator('#stepper')).toHaveCount(0);
+
+  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await expect(page.getByTestId('review-step')).toBeVisible();
+
+  await expect(page.getByTestId('status-blocked')).toHaveText(
+    '1 item needs you before you download'
   );
-
-  // ---------- Full path ----------
-  await page.getByTestId('sample-tickets').click();
-  const goExport = page.getByTestId('go-export');
-  await expect(goExport).toBeEnabled();
-  await expect(goExport).toHaveText('Decide on 1 item first');
-  await goExport.click();
+  await expect(page.getByTestId('go-to-decision')).toHaveText('Go to it');
+  await page.getByTestId('go-to-decision').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
+  await decideAll(page);
+  if (await page.getByTestId('check-close').isVisible()) {
+    await page.getByTestId('check-close').click();
+  }
 
-  await decideAllMustDecide(page);
-  await page.getByTestId('check-close').click();
-  await expect(page.getByTestId('check-panel')).toBeHidden();
-
-  await expect(goExport).toHaveText('Next: Export');
-  await goExport.click();
-  await expect(page.locator('#step-export')).toBeVisible();
-
-  const download = page.getByTestId('download-clean');
-  await expect(download).toBeEnabled();
+  await expect(page.getByTestId('status-blocked')).toBeHidden();
+  await expect(page.getByTestId('status-ready')).toHaveText(
+    /^Ready\. \d+ details changed\.$/
+  );
+  await expect(page.getByTestId('download-clean')).toBeEnabled();
   await expectDownloadInViewport(page);
+  await expect(page.locator('#step-export')).toHaveCount(0);
+  await expect(page.locator('#stepper')).toHaveCount(0);
 
-  await expect(page.getByTestId('export-headline')).toHaveText(/^We'll change \d+ of \d+ items?$/);
+  const report = await page.evaluate(() => window.__pii.report());
+  expect(report.summary.changed).toBe(117);
+  expect(report.types).toHaveLength(17);
 
-  await expect(page.getByTestId('export-details')).toBeHidden();
-  await expect(page.locator('[data-testid="export-type"]')).toHaveCount(0);
-  await page.getByTestId('export-details-toggle').click();
-  await expect(page.getByTestId('export-details')).toBeVisible();
-  await expect(page.locator('[data-testid="export-type"]')).toHaveCount(17);
-  await expect(page.getByTestId('export-details-toggle')).toHaveText('Hide details');
-
-  expect(consoleErrors).toEqual([]);
-  await context.close();
+  expectClean(session);
+  await session.context.close();
 });
 
-test('blocked Export puts the reason beside the disabled Download', async ({ browser }) => {
-  const { context, page, consoleErrors } = await openTestPage(browser);
-
-  await page.getByTestId('sample-tickets').click();
-  await page.locator('#step-export').click();
-
-  const download = page.getByTestId('download-clean');
-  await expect(download).toBeDisabled();
-  const reason = page.getByTestId('export-blocked-reason');
-  await expect(reason).toBeVisible();
-  await expect(reason).toContainText('Decide on 1 item first');
-
+test('the blocked reason sits beside the disabled Download', async ({ browser }) => {
+  const session = await openTestPage(browser);
+  const { page } = session;
+  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await expect(page.getByTestId('review-step')).toBeVisible();
+  await expect(page.getByTestId('download-clean')).toBeDisabled();
+  await expect(page.getByTestId('status-blocked')).toBeVisible();
+  await expect(page.getByTestId('status-blocked')).toContainText(
+    '1 item needs you before you download'
+  );
   expect(
-    await page.evaluate(async () => document.getElementById('download-clean').parentElement.id)
-  ).toBe('export-primary-actions');
+    await page.evaluate(
+      () => document.getElementById('download-clean').closest('[data-testid="action-bar"]') !== null
+    )
+  ).toBe(true);
   expect(
-    await page.evaluate(async () => document.getElementById('export-blocked-reason').parentElement.id)
-  ).toBe('export-primary-actions');
-
-  await page.getByTestId('export-open-check').click();
+    await page.evaluate(
+      () => document.getElementById('status-blocked').closest('[data-testid="status-line"]') !== null
+    )
+  ).toBe(true);
+  await page.getByTestId('go-to-decision').click();
   await expect(page.getByTestId('check-panel')).toBeVisible();
-
-  expect(consoleErrors).toEqual([]);
-  await context.close();
+  expectClean(session);
+  await session.context.close();
 });
 
 test('Download stays in view at three widths and in both themes', async ({ browser }) => {
-  for (const viewport of [
-    { width: 900, height: 800 },
-    { width: 1280, height: 800 },
-    { width: 1440, height: 900 },
-  ]) {
-    const { context, page, consoleErrors } = await openTestPage(browser, viewport);
-
-    await page.getByTestId('sample-tickets').click();
-    await page.getByTestId('go-export').click();
-    await expect(page.getByTestId('check-panel')).toBeVisible();
-    await decideAllMustDecide(page);
-    await page.getByTestId('check-close').click();
-    await expect(page.getByTestId('go-export')).toHaveText('Next: Export');
-    await page.getByTestId('go-export').click();
+  for (const width of [900, 1280, 1440]) {
+    const session = await openTestPage(browser, { viewport: { width, height: 800 } });
+    const { page } = session;
+    await page.evaluate(() => window.__pii.loadSample('tickets'));
+    await expect(page.getByTestId('review-step')).toBeVisible();
+    await expect(page.getByTestId('go-to-decision')).toBeVisible();
+    await decideAll(page);
+    if (await page.getByTestId('check-close').isVisible()) {
+      await page.getByTestId('check-close').click();
+    }
+    await expect(page.getByTestId('status-ready')).toBeVisible();
     await expect(page.getByTestId('download-clean')).toBeEnabled();
     await expectDownloadInViewport(page);
-
-    // Light → dark.
     await page.getByTestId('theme-toggle').click();
-    await expect
-      .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
-      .toBe('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expectDownloadInViewport(page);
-
-    // Dark → light.
-    await page.getByTestId('theme-toggle').click();
-    await expect
-      .poll(() => page.evaluate(async () => document.documentElement.dataset.theme))
-      .toBe('light');
-    await expectDownloadInViewport(page);
-
-    expect(consoleErrors).toEqual([]);
-    await context.close();
+    expectClean(session);
+    await session.context.close();
   }
 });

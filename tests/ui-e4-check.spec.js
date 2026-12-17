@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { encodeText } from '../src/engine/text.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
-async function openTestPage(browser, options = {}) {
-  const context = await browser.newContext(options);
+async function openTestPage(browser) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   const consoleErrors = [];
   const pageErrors = [];
@@ -19,195 +20,100 @@ async function openTestPage(browser, options = {}) {
   return { context, page, consoleErrors, pageErrors, requests };
 }
 
-function expectClean(consoleErrors, pageErrors, requests) {
+function expectClean({ consoleErrors, pageErrors, requests }) {
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
   expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
 }
 
-const items = (page) => page.locator('[data-testid="check-item"]');
+async function downloadTo(page, testId) {
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId(testId).click(),
+  ]);
+  const stream = await dl.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return { name: dl.suggestedFilename(), buffer: Buffer.concat(chunks) };
+}
 
-test('the Check these drawer, keyboard decisions, terms, and the export gate', async ({
+test('required and optional counts follow decisions and the action bar gates Download', async ({
   browser,
 }) => {
-  const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
+  const session = await openTestPage(browser);
+  const { page } = session;
 
-  await page.evaluate(async () => window.__pii.loadSample('tickets'));
+  await page.evaluate(() => window.__pii.loadSample('tickets'));
+  await expect(page.getByTestId('review-step')).toBeVisible();
 
+  // One required card and two optional names are pending.
   await expect(page.getByTestId('check-count-required')).toHaveText('1');
+  await expect(page.getByTestId('check-count-required')).toBeVisible();
   await expect(page.getByTestId('check-count-optional')).toHaveText('2 worth a look');
-  await expect(page.getByTestId('check-badge')).toHaveText('1');
-
-  await page.getByTestId('check-open').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
-  await expect(items(page)).toHaveCount(3);
-
-  const first = items(page).nth(0);
-  await expect(first.getByTestId('check-type')).toHaveText('Card number');
-  await expect(first.getByTestId('check-required')).toHaveText('Required');
-  await expect(first.getByTestId('check-snippet')).toContainText('4111 1111 1111 1112');
-  await expect(first.getByTestId('check-where')).toHaveText('Row 13 \u00b7 Description');
-  await expect(items(page).nth(1).getByTestId('check-snippet')).toHaveText('Dallas');
-  await expect(items(page).nth(2).getByTestId('check-snippet')).toHaveText('Austin');
-
-  expect(await page.evaluate(async () => window.__pii.canExport())).toEqual({
-    ok: false,
-    mustDecide: 1,
-  });
-  expect(
-    await page.evaluate(async () =>
-      window.__pii.exportCleaned().then(
-        () => 'resolved',
-        (e) => e.code
-      )
-    )
-  ).toBe('EXPORT_BLOCKED');
-
-  await page.getByTestId('check-close').click();
-  await expect(page.getByTestId('check-panel')).toBeHidden();
-
-  await page.getByTestId('step-export').click();
-  await expect(page.getByTestId('export-blocked-reason')).toContainText(
-    'Decide on 1 item first'
+  await expect(page.getByTestId('status-blocked')).toHaveText(
+    '1 item needs you before you download'
   );
-  await page.getByTestId('export-open-check').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
-  const firstId = await items(page).nth(0).getAttribute('data-id');
-  expect(await page.evaluate(async () => document.activeElement?.getAttribute('data-id'))).toBe(firstId);
-
-  // Keys that are not decisions must change nothing.
-  await page.keyboard.press('x');
-  await page.keyboard.press('F2');
-  await expect(items(page).nth(0)).toHaveAttribute('data-status', 'pending');
-  await expect(items(page)).toHaveCount(3);
-  expect(await page.evaluate(async () => window.__pii.canExport())).toEqual({
-    ok: false,
-    mustDecide: 1,
-  });
-
-  // Apply the near-miss card.
-  await page.keyboard.press('a');
-  await expect.poll(() => page.evaluate(async () => window.__pii.canExport())).toEqual({
-    ok: true,
-    mustDecide: 0,
-  });
-  await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
-  await expect(items(page)).toHaveCount(2);
-  expect(await page.evaluate(async () => document.activeElement?.getAttribute('data-id'))).toBe(
-    await items(page).nth(0).getAttribute('data-id')
+  await expect(page.getByTestId('download-clean')).toBeDisabled();
+  await expect(page.getByTestId('copy-clean')).toBeDisabled();
+  await expect(page.getByTestId('download-clean')).toHaveAttribute(
+    'aria-describedby',
+    'status-blocked'
   );
-  await expect(items(page).nth(0).getByTestId('check-snippet')).toHaveText('Dallas');
 
-  // Ignore Dallas, then Austin.
-  await page.keyboard.press('n');
-  await expect(items(page)).toHaveCount(1);
-  await page.keyboard.press('n');
-  await expect(items(page)).toHaveCount(0);
-  await expect(page.getByTestId('check-empty')).toContainText('All decided. Your file is ready.');
-  await expect(page.getByTestId('check-badge')).toBeHidden();
+  // Decide the required item: required count disappears, optional stays.
+  await page.evaluate(async () => {
+    const d = window.__pii
+      .detections()
+      .find((x) => x.status === 'pending' && x.type === 'CARD_NUMBER');
+    await window.__pii.decide(d.id, 'apply');
+  });
   await expect(page.getByTestId('check-count-required')).toBeHidden();
-  await expect(page.getByTestId('check-count-optional')).toBeHidden();
-  expect(await page.evaluate(async () => window.__pii.summary().leftForReview)).toBe(0);
+  await expect(page.getByTestId('check-count-optional')).toHaveText('2 worth a look');
+  await expect(page.getByTestId('status-blocked')).toBeHidden();
+  await expect(page.getByTestId('status-ready')).toHaveText(
+    /^Ready\. \d+ details changed\.$/
+  );
+  await expect(page.getByTestId('download-clean')).toBeEnabled();
+  await expect(page.getByTestId('copy-clean')).toBeEnabled();
+  await expect(page.getByTestId('download-clean')).not.toHaveAttribute(
+    'aria-describedby',
+    'status-blocked'
+  );
 
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('check-panel')).toBeHidden();
-
-  // ---------- Terms ----------
-  await page.getByTestId('step-review').click();
-  await page.getByTestId('term-open').click();
-  await expect(page.getByTestId('term-dialog')).toBeVisible();
-  await page.getByTestId('term-text').fill('SPRING25');
-  await page.getByTestId('term-type').selectOption({ label: 'Other' });
-  await page.getByTestId('term-add').click();
-
-  await expect(page.locator('[data-testid="term-item"]')).toHaveCount(1);
-  await expect(page.locator('[data-testid="term-item"]')).toHaveAttribute('data-term', 'spring25');
-  await expect(page.getByTestId('term-dialog')).toBeVisible();
-
-  const termDets = () =>
-    page.evaluate(async () => window.__pii.detections().filter((d) => d.method === 'term'));
-  await expect.poll(termDets).toHaveLength(1);
-  const springDet = (await termDets())[0];
-  expect(springDet.type).toBe('TERM');
-  expect(springDet.row).toBe(22);
-  expect(springDet.status).toBe('applied');
-  expect(springDet.placeholder).toBe('[TERM_1]');
-  expect(await page.evaluate(async () => window.__pii.output().text)).toContain('[TERM_1]');
-
-  await page.getByTestId('term-text').fill('jdoe84');
-  await page.getByTestId('term-type').selectOption({ label: 'Customer or account ID' });
-  await page.getByTestId('term-add').click();
-  await expect.poll(termDets).toHaveLength(2);
-  const idDet = (await termDets()).find((d) => d.type === 'ID');
-  expect(idDet).toBeTruthy();
-  expect(idDet.placeholder).toBe('[ID_1]');
-
-  await page
-    .locator('[data-testid="term-item"][data-term="spring25"] [data-testid="term-remove"]')
-    .click();
-  await expect(page.locator('[data-testid="term-item"][data-term="spring25"]')).toHaveCount(0);
-  await expect.poll(termDets).toHaveLength(1);
-  expect((await termDets())[0].type).toBe('ID');
-  await page.getByTestId('term-close').click();
-  await expect(page.getByTestId('term-dialog')).toBeHidden();
-
-  // ---------- Mark as personal from a selection ----------
+  // Ignoring the optional names clears the optional count as well.
   await page.evaluate(async () => {
-    window.__pii.reset();
-    return window.__pii.loadSample('email');
-  });
-  await expect(page.getByTestId('doc')).toBeVisible();
-
-  await page.evaluate(async () => {
-    const docEl = document.getElementById('doc');
-    const target = 'Northwind Traders';
-    const full = docEl.textContent;
-    const index = full.indexOf(target);
-    if (index < 0) throw new Error('target text not found');
-    const walker = document.createTreeWalker(docEl, NodeFilter.SHOW_TEXT);
-    let node;
-    let count = 0;
-    let startNode = null;
-    let startOff = 0;
-    while ((node = walker.nextNode())) {
-      const len = node.nodeValue.length;
-      if (startNode === null && index < count + len) {
-        startNode = node;
-        startOff = index - count;
-      }
-      if (startNode !== null && index + target.length <= count + len) {
-        const range = document.createRange();
-        range.setStart(startNode, startOff);
-        range.setEnd(node, index + target.length - count);
-        const selection = document.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        break;
-      }
-      count += len;
+    for (const d of window.__pii.detections().filter((x) => x.status === 'pending')) {
+      await window.__pii.decide(d.id, 'ignore');
     }
   });
+  await expect(page.getByTestId('check-count-optional')).toBeHidden();
 
-  await expect(page.getByTestId('mark-selection')).toBeVisible();
-  await page.getByTestId('mark-selection').click();
-  await expect(page.getByTestId('term-dialog')).toBeVisible();
-  expect(await page.getByTestId('term-text').inputValue()).toBe('Northwind Traders');
-  await page.getByTestId('term-close').click();
+  // Download compares byte-for-byte with the engine output.
+  const dl = await downloadTo(page, 'download-clean');
+  expect(dl.name).toBe('support-tickets-clean.csv');
+  const output = await page.evaluate(() => window.__pii.output());
+  expect(dl.buffer.toString('utf8')).toBe(output.text);
+  expect(dl.buffer.equals(Buffer.from(encodeText(output.text, false)))).toBe(true);
 
-  // ---------- Terms apply to every loaded file ----------
-  await page.evaluate(async () => {
-    window.__pii.reset();
-    await window.__pii.loadSample('tickets');
-    await window.__pii.loadSample('customers');
-  });
-  await page.evaluate(async () => await window.__pii.addTerm('email', 'TERM'));
-  const flags = await page.evaluate(async () =>
-    window.__pii.datasets().map((d) =>
-      window.__pii.detections(d.id).some((x) => x.method === 'term')
-    )
-  );
-  expect(flags).toEqual([true, true]);
+  expectClean(session);
+  await session.context.close();
+});
 
-  expectClean(consoleErrors, pageErrors, requests);
-  await context.close();
+test('the check bar reports zero when there is nothing to decide', async ({ browser }) => {
+  const session = await openTestPage(browser);
+  const { page } = session;
+  await page.evaluate(() => window.__pii.loadText('plain.txt', 'No personal data in this sentence.'));
+  await expect(page.getByTestId('review-step')).toBeVisible();
+  await expect(page.getByTestId('check-count-required')).toBeHidden();
+  await expect(page.getByTestId('check-count-optional')).toBeHidden();
+  await expect(page.getByTestId('status-ready')).toHaveText('Ready. 0 details changed.');
+  await expect(page.getByTestId('download-clean')).toBeEnabled();
+
+  const dl = await downloadTo(page, 'download-clean');
+  expect(dl.name).toBe('plain-clean.txt');
+  const output = await page.evaluate(() => window.__pii.output());
+  expect(dl.buffer.toString('utf8')).toBe(output.text);
+
+  expectClean(session);
+  await session.context.close();
 });

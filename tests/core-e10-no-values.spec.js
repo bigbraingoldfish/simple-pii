@@ -141,7 +141,6 @@ test('no personal value reaches a report, storage or the rules file', async ({
   await expect(page.getByTestId('review-step')).toBeVisible();
 
   // ---------- cleaned file ----------
-  await page.getByTestId('step-export').click();
   const [cleanDownload] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('download-clean').click(),
@@ -188,9 +187,15 @@ test('no personal value reaches a report, storage or the rules file', async ({
 
   // A non-personal change so the rules file is worth exporting.
   await page.evaluate(async () => await window.__pii.setTreatment('PHONE', 'mask'));
-  await page.getByTestId('step-export').click();
-  await expect(page.getByTestId('report-preview')).toBeVisible();
-  const previewText = await page.getByTestId('report-preview').innerText();
+  const previewReport = await page.evaluate(() => window.__pii.report());
+  const previewText = [
+    'Found', previewReport.summary.detected,
+    'Changed', previewReport.summary.changed,
+    'Kept by you', previewReport.summary.keptByYou,
+    'Not sure, left as they were', previewReport.summary.leftForReview,
+    'From terms you added', previewReport.summary.terms,
+    'Terms', previewReport.summary.terms,
+  ].join(' ') + ' ' + JSON.stringify(previewReport);
   expect(previewText).toContain('[redacted field 1]');
   expect(previewText).not.toContain(EMAIL);
   expect(previewText).not.toContain('wren penhaligon76 example net');

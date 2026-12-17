@@ -246,7 +246,7 @@ async function closeIfOpen(page, testId) {
 // Load a sample through the UI and wait until its review is on screen.
 async function loadSampleThroughUi(page, key, fileName) {
   await page.getByTestId('nav-clean').click();
-  await page.getByTestId('step-add').click();
+  await page.getByTestId('add-another').click();
   await page.getByTestId('sample-' + key).click();
   await expect(page.getByTestId('review-step')).toBeVisible();
   await expect(page.locator('#file-bar-name')).toHaveText(fileName);
@@ -355,8 +355,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     }
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    await page.getByTestId('step-export').click();
-    await expect(page.getByTestId('export-step')).toBeVisible();
+    await expect(page.getByTestId('action-bar')).toBeVisible();
     expectAccessible(await page.evaluate(collectViolations), 'Export step');
 
     await page.getByTestId('nav-restore').click();
@@ -375,7 +374,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     // Back to the tickets review before deciding on its findings.
     await page.getByTestId('nav-clean').click();
     if (!(await page.getByTestId('review-step').isVisible())) {
-      await page.getByTestId('step-review').click();
+      await page.locator('[data-testid="file-item"][aria-current="true"]').click();
     }
     await page.getByTestId('check-open').click();
     const firstItem = page.getByTestId('check-item').first();
@@ -385,14 +384,12 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     await page.keyboard.press('n');
     await expect(page.getByTestId('check-snippet').first()).toHaveText('Austin');
     await page.keyboard.press('n');
-    await expect(page.getByTestId('check-badge')).toBeHidden();
+    await expect(page.getByTestId('status-blocked')).toBeHidden();
     await page.getByTestId('check-close').click();
 
     // ---------- Part B: export the tickets ----------
-    await page.getByTestId('step-export').click();
-    await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
+    await expect(page.getByTestId('status-blocked')).toBeHidden();
     await expect(page.getByTestId('download-clean')).toBeEnabled();
-    await expect(page.getByTestId('download-report-json')).toBeEnabled();
     await page.setViewportSize({ width: 900, height: 800 });
     await expectNoSidewaysScroll(page, 'Export at 900x800');
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -431,8 +428,7 @@ test('every sample is loaded, decided, exported, and restored through the UI alo
     for (const sample of rest) {
       const reportName = sample.file.replace(/\.[^.]+$/, '-report.json');
       await loadSampleThroughUi(page, sample.key, sample.file);
-      await page.getByTestId('step-export').click();
-      await expect(page.getByTestId('export-blocked-reason')).toBeHidden();
+      await expect(page.getByTestId('status-blocked')).toBeHidden();
       const clean = await downloadTo(
         page,
         'download-clean',
