@@ -413,7 +413,7 @@ function renderToolbar(entry) {
       id: 'go-export',
       'data-testid': 'go-export',
       type: 'button',
-      class: 'button-primary',
+      class: 'btn btn-primary',
       'aria-label': decideCount > 0 ? goLabel + ', then export' : 'Next: Export',
       onclick: () => {
         const n = mustDecideCount(entry);
@@ -433,7 +433,7 @@ function renderToolbar(entry) {
       id: 'skip-to-table',
       'data-testid': 'skip-to-table',
       type: 'button',
-      class: 'skip-to-table',
+      class: 'skip-to-table btn btn-quiet',
       hidden: !isTable,
       onclick: () => {
         const grid = document.getElementById('grid');
@@ -447,7 +447,7 @@ function renderToolbar(entry) {
 
   return h('div', { id: 'review-toolbar', 'data-testid': 'review-toolbar', class: 'review-toolbar' }, [
     skipToTable,
-    h('div', { class: 'view-group', role: 'group', 'aria-label': 'View' }, [
+    h('div', { class: 'view-group seg', role: 'group', 'aria-label': 'View' }, [
       original,
       clean,
       isDoc ? split : null,
@@ -471,6 +471,7 @@ function renderPager(total, { disabled = false } = {}) {
       id: 'page-prev',
       'data-testid': 'page-prev',
       type: 'button',
+      class: 'btn btn-quiet',
       disabled: disabled || page <= 1,
       onclick: () => {
         state.page = Math.max(1, state.page - 1);
@@ -486,6 +487,7 @@ function renderPager(total, { disabled = false } = {}) {
       id: 'page-next',
       'data-testid': 'page-next',
       type: 'button',
+      class: 'btn btn-quiet',
       disabled: disabled || page >= maxPage,
       onclick: () => {
         state.page = Math.min(maxPage, state.page + 1);
@@ -752,7 +754,7 @@ export function renderReviewStep(entry, refresh) {
       id: 'panel-toggle-findings',
       'data-testid': 'panel-toggle-findings',
       type: 'button',
-      class: 'panel-toggle',
+      class: 'panel-toggle btn btn-quiet',
       'aria-expanded': 'false',
       'aria-controls': 'findings-panel-body',
       onclick: () => togglePanel('findings'),
@@ -767,7 +769,7 @@ export function renderReviewStep(entry, refresh) {
           id: 'panel-toggle-columns',
           'data-testid': 'panel-toggle-columns',
           type: 'button',
-          class: 'panel-toggle',
+          class: 'panel-toggle btn btn-quiet',
           'aria-expanded': 'false',
           'aria-controls': 'columns-panel-body',
           onclick: () => togglePanel('columns'),

@@ -90,10 +90,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px 10px;
+  padding: 0 10px;
   color: var(--ink-2);
   font-size: 13px;
   font-family: inherit;
@@ -101,30 +98,18 @@ body {
 }
 
 #theme-toggle {
-  width: 32px;
-  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 6px;
   margin-left: 8px;
-  color: var(--ink-2);
   cursor: pointer;
 }
 
 #settings-open {
-  width: 32px;
-  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 6px;
   margin-left: 8px;
-  color: var(--ink-2);
   cursor: pointer;
 }
 
@@ -251,7 +236,7 @@ body {
 
 .file-item[aria-current="true"] {
   background: var(--raised);
-  border-color: var(--line);
+  border-color: var(--edge);
   border-left: 4px solid var(--tok);
 }
 
@@ -280,6 +265,8 @@ body {
   order: 2;
 }
 
+.file-item .file-remove { margin-left: auto; }
+
 .file-item .file-size {
   white-space: nowrap;
   color: var(--muted);
@@ -288,12 +275,6 @@ body {
 
 .file-remove {
   flex: none;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--muted);
   cursor: pointer;
 }
 
@@ -314,10 +295,8 @@ body {
 }
 
 #stepper button {
-  height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--edge);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -325,8 +304,8 @@ body {
 }
 
 #stepper button[aria-current="step"] {
-  background: var(--tok);
-  border-color: var(--tok);
+  background: var(--ink);
+  border-color: var(--edge);
   color: var(--surface);
 }
 
@@ -395,7 +374,7 @@ body {
   flex-direction: column;
   gap: 4px;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
@@ -484,10 +463,6 @@ body {
 #paste-text {
   width: 100%;
   min-height: 120px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 13px;
@@ -495,10 +470,6 @@ body {
 
 #paste-name {
   width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   font: inherit;
 }
@@ -511,12 +482,7 @@ body {
 }
 
 .dialog button {
-  height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
@@ -527,8 +493,8 @@ body {
 }
 
 #notice-ack {
-  background: var(--tok);
-  border-color: var(--tok);
+  background: var(--ink);
+  border-color: var(--ink);
   color: var(--surface);
 }
 
@@ -560,11 +526,7 @@ body {
 }
 
 #scan-cancel {
-  height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   font: inherit;
   cursor: pointer;
@@ -633,11 +595,6 @@ body {
 .panel-toggle {
   font: inherit;
   font-size: 13px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  padding: 4px 10px;
   cursor: pointer;
 }
 
@@ -833,13 +790,13 @@ body {
 .view-group button {
   background: var(--surface);
   color: var(--ink-2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
 }
 
 .view-group button[aria-pressed='true'] {
-  background: var(--tok);
+  background: var(--ink);
   color: var(--surface);
-  border-color: var(--tok);
+  border-color: var(--edge);
 }
 
 .det-popover {
@@ -871,19 +828,14 @@ body {
 }
 
 .det-popover button {
-  border: 1px solid var(--line);
-  background: var(--raised);
-  color: var(--ink);
-  border-radius: 6px;
-  padding: 4px 10px;
   font: inherit;
   cursor: pointer;
 }
 
 .det-popover button[data-testid='det-apply'] {
-  background: var(--tok);
+  background: var(--ink);
   color: var(--surface);
-  border-color: var(--tok);
+  border-color: var(--ink);
 }
 
 .type-row {
@@ -922,9 +874,6 @@ body {
 .treatment-select {
   font: inherit;
   font-size: 13px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   padding: 2px 4px;
   min-width: 96px;
@@ -935,11 +884,6 @@ body {
 .column-mode {
   font: inherit;
   font-size: 13px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  padding: 2px 4px;
   min-width: 0;
   width: 190px;
   max-width: none;
@@ -1082,6 +1026,7 @@ body {
 
 .check-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
@@ -1090,11 +1035,6 @@ body {
 #check-open,
 #term-open,
 #export-open-check {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
 }
 
@@ -1153,10 +1093,6 @@ body {
 
 #check-close {
   padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
 }
 
@@ -1251,10 +1187,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: center;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
   font-family: inherit;
 }
 
@@ -1295,11 +1227,6 @@ body {
 .mark-selection {
   position: fixed;
   z-index: 45;
-  background: var(--tok);
-  color: var(--surface);
-  border: 1px solid var(--tok);
-  border-radius: 6px;
-  padding: 6px 10px;
   font-size: 13px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
@@ -1338,11 +1265,6 @@ body {
 
 .term-item .term-remove {
   margin-left: auto;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
 }
 
@@ -1357,50 +1279,39 @@ body {
   font-weight: 600;
 }
 
-.button-primary {
-  background: var(--tok);
-  border-color: var(--tok);
+.btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
   color: var(--surface);
   font-weight: 600;
   cursor: pointer;
 }
 
-.button-primary[disabled] {
+.btn-primary[disabled] {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.button-secondary {
+.btn-secondary {
   background: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 12px;
+  border: 1px solid var(--edge);
   font: inherit;
   cursor: pointer;
 }
 
-.button-secondary:hover {
+.btn-secondary:hover {
   background: var(--raised);
 }
 
-.button-secondary:focus-visible {
+.btn-secondary:focus-visible {
   outline: 2px solid var(--tok);
   outline-offset: 2px;
 }
 
-.button-secondary[disabled] {
+.btn-secondary[disabled] {
   color: var(--muted);
   cursor: not-allowed;
-}
-
-#go-export.button-primary,
-.export-primary-actions .button-primary {
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 6px;
-  border: 1px solid var(--tok);
-  font: inherit;
 }
 
 .export-primary-actions {
@@ -1411,19 +1322,13 @@ body {
 }
 
 .export-primary-actions button {
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
 
-.export-primary-actions .button-primary {
-  background: var(--tok);
-  border-color: var(--tok);
+.export-primary-actions .btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
   color: var(--surface);
 }
 
@@ -1457,12 +1362,7 @@ body {
 }
 
 #export-details-toggle {
-  height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
@@ -1488,10 +1388,6 @@ body {
 #term-text {
   display: block;
   width: 100%;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -1500,10 +1396,6 @@ body {
 #term-type {
   display: block;
   width: 100%;
-  padding: 7px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -1519,7 +1411,7 @@ body {
 
 #term-add {
   background: var(--tok);
-  border-color: var(--tok);
+  border-color: var(--edge);
   color: var(--surface);
 }
 
@@ -1661,11 +1553,6 @@ body {
 }
 
 .export-actions button {
-  padding: 8px 14px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
 }
 
@@ -1695,7 +1582,6 @@ body {
 .toast-undo {
   padding: 2px 10px;
   border: 1px solid currentColor;
-  border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1709,7 +1595,7 @@ body {
 
 #confirm-ok {
   background: var(--tok);
-  border-color: var(--tok);
+  border-color: var(--edge);
   color: var(--surface);
   font-weight: 600;
 }
@@ -1814,10 +1700,6 @@ body {
   width: 100%;
   min-height: 140px;
   margin: 4px 0 8px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 13px;
@@ -1831,9 +1713,6 @@ body {
 }
 
 .restore-actions button {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 6px;
   font: inherit;
   cursor: pointer;
 }
@@ -1841,12 +1720,6 @@ body {
 .restore-actions button[disabled] {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-#restore-run {
-  background: var(--tok);
-  border: 1px solid var(--tok);
-  color: var(--surface);
 }
 
 .restore-output {
@@ -1919,10 +1792,6 @@ body {
 #key-file,
 #key-pass {
   width: 100%;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
 }
 
 #key-dialog label {
@@ -1935,10 +1804,6 @@ body {
 #key-dialog input {
   display: block;
   width: 100%;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -1958,12 +1823,7 @@ body {
 
 #key-unlock {
   margin-top: 8px;
-  height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
@@ -2083,20 +1943,15 @@ body {
 #privacy-test,
 #tour-next,
 #tour-skip {
-  height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
 
 #tour-next {
-  background: var(--tok);
+  background: var(--ink);
   color: var(--surface);
-  border-color: var(--tok);
+  border-color: var(--ink);
 }
 
 .tour {
@@ -2150,3 +2005,59 @@ body {
   inset: 0;
   z-index: 130;
 }
+
+
+/* ---------- UI-E16: shared control system ---------- */
+button, input, select, textarea { font-family: inherit; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-family: inherit; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover { background: var(--raised); }
+.btn-primary { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.btn-primary:hover { background: var(--ink); opacity: 0.9; }
+.btn-secondary { background: var(--surface); border-color: var(--edge); color: var(--ink); }
+.btn-quiet { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn-quiet:hover { background: transparent; text-decoration: underline; text-underline-offset: 2px; }
+.btn-lg { height: 44px; padding: 0 16px; font-size: 15px; }
+.btn-sm { height: 36px; padding: 0 8px; font-size: 13px; }
+.btn-icon { width: 36px; padding: 0; }
+.btn[disabled], .field[disabled] { opacity: 0.5; cursor: not-allowed; }
+.field { font: inherit; font-family: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; min-height: 36px; padding: 0 10px; }
+textarea.field { padding: 8px 10px; min-height: 72px; line-height: 1.45; }
+select.field { appearance: none; padding-right: 30px; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 8px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235F6675' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+:root[data-theme="dark"] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239AA3B2' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+input[type='checkbox'], input[type='radio'] { accent-color: var(--ink); }
+.seg { display: inline-flex; align-items: stretch; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg > button { border: 1px solid var(--edge); border-radius: 0; margin: 0; box-shadow: none; }
+.seg > button + button { margin-left: -1px; }
+.seg > button[aria-pressed='true'] { background: var(--ink); color: var(--surface); border-color: var(--edge); box-shadow: 0 1px 0 rgba(0,0,0,0.18); }
+:focus-visible { outline: 2px solid var(--tok); outline-offset: 2px; }
+
+/* ---------- UI-E16: responsive header and overflow ---------- */
+#theme-toggle, #settings-open { width: 36px; height: 36px; }
+#theme-toggle svg, #settings-open svg { width: 20px; height: 20px; }
+#nav-menu { display: none; }
+@media (max-width: 899.98px) {
+  #privacy-badge span { display: none; }
+  #privacy-badge { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 10px; }
+}
+@media (max-width: 759.98px) {
+  .app-header { gap: 8px; padding: 0 12px; }
+  .app-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #nav-menu { display: inline-flex; }
+  #main-nav { display: none; }
+  .app-header.nav-open #main-nav { display: flex; position: absolute; top: 56px; right: 12px; flex-direction: column; gap: 4px; padding: 8px; background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; z-index: 60; max-width: calc(100vw - 24px); }
+  .screen { padding: 12px; }
+  .clean-layout { padding: 0; }
+  .review-toolbar, #file-bar, .file-bar { flex-wrap: wrap; }
+  .app-footer { padding: 12px; }
+}
+@media (min-width: 760px) {
+  #nav-menu { display: none; }
+}
+.clean-main, .file-bar, .file-bar-name, .review-toolbar, .review-body, .grid-wrap, .doc-pane, .findings-panel, .columns-panel { min-width: 0; }
+.file-name, .file-bar, .det-row, .toast, .app-footer { overflow-wrap: anywhere; }
+.grid-wrap { max-width: 100%; }
+
+/* UI-E16: keep card-shaped buttons as cards */
+.sample-card.btn { display: flex; flex-direction: column; align-items: stretch; gap: 4px; height: auto; white-space: normal; padding: 12px; border-radius: 8px; }
+#privacy-badge { width: auto; }
+@media (max-width: 899.98px) { #privacy-badge { width: 36px; } }

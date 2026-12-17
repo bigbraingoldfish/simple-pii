@@ -126,7 +126,7 @@ test('a broken file explains itself where it was dropped; pickers are styled', a
   await expect(error).toHaveAttribute('role', 'alert');
   await expect(error).toContainText('on line');
   await expect(error).not.toContainText('column');
-  await expect(page.getByTestId('open-as-text')).toHaveClass(/button-secondary/);
+  await expect(page.getByTestId('open-as-text')).toHaveClass(/btn-secondary/);
 
   const dzBox = await page.getByTestId('dropzone').boundingBox();
   const errBox = await error.boundingBox();

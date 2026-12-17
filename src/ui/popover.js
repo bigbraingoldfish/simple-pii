@@ -134,6 +134,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
         {
           type: 'button',
           'data-testid': 'det-apply',
+          class: 'btn btn-primary',
           onclick: async () => {
             if (entry) {
               const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
@@ -154,6 +155,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
       {
         type: 'button',
         'data-testid': 'det-ignore',
+        class: 'btn btn-secondary',
         onclick: async () => {
           if (entry) {
             const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
@@ -173,6 +175,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
       {
         type: 'button',
         'data-testid': 'det-ignore-all',
+        class: 'btn btn-secondary',
         onclick: async () => {
           if (entry) {
             const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
@@ -192,6 +195,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
       {
         type: 'button',
         'data-testid': 'det-close',
+        class: 'btn btn-quiet btn-icon',
         onclick: () => closeDetectionPopover(),
       },
       ['Close']

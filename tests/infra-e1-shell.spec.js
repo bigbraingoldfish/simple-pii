@@ -177,7 +177,7 @@ test('shell loads with no network and no console errors', async ({ browser }) =>
 
   await expect(page.getByTestId('app-name')).toHaveText('Simple PII');
   await expect(page.getByTestId('privacy-badge')).toContainText(
-    'Offline \u00b7 nothing leaves this tab'
+    'Works offline. Nothing leaves this tab.'
   );
   const footer = await page.getByTestId('app-footer').textContent();
   expect(footer).toContain('Simple PII 1.0.0');

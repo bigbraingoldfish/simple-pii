@@ -277,7 +277,7 @@ export function refresh() {
     const remove = h(
       'button',
       {
-        class: 'file-remove',
+        class: 'file-remove btn btn-quiet btn-icon',
         'data-testid': 'file-remove',
         type: 'button',
         'aria-label': 'Remove ' + ds.name,

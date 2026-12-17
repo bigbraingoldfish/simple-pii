@@ -1021,7 +1021,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e15-tokens.spec.js`, expect exit code 0; the test checks the fonts and CSP in the build, loads both faces in the page, and checks every token and contrast pair in both themes.
   - **If this fails, the user sees:** Fallback fonts, unreadable highlights, or text that is too faint in one theme.
 
-- [ ] `UI-E16` | HIGH | One button system, segmented controls, styled fields, redrawn icons, and a header that fits a phone (branch: `phase/ui-e16`)
+- [x] `UI-E16` | HIGH | One button system, segmented controls, styled fields, redrawn icons, and a header that fits a phone (branch: `phase/ui-e16`)
 
   > Test: Open the page at 1440 and 390 wide in both themes and confirm every button and control uses the new styles, the theme icon is a sun or a moon, and nothing scrolls sideways.
 

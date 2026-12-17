@@ -32,7 +32,7 @@ export function showToast(message, options = {}) {
       h(
         'button',
         {
-          class: 'toast-undo',
+          class: 'toast-undo btn btn-quiet',
           'data-testid': 'toast-undo',
           type: 'button',
           onclick: () => {

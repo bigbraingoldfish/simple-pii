@@ -21,6 +21,7 @@ function build() {
       id: 'confirm-cancel',
       'data-testid': 'confirm-cancel',
       type: 'button',
+      class: 'btn btn-secondary',
       onclick: () => closeConfirm(false),
     },
     ['Cancel']
@@ -31,6 +32,7 @@ function build() {
       id: 'confirm-ok',
       'data-testid': 'confirm-ok',
       type: 'button',
+      class: 'btn btn-primary',
       onclick: () => closeConfirm(true),
     },
     ['OK']

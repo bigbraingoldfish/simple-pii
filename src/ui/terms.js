@@ -67,7 +67,7 @@ export function syncTermList() {
         h(
           'button',
           {
-            class: 'term-remove',
+            class: 'term-remove btn btn-quiet',
             'data-testid': 'term-remove',
             type: 'button',
             'aria-label': 'Remove term ' + term.text,
@@ -132,6 +132,7 @@ export function mountTermDialog(options = {}) {
       id: 'term-add',
       'data-testid': 'term-add',
       type: 'button',
+      class: 'btn btn-primary',
       disabled: true,
       onclick: async () => {
         const text = textInput.value.trim();
@@ -179,6 +180,7 @@ export function mountTermDialog(options = {}) {
               id: 'term-close',
               'data-testid': 'term-close',
               type: 'button',
+              class: 'btn btn-secondary',
               onclick: () => closeTermDialog(),
             },
             ['Close']
@@ -269,7 +271,7 @@ export function mountSelectionButton() {
       id: 'mark-selection',
       'data-testid': 'mark-selection',
       type: 'button',
-      class: 'mark-selection',
+      class: 'mark-selection btn btn-quiet',
       hidden: true,
       onmousedown: (e) => e.preventDefault(),
       onclick: () => {

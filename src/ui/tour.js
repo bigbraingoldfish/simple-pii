@@ -192,12 +192,14 @@ export function maybeStartTour() {
     id: 'tour-skip',
     'data-testid': 'tour-skip',
     type: 'button',
+    class: 'btn btn-quiet',
     text: 'Skip tour',
   });
   const next = h('button', {
     id: 'tour-next',
     'data-testid': 'tour-next',
     type: 'button',
+    class: 'btn btn-quiet',
     text: 'Next',
   });
 
