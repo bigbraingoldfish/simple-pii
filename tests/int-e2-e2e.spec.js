@@ -175,13 +175,13 @@ async function contrastTokens(page) {
     const read = (name) => cs.getPropertyValue(name).trim();
     return {
       theme: document.documentElement.dataset.theme,
-      text: read('--text'),
-      bg: read('--bg'),
+      text: read('--ink'),
+      bg: read('--paper'),
       surface: read('--surface'),
-      text2: read('--text-2'),
+      text2: read('--ink-2'),
       muted: read('--muted'),
-      accent: read('--accent'),
-      accentText: read('--accent-text'),
+      accent: read('--tok'),
+      accentText: read('--surface'),
     };
   });
 }

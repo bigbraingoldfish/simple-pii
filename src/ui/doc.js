@@ -11,11 +11,6 @@ function catalogEntry(type) {
   return R.byType.get(type) || null;
 }
 
-function typeColor(type) {
-  const entry = catalogEntry(type);
-  return entry && entry.color ? entry.color : '#888888';
-}
-
 // Map decoded string character index -> absolute text offset.
 export function literalOffsetMap(text, lit) {
   const raw = text.slice(lit.start, lit.end);
@@ -136,7 +131,6 @@ export function renderDocPane(entry, { clean = false, testid = 'doc', onOpen = n
             class: 'out',
             'data-testid': 'out',
             'data-type': det.type,
-            style: { '--hl': typeColor(det.type) },
           },
           [replacementFor(det, treatment, R)]
         )

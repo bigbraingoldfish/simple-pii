@@ -22,11 +22,6 @@ function catalogEntry(type) {
   return R.byType.get(type) || null;
 }
 
-function typeColor(type) {
-  const entry = catalogEntry(type);
-  return entry && entry.color ? entry.color : '#888888';
-}
-
 function typeLabel(type) {
   const entry = catalogEntry(type);
   return entry && entry.label ? entry.label : String(type);
@@ -218,7 +213,6 @@ export function renderFindingsPanel(entry) {
       [
         h('span', {
           class: 'type-dot',
-          style: { 'background-color': typeColor(cat.type) },
         }),
         h('span', { class: 'type-label', text: cat.label }),
         h('span', {
@@ -541,7 +535,6 @@ function appendSegments(td, value, dets, clean) {
               class: 'out',
               'data-testid': 'out',
               'data-type': d.type,
-              style: { '--hl': typeColor(d.type) },
             },
             [replacementFor(d, treatment, R)]
           )
@@ -575,7 +568,6 @@ export function makeMark(det, { text = null, onOpen = null } = {}) {
       role: 'button',
       'aria-label': typeLabel(det.type) + ', ' + confidenceLabel(det.confidence) + ' confidence',
       title: (det.label || typeLabel(det.type)) + ' \u00b7 ' + det.confidence + ' confidence',
-      style: { '--hl': typeColor(det.type) },
     },
     [body]
   );

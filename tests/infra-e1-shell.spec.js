@@ -24,18 +24,20 @@ const ESBUILD_OPTIONS = {
 };
 
 const TOKENS = [
-  ['--bg', '#f6f7f9', '#0e1116'],
-  ['--surface', '#ffffff', '#161a21'],
-  ['--surface-2', '#f0f2f5', '#1d222b'],
-  ['--border', '#d8dde4', '#2b323d'],
-  ['--text', '#18202b', '#e8ebf0'],
-  ['--text-2', '#3d4757', '#c3cad5'],
-  ['--muted', '#5b6677', '#9aa4b4'],
-  ['--accent', '#3451c7', '#8ea2ff'],
-  ['--accent-text', '#ffffff', '#0e1116'],
-  ['--danger', '#b42318', '#ff8a80'],
-  ['--warn', '#9a5b00', '#ffb86b'],
-  ['--ok', '#237a3b', '#7ad694'],
+  ['--paper', '#F3F4F1', '#101319'],
+  ['--surface', '#FFFFFF', '#171B23'],
+  ['--raised', '#F7F8F6', '#1C212B'],
+  ['--ink', '#172033', '#E9ECF1'],
+  ['--ink-2', '#4B5567', '#B4BCC9'],
+  ['--muted', '#5F6675', '#9AA3B2'],
+  ['--line', '#D9DCE1', '#2A303C'],
+  ['--edge', '#808894', '#6B7486'],
+  ['--mark', '#FFE36E', '#5C4B0E'],
+  ['--tok-bg', '#E4EAFF', '#1F2B55'],
+  ['--tok', '#233A8B', '#C3CEFF'],
+  ['--safe', '#17734F', '#5ED39E'],
+  ['--attn', '#B4361A', '#FF8A65'],
+  ['--attn-bg', '#FDF1EC', '#2A1A14'],
 ];
 
 function buildOnce(outDir) {
