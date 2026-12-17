@@ -680,6 +680,104 @@ Added 2026-12-10 from the independent review of the finished build (`R-01` to `R
 | CR2-4 | Restore is byte-identical: byte order marks, JSON escapes and JSON number types survive. | CORE-E11 | R-09, R-10 |
 | CR2-5 | Columns that share a name are labelled apart; header-only files load as empty; non-text bytes are refused whatever the extension; restore keys are validated before key derivation; the build check no longer rewrites `dist/`. | CORE-E12 | R-08, R-13, R-15, R-16 |
 | CR2-6 | Round check: a seeded leak test across every kind of file finds no planted value of a covered type in any output, report, storage or rules file, changes no decoy, and restores every file byte for byte. | INT-E4 | all |
+## Redesign Round 3: one screen, the data first
+
+Added 2026-12-15 after three independent audits of the build that finished Cleanup Round 2: a first-time operations user, an expert heuristic and accessibility review, and a functional test of every workflow (`audits/` beside this file in the hand-off folder). The engine works and its outputs are correct, but the page buries them: at 1440 × 900 the data starts about 1,300 px down, 28 native dropdowns come before the first decision, the free-text column sits off-screen, Export shows warnings instead of the result, and the screens contradict each other on counts. The functional test also found four defects that can put a real value where it should not be (`F-01`, `F-02`, `F-04`, `F-08`).
+
+This round fixes those defects first, then rebuilds the page around one idea: **the person's data is the screen, and every control orbits it.** The reference design is in `design/`: `design/ref/*.html` are static, self-contained pages of each screen and `design/ref/*.png` their screenshots. Where this section and an earlier section of this document disagree about the look, a layout, a label or a screen's structure, this section wins; where a label in `design/ref/` differs from this section or a phase's Exit Criteria, the text here wins. Everything else still holds: one offline page, no network requests, no personal values at rest, the shipped `fixtures/` folder unchanged, and cleaned output and reports byte-identical to Cleanup Round 2's for the same input and settings. Placeholder issuance and numbering do not change. Giving one person one placeholder (a first name alone linked to the full name in the same record) would change the pinned reference values, so it waits for an owner fixtures update and is not in this round.
+
+### What changes, in one view
+
+| Today | After this round |
+|---|---|
+| A blocking legal modal on first visit, then a five-step tour | An inline "Before you start" card on the start screen until "I understand"; no tour |
+| An empty "Your files" sidebar | A file switcher in the action bar once a file is loaded |
+| Three steps (Add data, Review, Export) | Two views: Start, then one workspace. Download lives in the action bar |
+| 17 treatment dropdowns and an 11-row column panel above the data | A left rail: one line per type, a segmented choice on the open row, columns behind "Column settings" |
+| A Check these drawer that shows the value alone | A "needs you" card above the data with the sentence around the value |
+| The table at 1,300 px down, cut off at Subject | The table under the action bar, the columns with findings first, free text given room |
+| Export: disclaimers, a stats table, no preview | Download from the workspace, then a "Saved" panel with three short checks and the restore key |
+| Restore: two primaries, a contradictory source line | Two live panes, one named source, unrecognised placeholders called out |
+| System font, native controls, 8 control heights | IBM Plex Sans and Plex Mono, one button system, two control heights |
+
+### Visual system
+
+**Type.** IBM Plex Sans for everything, IBM Plex Mono for placeholders, masked values and code. The five WOFF2 files in `design/fonts/` (Sans 400, 500, 600; Mono 400, 500; SIL Open Font License, `design/fonts/OFL.txt`) are copied to `src/fonts/` and inlined by `scripts/build.mjs` as `data:font/woff2;base64,…` `@font-face` sources, with fallbacks `system-ui, "Segoe UI", sans-serif` and `ui-monospace, Consolas, monospace`. The Content Security Policy is unchanged: it already allows `font-src data:`. Scale: 44 px / 600 start headline, 34 px / 600 page titles, 18 px / 600 section titles, 15 px / 400 body (line height 1.5), 14 px secondary, 13 px captions. No all-caps labels.
+
+**Tokens** on `:root[data-theme="light"]` and `:root[data-theme="dark"]`. They replace the Web UI section's table:
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--paper` | `#F3F4F1` | `#101319` | page background |
+| `--surface` | `#FFFFFF` | `#171B23` | cards, bars, table |
+| `--raised` | `#F7F8F6` | `#1C212B` | table header, pressed segments |
+| `--ink` | `#172033` | `#E9ECF1` | text, primary button fill |
+| `--ink-2` | `#4B5567` | `#B4BCC9` | secondary text |
+| `--muted` | `#5F6675` | `#9AA3B2` | captions |
+| `--line` | `#D9DCE1` | `#2A303C` | dividers and card edges only |
+| `--edge` | `#808894` | `#6B7486` | the edge of every control |
+| `--mark` | `#FFE36E` | `#5C4B0E` | a found value in the Original view; its text is `--ink` in light and `#FFE89A` in dark |
+| `--tok-bg` / `--tok` | `#E4EAFF` / `#233A8B` | `#1F2B55` / `#C3CEFF` | placeholder and masked-value chips |
+| `--safe` | `#17734F` | `#5ED39E` | ready states |
+| `--attn` / `--attn-bg` | `#B4361A` / `#FDF1EC` | `#FF8A65` / `#2A1A14` | anything that needs the person |
+
+These pairs reach 4.5:1 in both themes: `--ink`, `--ink-2` and `--muted` on `--paper`, `--surface` and `--raised`; `--tok` on `--tok-bg`; `--attn` on `--attn-bg` and `--surface`; `--safe` on `--surface` and `--paper`; mark text on `--mark`. `--edge` reaches 3:1 on `--surface` and `--paper`. A found value is `--mark` and a changed value a `--tok` chip; the type is always in words (the chip text, the rail, or the popover), never colour alone. Catalog colours are no longer used.
+
+**Components.** One button with three looks: primary (`--ink` fill, `--surface` text), secondary (`--surface` fill, `--edge` border), quiet (no fill or border, underline on hover). Two heights: 44 px for actions, 36 px for compact controls; 10 px radius on buttons and cards, 8 px on segments and chips. A segmented control (a `role="group"` of buttons with `aria-pressed`) replaces every select with four options or fewer. Other selects are styled (`appearance: none`, `--edge` border, a drawn chevron); checkboxes keep the native box with `accent-color: var(--ink)`. Focus ring: 2 px `--tok` outline at 2 px offset on everything focusable. Icons are inline stroke SVG at 18 to 20 px: a recognisable gear, and a sun with rays (not a dot). No gradients, no shadows except the pressed segment's 1 px shadow, no animation except a 150 ms fade when the needs-you card changes (none under `prefers-reduced-motion`).
+
+**Breakpoints.** Wide (≥ 1180 px): rail beside the preview. Medium (760 to 1179 px): the rail collapses to `rail-summary`, a full-width button above the preview reading `119 details found, 118 handled` (handled = found − must-decide), which opens the rail as a sheet. Narrow (< 760 px): the header's nav collapses into `nav-menu` (aria-label `Menu`), table rows become cards, and Download moves to a bar fixed to the bottom. Nothing scrolls sideways from 320 px up, except a wide table inside its own box at medium width.
+
+### Screens
+
+**Header** `app-header`: the logo mark (a rounded square with two bars, inline SVG) and `app-name` "Simple PII"; nav `nav-clean` "Clean a file", `nav-restore` "Put values back", `nav-about` "About and safety"; on the right `privacy-badge` (check icon and "Works offline. Nothing leaves this tab.", opens About at the privacy section), `theme-toggle` and `settings-open`. The footer text and `footer-work-link` do not change.
+
+**Start** (`screen-clean` with no file loaded; `add-step` stays its container): `start-headline` "Make a file safe to give to AI.", `start-sub` "Simple PII finds names, emails, card numbers and other personal details and swaps them out, right here in your browser. You check every change before you download.", `dropzone` ("Drop a file here", `choose-file` "Choose a file" primary, `paste-open` "Paste text instead" secondary, "CSV, TSV, JSON, JSON Lines or plain text, up to 25 MB"), "No file handy? Try one of ours:" and the four sample chips (`sample-tickets`, `sample-customers`, `sample-email`, `sample-chats`, each its name and kind), `load-error` under the drop zone (one line per file it could not load), `trust-strip`, and on a first visit `notice-card` ("Before you start", the short notice, `notice-what-link` "What it doesn't check", `notice-ack` "I understand"). At 1180 px and wider `demo-card` "What you get back" sits beside it, showing one sentence before and after. The notice no longer blocks the page; it stays until acknowledged, and a short form of it appears on the Saved panel. The tour is retired; `simple-pii:tour:v1` is no longer read or written.
+
+**Workspace** (`screen-clean` with a file loaded; `review-step` stays its container), top to bottom:
+
+- `action-bar`, sticky under the header: `file-switcher` (file icon, name, `24 rows`, chevron), which opens `file-menu` with each `file-item` (`file-remove`), `add-another` "Add another file", and `file-details` for the active file (kind, encoding, and for CSV and TSV `delimiter-select` and `header-toggle`); `view-switch`, a segmented control with `view-clean` "Cleaned" (the default) and `view-original` "Original", plus `view-split` "Side by side" for text and JSON; on the right `status-line` with either `status-blocked` (`1 item needs you before you download`, `--attn`) and `go-to-decision` "Go to it", or `status-ready` (`Ready. 117 details changed.`, `--safe`), then `copy-clean` "Copy text" and `download-clean` "Download cleaned file" (primary). While blocked, `download-clean` stays in place, disabled, with `aria-describedby` pointing at `status-blocked`.
+- `rail` (wide) or `rail-summary` (medium and narrow): `rail-intro` (`We found 119 personal details in 24 rows. Everything below is already handled with safe defaults.`), then `rail-people` "People and contact details": one `rail-type` row (`data-type`) per type with a catalog `prefix` that has findings, in catalog order, with the catalog label, count, and an example chip of its current result; one row open at a time, the open row showing `treatment-seg` with the type's allowed treatments (`aria-pressed` on the current one) and `treatment-note` for the current one. Then `rail-numbers` "Numbers and secrets" with the caption `These are never swapped for placeholders.` and one `rail-chip` (`data-type`) per type without a prefix that has findings, reading `<catalog label> <count>, masked` (or `removed`, `kept`); a chip whose type allows more than one treatment opens a `treatment-seg` with those, and one that allows only one does nothing. Then `rail-tools`: `term-open` "Add a word to always remove" with the hint "Or select any text in your data and choose Remove this.", and for CSV, TSV and JSON `columns-open` "Column settings", which opens `columns-sheet` with the existing column rows.
+- `preview`: first `needs-you` (below); then the file notes as lines (`file-warnings`, `language-warning`, `saved-choices-note`, `coverage-note`); then `preview-note` with `filter-changed` "Only rows with personal details", the column line (`Showing the 5 columns with personal details, plus Ticket ID.` and `show-all-columns` "Show all 11 columns"), and, when optional items exist, `optional-note` with the first value underlined and `check-optional` "Check 2 like this"; then the table or document, then the pager (`page-prev`, `page-info`, `page-next`).
+
+**Needs you** `needs-you` (`role="region"`, label "Needs your decision"), shown while anything must be decided, or while the person walks optional items: `needs-you-question` by type group (`Is this a card number?` for card, gift card and expiry; `Is this a bank number?` for IBAN, bank account and routing; `Is this a password or key?`; `Is this an ID number?` for SSN, NI and ID; `Is this a person's name?`; otherwise `Is this personal?`), `needs-you-context` (`Row 13, Description: "My card number 4111 1111 1111 1112 was declined again."`: the location in words and up to 60 characters either side, the value in a `<mark>`), `needs-you-reason` (the plain reason), `needs-you-progress` (`1 of 3`, hidden for one item), `decide-change` labelled with the type's current treatment as a verb (`Swap it`, `Mask it`, `Remove it`) and `decide-keep` "Keep it". Keys while focus is in the card: `c` changes, `k` keeps, Escape returns focus to the preview. After a decision the card shows the next undecided item in the same order, focus moves to its `decide-change`, and `decide-undo` "Undo" reverts that decision; after the last required item the card shows `needs-you-done` (`All decided. Your file is ready.`) with `decide-undo` still available, and focus moves to `download-clean`.
+
+**One count.** "Needs you" counts must-decide items only; "worth a look" counts optional low-confidence items. The status line, `needs-you-progress`, the rail and `__pii.canExport()` use the same numbers, and no screen says an item "still needs your decision" unless it blocks the download.
+
+**Preview.** The table shows the first column and the columns with at least one finding, in file order, and hides the rest behind `show-all-columns`; a free-text column (average value longer than 40 characters) gets at least 30 % of the width. Cells clamp to three lines. In the Cleaned view a changed value is a `--tok` chip (`data-testid="out"`, `data-type`); in the Original view a found value is a `--mark` highlight (`data-testid="hl"`) with the type in its `aria-label`. `grid` (and `doc`) is one Tab stop: Up and Down move between rows, Enter on a row opens `row-detail` (a sheet with every field in full, selectable for "Remove this"); Left and Right move between the `hl` or `out` values in the row, Enter on one opens `det-popover`; Escape returns focus to `grid`. JSON Lines show one record per block, pretty-printed with two spaces; each block parses to the same value as its line of the cleaned output. A chip never wraps away from its value.
+
+**Saved** (`done-panel` in `screen-clean`, shown after `download-clean`): `done-back` "Back to support-tickets.csv", `done-title` `Saved support-tickets-clean.csv`, `done-summary` (`117 personal details were changed and 2 were left as they were.`), `done-check` "Before you paste it" with three items (skim the free-text columns; what it doesn't look for, with `done-skips-link` "See everything it skips"; the work reminder, with "What to ask your team"), `done-key` "Want the real names back in the AI's answer?" (`This tab remembers what [NAME_1] stands for, and 69 more, until you close it.`), `save-key-open` "Save a restore key" (primary) and `done-restore` "Put values back now", and `download-report-md` "Download report" with `download-report-json` "JSON" beside it and the line "It lists what changed, never the values themselves." The full "What it doesn't check" list appears only on About; elsewhere links point to it.
+
+**Put values back** (`screen-restore`): `restore-heading` "Put real values back", the one-line explainer, `restore-source` (`Using 70 placeholders from support-tickets.csv, cleaned in this tab at 10:42.`), `restore-source-select` when the tab has more than one source, `restore-key-link` "Use a saved restore key instead" (opens `key-unlock-dialog` with `key-file`, `key-pass`, `key-unlock`, `key-status`, and `key-use` "Use this key"), then two panes: `restore-input` "The AI's answer" and `restore-output` "With real values", updated as the person types, with `restore-stats` (`6 filled, 1 not recognised`), `restore-unknown`, `restore-normalized`, `restore-mismatch`, `restore-collision`, `restore-copy` "Copy" (primary) and the warning `This text holds real personal details again. Handle it like the original.` Under the panes `restore-pick` "Restore a file", disabled with its reason until a source exists, and its own `restore-file-status`.
+
+### Rules for every phase in this round
+
+- Exact labels and `data-testid` names are the ones in this section and in the phase's Exit Criteria. Test ids not mentioned as removed keep their names and meaning.
+- Every change holds in light and dark, at 390, 1024, 1280 and 1440 px wide. `design/ref/` is the target look; a phase that builds a screen compares its own screenshot with the reference in its review, and `INT-E5` saves the full set.
+- A spec from an earlier round that asserts a label, layout, step, drawer or default this round replaces is rewritten in the same phase to assert the new one. No spec is deleted or skipped to make the suite pass, and no assertion about detection, cleaned output, reports, restore, storage or network requests is weakened.
+- New icons are inline SVG. The only new asset files are the five fonts and their licence. No new dependency.
+- Dates in file names come from the page's clock (`now` in test mode). No new `localStorage` key is added.
+- Test mode (`?test=1`) hides `notice-card`.
+
+| ID | Requirement | Phase | Audit |
+|---|---|---|---|
+| RD3-1 | Restore engine: only placeholders that appear in an output enter a source; replies are matched when the AI rewrote a placeholder, and flagged when they seem to come from another file. File restore stays exact. | CORE-E13 | F-08, first-time 5 |
+| RD3-2 | Restore sources: one per cleaned file that survives removing the file, plus unlocked keys, each labelled; never switched silently; collisions flagged. | CORE-E14 | F-02, F-04, first-time 1 |
+| RD3-3 | The language note looks only at free text. | CORE-E15 | first-time 6 |
+| RD3-4 | Every action after loading a 6 MB file answers within a second or shows progress with Cancel. | CORE-E16 | F-03, F-16 |
+| RD3-5 | Fonts and tokens. | UI-E15 | VS-1, A-3 |
+| RD3-6 | One button system, segmented controls, icons and the responsive header. | UI-E16 | VS-1 to VS-5, A-4, R-1 |
+| RD3-7 | The start screen, the inline notice, the tour retired. | UI-E17 | IA-4, IA-7, first-time 1, 2 |
+| RD3-8 | The steps, the Export step and go-export retired; Download in the action bar; the Saved panel's structure. | UI-E18 | IA-5, F-11 |
+| RD3-9 | The workspace layout: file switcher, view switch, status, rail placement, Cleaned by default, data above the fold. | UI-E19 | IA-1, IA-7 |
+| RD3-10 | The findings rail. | UI-E20 | VS-3, C-1, C-5 |
+| RD3-11 | Decisions in context, one count, a safe keyboard path, Undo for the last change only. | UI-E21 | IA-3, F-01, F-05, F-12, C-3, C-4 |
+| RD3-12 | The table preview: columns with findings first, room for free text, row detail, one Tab stop. | UI-E22 | IA-2, A-2, F-14 |
+| RD3-13 | The document views: the JSON view equal to the download, readable JSON Lines. | UI-E23 | F-07, R-2 |
+| RD3-14 | The Saved panel's content and the restore key promoted. | UI-E24 | C-6, first-time 2, 3 |
+| RD3-15 | Put values back: two panes, named source, the key behind a button, honest results. | UI-E25 | IA-6, F-09, F-13 |
+| RD3-16 | Settings and dialogs: remember that persists, team rules any time, focus trapped and returned, refused files named, an empty paste box. | UI-E26 | A-1, C-2, F-06, F-10, F-15, first-time 8 |
+| RD3-17 | The phone layout and the About page. | UI-E27 | R-1, R-2 |
+| RD3-18 | Round check against the references. | INT-E5 | all |
 ## Revision History
 
 | Turn | Date | Change |
@@ -689,5 +787,6 @@ Added 2026-12-10 from the independent review of the finished build (`R-01` to `R
 | 8 | 2026-12-10 | Enhancement Round 1 added after an independent UI audit: UI flow, feedback and large files (CORE-E7, UI-E9 to UI-E14, INT-E3) |
 | 9 | 2026-12-10 | Rules 2026.12.2 and lexicon 2026.12.2: personal web links, disguised emails, split phone numbers, distant date-of-birth cues, accented names, "Thanks Name", place columns, long reference numbers |
 | 10 | 2026-12-10 | Cleanup Round 2 added from the independent review: large files, placeholders already in the input, JSON field names, byte-identical restore, safer reading (CORE-E8 to CORE-E12, INT-E4) |
+| 11 | 2026-12-15 | Redesign Round 3 added after three audits (first-time user, expert heuristics and accessibility, functional workflows) and a proofread: restore engine and sources, the language note, large-file actions, then fonts and tokens, controls, start screen, download from the workspace, layout, rail, decisions in context, table and document previews, Saved panel, Put values back, settings and dialogs, phone layout, and a round check against design references in `design/` (CORE-E13 to CORE-E16, UI-E15 to UI-E27, INT-E5) |
 
 > ✅ PRD CONVERSION-READY

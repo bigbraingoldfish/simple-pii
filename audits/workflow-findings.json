@@ -1,0 +1,146 @@
+[
+  {
+    "id": "F-01",
+    "severity": "high",
+    "workflow": "4 Check these keyboard",
+    "title": "Check these keyboard path can export a card number",
+    "repro": "Load Support tickets sample; Check these; ArrowDown to 'Dallas'; press n; focus jumps to the required card 4111 1111 1111 1112; press n again -> card marked 'Not a card - keep' and present in the cleaned output.",
+    "evidence": "app/src/ui/check.js:152 stores an index in pendingFocusId; check.js:426-429 queries it as data-id; shots/w4-09-focus-jumped-to-card.png; scripts/w4_more.py",
+    "outcome": "After any decision, focus moves to the next item in list order, never to a different required card/bank item."
+  },
+  {
+    "id": "F-02",
+    "severity": "high",
+    "workflow": "6 Restore / 3 Remove",
+    "title": "Removing a file makes its placeholders unrestorable while Restore still counts them",
+    "repro": "Clean Customer list sample; remove the file; Restore; paste '[NAME_1] [EMAIL_1]'; run -> 'This tab: 100 placeholders' next to 'Restored 0 placeholders. Not found: [NAME_1], ...'.",
+    "evidence": "app/src/ui/store.js:184-190 builds the map from state.datasets; app/src/ui/restore.js:376 (count) and :233 (run gate) use session.byToken; PRD EC-25; shots/w6-03-after-file-removed.png",
+    "outcome": "Placeholders of removed files still restore in the tab, and the displayed count always equals the placeholders that can actually be restored."
+  },
+  {
+    "id": "F-03",
+    "severity": "high",
+    "workflow": "8 Large file",
+    "title": "Post-load actions on a 6 MB file freeze the page for 3-20 s with no progress or cancel",
+    "repro": "Load data/large-6mb.csv (25,927 rows); tick 'Only rows with changes' (20.3 s), set a column to Skip (19.2 s), add a term (16.0 s), decide one Check item (5.1 s; 6,458 pending), 'Not sensitive anywhere' (2.9 s).",
+    "evidence": "app/src/ui/store.js:289 rescanEntry runs scanDataset synchronously; app/src/ui/review.js:582 visibleRowNumbers is O(rows x detections); review.js:510 detectionsForCell filters all detections per cell; scripts/w8_large.py, w8_decide.py",
+    "outcome": "Every action after load responds within 1 s or shows progress with a working Cancel (ER1-1, NFR-3)."
+  },
+  {
+    "id": "F-04",
+    "severity": "high",
+    "workflow": "6 Restore key",
+    "title": "Unlocked restore key silently overrides this tab's placeholders",
+    "repro": "Load Support tickets sample ([NAME_1]=Maria Gonzalez); Restore; open and unlock a key saved from a Customer list session; paste 'Please call [NAME_1] today.'; run -> 'Please call Jane today.' with no warning.",
+    "evidence": "app/src/ui/restore.js:264-265 auto-checks the key radio; shots/w6-07-key-vs-tab-collision.png; scripts/w6_restore.py (part D)",
+    "outcome": "The restore source never changes silently; tokens defined differently in the tab and the key are flagged before restoring."
+  },
+  {
+    "id": "F-05",
+    "severity": "medium",
+    "workflow": "4 Column modes / Undo",
+    "title": "Stale Undo toast reverts a different, earlier change",
+    "repro": "Tickets sample; Columns: Requester -> Skip; then Status -> Name; toast still reads 'Requester will be left as is. Undo'; click Undo -> Requester reverted, Status stays Name.",
+    "evidence": "app/src/ui/review.js:281-289 shows a toast only for SKIP, leaving the previous Undo live; shots/w4-11-stale-undo-toast.png; scripts/undo_stale.py",
+    "outcome": "An Undo always applies to the most recent change; any later change clears or replaces older Undo actions."
+  },
+  {
+    "id": "F-06",
+    "severity": "medium",
+    "workflow": "3 Several files / 8 Large file",
+    "title": "Refused or concurrent files are dropped without a message",
+    "repro": "Choose orders-freetext.csv, empty.csv, events.jsonl in one picker -> 2 files load, nothing mentions empty.csv. Also: add a file while the 6 MB scan runs -> it is ignored.",
+    "evidence": "app/src/ui/clean.js:516 returns {busy:true} silently; clean.js:518 clearError() at each load wipes the earlier file's error; scripts/w3_multi.py, w8_large.py",
+    "outcome": "Every file that is refused or not loaded is named with its reason after a batch or concurrent add."
+  },
+  {
+    "id": "F-07",
+    "severity": "medium",
+    "workflow": "2 Own JSON",
+    "title": "JSON Cleaned view differs from the downloaded file",
+    "repro": "Load data/people.json; email used as a key (jo.smith@example.com) is not highlighted and stays unchanged in Cleaned view but becomes [EMAIL_3] in the download; a \\u00e9 escape is shown raw in the view but decoded in the download.",
+    "evidence": "app/src/ui/doc.js:90 docSpans skips detections without lit (key detections); scripts/w2_own.py, w2_jsonkey.py; shots/w2-json-key-split.png",
+    "outcome": "The Cleaned view equals the downloaded text byte for byte, and every change (including field names) can be opened, reviewed and ignored."
+  },
+  {
+    "id": "F-08",
+    "severity": "medium",
+    "workflow": "5 Export / 6 Restore",
+    "title": "Masked values are kept in the session map and restore key and can be restored",
+    "repro": "Customer list sample, default treatments; cleaned file has 75 placeholders; Restore shows 'This tab: 100 placeholders'; restoring '[DOB_1] [POSTCODE_1]' returns '1985-03-12 60611' although DOB/ZIP were masked; the saved key holds 100 entries.",
+    "evidence": "app/src/engine/treat.js:94 assignPlaceholders and restoreEntries ignore treatment/status; app/src/ui/store.js:184; PRD G4; scripts/extras.py",
+    "outcome": "Only placeholders that appear in an exported output enter the restore map, the 'This tab' count and the restore key; masked/removed values cannot be restored."
+  },
+  {
+    "id": "F-09",
+    "severity": "medium",
+    "workflow": "6 Restore a cleaned file",
+    "title": "'Restore a cleaned file' runs with nothing to restore from and reports in the wrong place",
+    "repro": "Fresh tab; Restore; Choose a file -> customer-list-clean.csv -> downloads unchanged customer-list-clean-restored.csv, 'Restored 0 placeholders', and 75 'Not found' tokens printed under the paste box beside 'This tab: 0 placeholders'.",
+    "evidence": "app/src/ui/restore.js:334-365 has no hasRestoreSource gate and writes to the shared restore-unknown line; shots/w6-04-fresh-file-restore-no-source.png",
+    "outcome": "File restore is gated like text restore, and its results and errors appear only in its own card."
+  },
+  {
+    "id": "F-10",
+    "severity": "medium",
+    "workflow": "7 Settings",
+    "title": "'Remember my choices' off is not persisted",
+    "repro": "Settings: untick Remember; reload -> toggle is ticked again and later treatment changes are saved. 'Clear everything saved' also sets it off only until reload.",
+    "evidence": "app/src/ui/store.js:109 (default true, never stored), :483; scripts/w7_settings.py",
+    "outcome": "The remember setting survives reloads, and nothing is saved while it is off."
+  },
+  {
+    "id": "F-11",
+    "severity": "medium",
+    "workflow": "1 Samples",
+    "title": "Primary action below the fold on wide screens and after the tour",
+    "repro": "Returning user at 1440x900: Tickets 'Decide on 1 item first' is 446 px below the fold (Customers 293, Chats 116). First visit at 1280x800: after the tour it is 139 px below.",
+    "evidence": "app/src/ui/review.js:731 panelDefault opens panels at >=1400 px; shots/w1-tickets-review-1440x900.png; data/w1_scroll.json",
+    "outcome": "Sample to cleaned file without scrolling at 900, 1280 and 1440 px, with or without the tour (ER1-8)."
+  },
+  {
+    "id": "F-12",
+    "severity": "low",
+    "workflow": "1 Samples / 4 Check these",
+    "title": "Contradictory status messages and labels",
+    "repro": "Chats or Tickets sample: Check these says 'All decided. Your file is ready.' while Export says '1 item still needs your decision.'; restricted rows show 'Always removed' beside 'Mask'.",
+    "evidence": "app/src/ui/check.js:261, app/src/ui/export.js:43-52, app/src/ui/review.js:223-230; shots/w4-10-chats-export-vs-check.png",
+    "outcome": "One consistent pending status across Check these and Export; the lock label matches the selected treatment."
+  },
+  {
+    "id": "F-13",
+    "severity": "low",
+    "workflow": "4/5/6",
+    "title": "Missing feedback on several actions",
+    "repro": "Download from the Check these panel shows no toast; choosing a key file shows no file name until Unlock; Enter does not submit the save-key dialog; every key is named simple-pii-restore-key.json.",
+    "evidence": "app/src/ui/check.js:236-247; app/src/ui/restore.js:93-141; app/src/ui/export.js:527-531",
+    "outcome": "Every action confirms itself, and saved keys can be told apart."
+  },
+  {
+    "id": "F-14",
+    "severity": "low",
+    "workflow": "4 Mark as personal",
+    "title": "Text beyond the two-line cell clamp cannot be selected directly",
+    "repro": "Tickets sample, Original view: double-click 'jdoe84' in row 4 Description (clamped) -> the selection lands on 'bank' in row 5; works only after first clicking the cell to expand it.",
+    "evidence": "shots/w4-03-mark-selection.png, shots/w4-08-cell-expanded-select.png; scripts/w4_more.py",
+    "outcome": "The full cell text can be revealed visibly and selected for Mark as personal."
+  },
+  {
+    "id": "F-15",
+    "severity": "low",
+    "workflow": "2 Paste / 3 Several files",
+    "title": "Paste dialog keeps old text; undo of a non-active removal switches files",
+    "repro": "Paste text and submit; open Paste again -> previous text and name prefilled; submit -> a second 'pasted-text.txt' (both export as pasted-text-clean.txt). Remove a non-active file and Undo -> that file becomes active.",
+    "evidence": "app/src/ui/add.js:276-295; app/src/ui/clean.js:242-247; scripts/w9_errors.py, w3_multi.py",
+    "outcome": "The paste dialog resets after use and file names are unique; Undo restores the prior active file and step."
+  },
+  {
+    "id": "F-16",
+    "severity": "low",
+    "workflow": "8 Large file",
+    "title": "One 1.1 s blocking task during the scan and ~0.75 s per Review refresh",
+    "repro": "Load data/large-6mb.csv; PerformanceObserver records one 1,104 ms long task; each treatment change or view switch takes 0.7-0.8 s.",
+    "evidence": "app/src/ui/review.js:510-512 per-cell detection filter; scripts/w8_large.py",
+    "outcome": "No main-thread task longer than 200 ms during or after the scan (NFR-3)."
+  }
+]

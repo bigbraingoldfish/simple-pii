@@ -1,0 +1,227 @@
+[
+ {
+  "id": "IA-1",
+  "severity": "blocker",
+  "theme": "Information architecture",
+  "title": "Data and primary action below the fold on large screens",
+  "evidence": "Panels auto-open at ≥1400px (`review.js:731`), so wider screens show less data. At 1440 the table starts at 1354px (tickets), 1201 (customers), 1024 (chats), and the primary button at y=1310. At 1280 the table starts at 303px.",
+  "screenshot": "shots/03-review-tickets-1440-light-full.png",
+  "outcome": "Data and the primary action are above the fold at every width ≥1024. The type summary is compact."
+ },
+ {
+  "id": "IA-2",
+  "severity": "high",
+  "theme": "Information architecture",
+  "title": "Wide table hides the column with pending items; double scroll",
+  "evidence": "The table is 1783–2008px wide in a 1084px box, and Description (where pending items are) starts off-screen. It also scrolls internally (`styles.css:690`): two scrollbars, pager hidden.",
+  "screenshot": "shots/03-review-tickets-1280-light.png",
+  "outcome": "Pending rows can be found from the table. Free-text columns get width. One vertical scroll."
+ },
+ {
+  "id": "IA-3",
+  "severity": "high",
+  "theme": "Information architecture",
+  "title": "Check these items lack context to decide",
+  "evidence": "Check these shows the value only (\"Dallas\"), with no surrounding text (`check.js:198`). Text files give \"Characters 123–145\" as the location (`check.js:105`). The drawer is modal.",
+  "screenshot": "shots/07-check-1440-light.png",
+  "outcome": "Each item shows its surrounding words with the value marked, plus a location a person understands."
+ },
+ {
+  "id": "IA-4",
+  "severity": "high",
+  "theme": "Information architecture",
+  "title": "Tour leaves findings panel open and mis-targets step 3",
+  "evidence": "The tour leaves the findings panel open (`tour.js:67`). At 1280 the table drops from 303px to 947px, and focus ends on body. Step 3 targets the 20px stepper badge (`tour.js:20`), and its card covers the button it describes.",
+  "screenshot": "shots/15-tour-3-1280-light.png",
+  "outcome": "The tour leaves the layout as it found it and points at the control it names."
+ },
+ {
+  "id": "IA-5",
+  "severity": "medium",
+  "theme": "Information architecture",
+  "title": "Export repeats counts three times; layout wrapper lost",
+  "evidence": "Export shows per-type counts three times (`export.js:212-255,391-434`). Columns appear as raw codes, e.g. \"NAME (placeholder)\". The step's wrapper is dropped (`clean.js:381`), so its spacing rules never apply.",
+  "screenshot": "shots/09-export-ready-1440-light-full.png",
+  "outcome": "One summary and one table, with readable labels and the intended spacing."
+ },
+ {
+  "id": "IA-6",
+  "severity": "medium",
+  "theme": "Information architecture",
+  "title": "Restore puts the optional key before the main task",
+  "evidence": "On Restore, the optional key card comes before the paste box, and its primary-styled button gives the screen two primaries (`restore.js:100,217-229`). Choosing a key file gives no feedback.",
+  "screenshot": "shots/10-restore-empty-1280-light-full.png",
+  "outcome": "Paste → restore → copy is the only primary path. The key is secondary and confirms the chosen file."
+ },
+ {
+  "id": "IA-7",
+  "severity": "medium",
+  "theme": "Information architecture",
+  "title": "Empty sidebar and inverted heading hierarchy",
+  "evidence": "The first visit shows an empty 260px sidebar that duplicates Choose a file. On Review, \"Your files\" (22px) is the largest text. At 1024 the stacked bars push the data to 401px.",
+  "screenshot": "shots/02-add-1440-light.png",
+  "outcome": "The sidebar appears only with two or more files. Heading sizes follow importance."
+ },
+ {
+  "id": "VS-1",
+  "severity": "high",
+  "theme": "Visual system",
+  "title": "Unstyled native controls mixed with styled ones",
+  "evidence": "22 controls render in native 13.33px Arial because there is no base control style. They include Choose a file (94×21, the main call to action), Paste text, Original/Cleaned, the pager and selects. In dark they show as grey slabs.",
+  "screenshot": "shots/02-add-1280-dark.png",
+  "outcome": "One button component (primary, secondary, quiet) and one control height everywhere."
+ },
+ {
+  "id": "VS-2",
+  "severity": "high",
+  "theme": "Visual system",
+  "title": "Primary button class collapses outside ID overrides",
+  "evidence": "`.button-primary` has no padding, height or font (`styles.css:1350`). As a result the drawer's \"Download cleaned file\" is a 20px unpadded bar, and \"Open restore key\" is squashed against its label.",
+  "screenshot": "shots/07-check-done-1440-light.png",
+  "outcome": "Primary buttons look the same everywhere."
+ },
+ {
+  "id": "VS-3",
+  "severity": "medium",
+  "theme": "Visual system",
+  "title": "Findings grid wraps labels; one-option selects",
+  "evidence": "The findings grid wraps labels to three lines. The item total takes up a whole cell. Password, CVV and PIN get one-option selects.",
+  "screenshot": "shots/03-review-tickets-1440-light.png",
+  "outcome": "One-line rows. Locked types show a static label."
+ },
+ {
+  "id": "VS-4",
+  "severity": "medium",
+  "theme": "Visual system",
+  "title": "Gear and sun icons unrecognisable",
+  "evidence": "The gear fills solid and reads as a blob. The dark-theme sun is a 9px dot (`main.js:81-91`).",
+  "screenshot": "shots/17-icons-zoom-dark.png",
+  "outcome": "A recognisable gear and sun at 20px."
+ },
+ {
+  "id": "VS-5",
+  "severity": "medium",
+  "theme": "Visual system",
+  "title": "No size tokens; dead .app-name rule; weak dark backdrop",
+  "evidence": "Control heights vary from 19 to 37px across 8 sizes, with 12 font sizes and padding set per ID. The `.app-name` rule never matches (`styles.css:60`). The dark backdrop barely dims the page.",
+  "screenshot": "shots/09b-key-dialog-1280-dark.png",
+  "outcome": "Shared size tokens. Modals stand out in dark."
+ },
+ {
+  "id": "A-1",
+  "severity": "high",
+  "theme": "Accessibility",
+  "title": "Focus lost on step changes; dialogs don't trap or return focus",
+  "evidence": "Focus falls to body after a keyboard sample load, \"Next: Export\" and the tour. The term dialog focuses the select, not the text field, and never returns focus (`terms.js:201`). Tab leaves the term dialog, paste dialog and popover, though the popover is marked `aria-modal` (`popover.js:98`).",
+  "screenshot": "kb.json",
+  "outcome": "Focus lands predictably on every step change and dialog open/close. Modals trap Tab."
+ },
+ {
+  "id": "A-2",
+  "severity": "high",
+  "theme": "Accessibility",
+  "title": "119 highlight tab stops in the table",
+  "evidence": "All 119 highlights are tab stops (`review.js:561`). \"Next: Export\" is Tab 22.",
+  "screenshot": "kb.json",
+  "outcome": "The table is one Tab stop with arrow keys inside."
+ },
+ {
+  "id": "A-3",
+  "severity": "medium",
+  "theme": "Accessibility",
+  "title": "Control borders fail 1.4.11; pending marker under 4.5:1",
+  "evidence": "WCAG 1.4.11: field borders are 1.37:1 in light and 1.35:1 in dark, and they are the only edge of the text inputs. The pending \"?\" is 4.08:1 at 10px. All text token pairs pass AA (lowest 4.67).",
+  "screenshot": "contrast.json",
+  "outcome": "Boundaries reach 3:1. The marker reaches 4.5:1 and is larger."
+ },
+ {
+  "id": "A-4",
+  "severity": "medium",
+  "theme": "Accessibility",
+  "title": "Targets under 24px",
+  "evidence": "Targets under 24px (2.5.8): the checkbox (13×13), the delimiter select (19px tall), Original/Cleaned (19px, 4px apart), Skip to table and the pager.",
+  "screenshot": "shots/03-review-tickets-1280-light.png",
+  "outcome": "Every target that isn't inline text is ≥24px (aim for 32)."
+ },
+ {
+  "id": "A-5",
+  "severity": "medium",
+  "theme": "Accessibility",
+  "title": "Missing headings and names; nested interactive control",
+  "evidence": "Review's main area has no visible heading, and the nav is unlabelled. The grid is named \"Table of rows\". The delimiter select has no visible label. The step button's accessible name is \"2 Review1\". The dropzone nests a button.",
+  "screenshot": "shots/03-review-tickets-1280-light.png",
+  "outcome": "Names and headings describe the task. One control per action."
+ },
+ {
+  "id": "R-1",
+  "severity": "blocker",
+  "theme": "Responsive",
+  "title": "Header breaks and page scrolls sideways at 390px",
+  "evidence": "At 390px the fixed 56px header doesn't wrap (`styles.css:49`). The nav breaks onto three lines, the badge clips into a circle, and Settings and the theme toggle go off-screen. Every route scrolls 138px sideways.",
+  "screenshot": "shots/03-review-tickets-390-light.png",
+  "outcome": "The header collapses. Nothing scrolls sideways from 320 to 430px."
+ },
+ {
+  "id": "R-2",
+  "severity": "low",
+  "theme": "Responsive",
+  "title": "JSON Lines shown as raw JSON",
+  "evidence": "JSON Lines shows as raw minified JSON, and tags split from their values at line wraps.",
+  "screenshot": "shots/06-review-chats-1024-light.png",
+  "outcome": "Records are readable, and each tag stays with its value."
+ },
+ {
+  "id": "C-1",
+  "severity": "high",
+  "theme": "Copy",
+  "title": "'Always removed' shown on masked types",
+  "evidence": "\"Always removed\" appears beside types that are masked, e.g. a card becomes `**** 1111` (`review.js:223`).",
+  "screenshot": "shots/03-review-tickets-1440-light.png",
+  "outcome": "The lock label states the real rule."
+ },
+ {
+  "id": "C-2",
+  "severity": "high",
+  "theme": "Copy",
+  "title": "Remember-choices default contradicts trust strip",
+  "evidence": "The trust strip says settings are remembered \"only if you turn that on\" (`add.js:155`). Remembering is actually on by default (`store.js:109`), and the off setting isn't saved.",
+  "screenshot": "shots/12-settings-1280-light.png",
+  "outcome": "The default and the copy agree, and the choice persists."
+ },
+ {
+  "id": "C-3",
+  "severity": "medium",
+  "theme": "Copy",
+  "title": "Must-decide counts disagree across Export and drawer",
+  "evidence": "The counts disagree. Export shows \"Decide on 1 item first\", \"2 items still need your decision\" and \"116 of 119\". The drawer says \"All decided\" above two open items (`check.js:296`).",
+  "screenshot": "shots/09-export-blocked-1280-light.png",
+  "outcome": "Required and optional are separate words, with the same numbers everywhere."
+ },
+ {
+  "id": "C-4",
+  "severity": "medium",
+  "theme": "Copy",
+  "title": "Same decision labelled differently across surfaces",
+  "evidence": "One decision has several labels. Check these: \"Remove it / Not a card - keep\". Popover: \"Not a real card or bank number\", even for passwords and SSNs (`popover.js:156`). The hint says \"a change it\". The tour says only card and bank details block export.",
+  "screenshot": "shots/07-check-1440-light.png",
+  "outcome": "One label set for each type group."
+ },
+ {
+  "id": "C-5",
+  "severity": "medium",
+  "theme": "Copy",
+  "title": "Jargon for non-technical ops staff",
+  "evidence": "Jargon: Placeholder, Mask, Treatment, Auto, Scan text, an unlabelled \"Comma\", UTF-8, Report (.json/.md), \"fails the card checksum\".",
+  "screenshot": "shots/03-review-tickets-1440-light-full.png",
+  "outcome": "Plain labels with examples. Technical detail goes behind a disclosure."
+ },
+ {
+  "id": "C-6",
+  "severity": "medium",
+  "theme": "Copy",
+  "title": "Disclaimers and reassurance repeated",
+  "evidence": "Repetition: the not-checked list appears 3 times and the legal notice 4 times. \"Nothing leaves this tab\" appears 4 times on the first screen. The theme label (\"Dark theme\") could mean the state or the action.",
+  "screenshot": "shots/09-export-blocked-1280-light.png",
+  "outcome": "Say each thing once, where it matters, and link to it elsewhere."
+ }
+]

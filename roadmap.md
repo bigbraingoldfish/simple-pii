@@ -891,3 +891,482 @@
   - **User-observable:** Whatever kind of file goes in, the personal details the tool says it removes are gone from everything it hands back, and nothing innocent was touched.
   - **How we'll check:** run `npx playwright test tests/int-e4-leak.spec.js`, expect exit code 0; the test generates five files with a known list of planted values, cleans them in the engine and on the page, searches every output and store for those values, and restores each file.
   - **If this fails, the user sees:** A value the tool claims to remove is still in a cleaned file or a report.
+
+- [ ] `CORE-E13` | CRITICAL | Restore engine: only output placeholders enter a source, replies are matched when the AI rewrote a placeholder, and replies from another file are flagged (branch: `phase/core-e13`)
+
+  > Test: In a Node shell, call `restoreReply("Call [Name_1] about [NAME_40]", map, R)` with a map holding NAME_1 to NAME_17 and confirm `filled` is 1, `normalized` lists `[Name_1]`, `unknown` lists `[NAME_40]` and `mismatch` is true.
+
+  **Entry Criteria:**
+  `INT-E4` complete
+
+  **Exit Criteria:**
+  Placeholder issuance, numbering and `__pii.placeholders()` are unchanged. A new export `sourceEntries(dataset)` in `src/engine/treat.js` returns only the placeholder → value pairs that appear in that dataset's cleaned output (treatment Placeholder, status applied); masked, removed, kept and pending values are left out. The tab's restore map, the count shown for it, and a saved restore key are all built from `sourceEntries`: for the samples the counts are tickets 70, customers 75, chats 27 (the existing `map-session` label reads `This tab: 70 placeholders` after the tickets sample). A new export `restoreReply(text, map, R)` in `src/engine/restore.js`, used only for pasted text, finds placeholders the way an AI rewrites them: any letter case (`[Name_1]`, `[name_1]`), a space or hyphen for the underscore (`[NAME 1]`, `[NAME-1]`), and no brackets when the token is a whole word (`NAME_1`). It fills every match whose type and number are in the map and returns `{ text, filled, normalized, unknown, mismatch }`, where `normalized` lists the matches that were not written exactly, `unknown` the placeholders not in the map, and `mismatch` is true when any placeholder's number is higher than the map's highest of its type or more than half are unknown. `restoreText`, `restoreDocument` and file restore stay exact (reference case X3 still passes). The paste box on the Restore screen uses `restoreReply`; `restore-stats` reads `Restored 6 placeholders.` as before, and `restore-unknown` lists unknown ones as before. Every value in `fixtures/reference-values.json` still matches, and cleaned files and reports are byte-identical. `tests/auth-e1-key.spec.js` and any other spec that asserts 73 placeholders in a source or key is updated to 70, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e13-restore-engine.spec.js`: In Node, imports the engine modules and the fixtures. Asserts `restoreReply("[Name_1], NAME_2, [name 3], [NAME-4] and [EMAIL_1]", map)` with NAME_1 to NAME_4 and EMAIL_1 fills five and lists four in `normalized`; `"NAMES_1 and [NAME_1x]"` fills nothing; a reply with `[NAME_40]` against a map whose highest NAME is 17 gives `mismatch: true`; `restoreText` still leaves `[name_1]` and `NAME_1` alone. Cleans each sample with default settings and asserts `sourceEntries` counts 70, 75 and 27, that no entry's value is a masked or removed finding (Date of birth on Mask is absent), and that `__pii.placeholders()` and the cleaned output are unchanged. On the page, opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z`, waits for `window.__pii.ready`, fails on any console error, loads tickets, decides the required item, and asserts `map-session` shows 70 and that pasting `Hi [Name_1]` restores `Hi Maria Gonzalez`.
+
+  **Done Criteria:**
+  - [ ] Sources built only from placeholders in the cleaned output
+  - [ ] `restoreReply` with tolerant matching, unknown and mismatch
+  - [ ] File and exact restore unchanged
+  - [ ] Counts updated in earlier specs; outputs and reference values unchanged
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** When the AI writes `[Name_1]` instead of `[NAME_1]`, the real name still comes back, and a masked birthday can never be put back from a restore key.
+  - **How we'll check:** run `npx playwright test tests/core-e13-restore-engine.spec.js`, expect exit code 0; the test checks tolerant matching, unknown and mismatch in the engine, source counts for every sample, and one paste on the page.
+  - **If this fails, the user sees:** Placeholders the AI reformatted left unfilled, or masked values that can be restored.
+
+- [ ] `CORE-E14` | CRITICAL | Restore sources: one per cleaned file that survives removing it, keys added only on request, every source labelled, and collisions flagged (branch: `phase/core-e14`)
+
+  > Test: Clean the tickets sample, remove it from the file list, paste "[NAME_1]" into Restore, and confirm Maria Gonzalez comes back.
+
+  **Entry Criteria:**
+  `CORE-E13` complete
+
+  **Exit Criteria:**
+  `src/ui/store.js` keeps one restore source per cleaned file, captured from `sourceEntries` when the file is cleaned and updated when its decisions or treatments change, and kept after the file is removed from the list. Each source has `{ id, label, count }`, where `label` is the file name and the local time it was loaded (`support-tickets.csv, 10:42`) or, for a key, its file name and saved date. `window.__pii.sources()` returns `[{ id, label, count, selected }]` and `window.__pii.selectSource(id)` selects one; the newest file is selected by default, and an unlocked key becomes selected only through `selectSource` or the page's explicit choice, never by unlocking. `__pii.restore(text)` keeps its shape and uses the selected source. A new store function `sourceCollisions(text)` returns the placeholders in `text` that two sources in the tab define differently; on the Restore screen `restore-collision` reads `[NAME_1] means different things in <label of one source> and <label of the other>. Check that the selected source is the one this answer came from.` (naming up to three placeholders), and restoring still uses the selected source. The existing `map-session` and `map-key` controls keep working on top of this, and unlocking a key no longer checks `map-key`. Any earlier spec that asserts the replaced behaviour is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e14-restore-sources.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Loads tickets, decides the required item, removes the file, and asserts `__pii.sources()` still lists it with count 70 and `__pii.restore('[NAME_1]')` gives `Maria Gonzalez`. Loads the customer sample and asserts it is selected by default and that both sources are listed. In a second fresh context loads the customer sample, saves a restore key, then in a third fresh context loads tickets, unlocks that key, and asserts the selected source is still tickets; it pastes `[NAME_1]` and asserts `restore-collision` is visible and the output uses the tickets value; it calls `selectSource` with the key's id and asserts the output now uses the customer value.
+
+  **Done Criteria:**
+  - [ ] One source per cleaned file that survives removal
+  - [ ] Labels with file name and time
+  - [ ] `sources()` and `selectSource()` with the newest file selected by default
+  - [ ] Keys never selected by unlocking
+  - [ ] Collisions shown before the person copies the result
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Real names come back even after the file was removed from the list, and opening yesterday's key never quietly swaps in another customer's name.
+  - **How we'll check:** run `npx playwright test tests/core-e14-restore-sources.spec.js`, expect exit code 0; the test removes a cleaned file and restores from it, then unlocks a key from another file in a fresh tab and checks the selected source and the collision warning.
+  - **If this fails, the user sees:** Placeholders that will not restore, or a different person's name put into the AI's answer.
+
+- [ ] `CORE-E15` | HIGH | The language note looks only at free text, so English tables of names, emails and IDs no longer trigger it (branch: `phase/core-e15`)
+
+  > Test: Load a CSV whose columns are names, emails, phone numbers, order IDs and an English notes column, and confirm no language note appears.
+
+  **Entry Criteria:**
+  `CORE-E14` complete
+
+  **Exit Criteria:**
+  For CSV, TSV, JSON and JSON Lines, both scan paths (`scanDataset` and `scanAsync` in `src/engine/scan.js`) pass `looksNonEnglish` only the values of columns or fields scanned as text whose average value is longer than 40 characters, joined with spaces; when there is no such column the dataset is not marked non-English. Plain text files are checked as before. The thresholds in `fixtures/rules-v1.json` are unchanged. Each sample gets the same result as before, and every value in `fixtures/reference-values.json` still matches. Any earlier spec that asserts the replaced behaviour is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e15-language.spec.js`: In Node, builds a 6-row CSV in the test with columns `ticket_id, created, customer_name, email, phone, order_number, store, status, notes` (synthetic names, `example.com` emails, English notes of 15 to 30 words) and asserts it is not marked non-English through both scan paths; replaces the notes with Spanish sentences of the same length and asserts it is marked; asserts a CSV with no long text column is not marked. On the page, opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z`, loads the English CSV through `file-input`, and asserts `language-warning` is hidden; loads each sample and asserts the same visibility as the reference behaviour.
+
+  **Done Criteria:**
+  - [ ] Language check on long free-text columns only, in both scan paths
+  - [ ] English tables pass; non-English notes still flagged
+  - [ ] Samples and reference values unchanged
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** An ordinary English ticket export no longer says it may not be in English, while a file with notes in another language still does.
+  - **How we'll check:** run `npx playwright test tests/core-e15-language.spec.js`, expect exit code 0; the test builds English and Spanish versions of the same table and checks the flag through both scan paths and on the page.
+  - **If this fails, the user sees:** A warning that their English file may not be in English, which makes them doubt the whole result.
+
+- [ ] `CORE-E16` | HIGH | Every action after loading a large file answers within a second or shows progress with Cancel (branch: `phase/core-e16`)
+
+  > Test: Load a generated 6 MB CSV, switch a column to Skip, add a custom term and make a decision, and confirm each answers within a second or shows progress with Cancel.
+
+  **Entry Criteria:**
+  `CORE-E15` complete
+
+  **Exit Criteria:**
+  Re-scans after a change (a column mode, a treatment, a custom term, a delimiter or header change) run through the same time-sliced path as the first scan, yielding after at most 16 ms of work; when one takes longer than 1 second, `scan-progress` shows `Updating support-tickets.csv… 40%` with `scan-cancel`, and Cancel restores the state from before the change. The preview looks up a cell's findings through an index built once per scan (keyed by row and column, or by record and path) instead of filtering every finding per cell, and `filter-changed` uses a set of row numbers. With a seeded 6 MB, 8-column CSV loaded, each of these finishes within 1000 ms or shows progress within 1000 ms, with no main-thread task longer than 200 ms between the click and the page settling: a decision, a column mode change, adding a term, the rows filter, and a treatment change. Outputs are byte-identical to before. Any earlier spec that asserts the replaced behaviour is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/core-e16-large-actions.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context with the test timeout raised to 240 s, and fails on any console error. Builds a seeded 6 MB CSV in the test (name, email, phone, city, order id, date, amount, free-text note), with ten notes containing `card number 4111 1111 1111 1112` so there are items to decide, sets it on `file-input`, and waits for the scan to finish. For each action it starts a `PerformanceObserver` for `longtask` at the click, waits for the next idle frame or for `scan-progress` to be visible, asserts that took at most 1000 ms, and asserts no long task in that window exceeded 200 ms. Order: decide the first required item; record `__pii.output().text` (after deciding all required items through `__pii`); then change a column mode, add the term `Zebrafish` (pressing `scan-cancel` during its rescan and asserting the term is gone, then adding it again), toggle `filter-changed`, and change a treatment; then undo those four (the Undo toasts and `term-remove`) and assert `__pii.output().text` equals the recorded text.
+
+  **Done Criteria:**
+  - [ ] Re-scans time-sliced, with progress and Cancel past one second
+  - [ ] Indexed findings lookup for the preview and the rows filter
+  - [ ] No main-thread task over 200 ms after a click on a 6 MB file
+  - [ ] Outputs unchanged
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** With a big export loaded, every click still answers at once or shows a progress bar the person can cancel.
+  - **How we'll check:** run `npx playwright test tests/core-e16-large-actions.spec.js`, expect exit code 0; the test loads a generated 6 MB file, times five common actions and a cancel, records long main-thread tasks after each click, and checks the output is unchanged after undoing.
+  - **If this fails, the user sees:** The page freezes for up to twenty seconds after a simple click, with no way out.
+
+- [ ] `UI-E15` | HIGH | Fonts and tokens: IBM Plex inlined and the new colour tokens in both themes (branch: `phase/ui-e15`)
+
+  > Test: Open the page in light and dark and confirm the text is set in IBM Plex Sans, placeholders in IBM Plex Mono, and the page background is the new stone colour.
+
+  **Entry Criteria:**
+  `CORE-E16` complete
+
+  **Exit Criteria:**
+  The five WOFF2 files and `OFL.txt` from `design/fonts/` are in `src/fonts/`, and `scripts/build.mjs` inlines them as five `@font-face` rules with `data:font/woff2;base64,` sources for `IBM Plex Sans` (400, 500, 600) and `IBM Plex Mono` (400, 500); the build stays deterministic and the CSP is unchanged (it already allows `font-src data:`). `src/styles.css` defines every token in the PRD section Redesign Round 3, Visual system, for both themes; the body uses `--paper`, `--ink` and `IBM Plex Sans` at 15 px with line height 1.5; placeholders, masked values and code use `IBM Plex Mono`; a found value uses `--mark` and a changed value a `--tok` chip; catalog colours are no longer used. Every token pair the PRD lists passes its ratio in both themes. Any earlier spec that asserts the old tokens or colours is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e15-tokens.spec.js`: Runs the build twice and asserts identical output, five `@font-face` rules with `data:font/woff2`, and a CSP string identical to the one `tests/infra-e1-shell.spec.js` expects. Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, records requests (only the document is allowed) and fails on any console error. It awaits `document.fonts.load('15px "IBM Plex Sans"')` and `document.fonts.load('15px "IBM Plex Mono"')` and asserts each returns at least one face. In light and dark it reads each token with `getComputedStyle(document.documentElement)` and asserts the PRD values, computes the contrast of every pair the PRD lists and asserts the ratio, loads the tickets sample and asserts a `[data-testid="out"]` chip uses `IBM Plex Mono` and `--tok-bg`, and that the Original view's `hl` uses `--mark`.
+
+  **Done Criteria:**
+  - [ ] Fonts inlined with their licence, CSP unchanged
+  - [ ] New tokens in both themes, catalog colours gone
+  - [ ] Contrast pairs passing in both themes
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The page reads in one clear typeface, found values look highlighted and placeholders look like tokens, in light and dark.
+  - **How we'll check:** run `npx playwright test tests/ui-e15-tokens.spec.js`, expect exit code 0; the test checks the fonts and CSP in the build, loads both faces in the page, and checks every token and contrast pair in both themes.
+  - **If this fails, the user sees:** Fallback fonts, unreadable highlights, or text that is too faint in one theme.
+
+- [ ] `UI-E16` | HIGH | One button system, segmented controls, styled fields, redrawn icons, and a header that fits a phone (branch: `phase/ui-e16`)
+
+  > Test: Open the page at 1440 and 390 wide in both themes and confirm every button and control uses the new styles, the theme icon is a sun or a moon, and nothing scrolls sideways.
+
+  **Entry Criteria:**
+  `UI-E15` complete
+
+  **Exit Criteria:**
+  Shared classes in `src/styles.css`: `btn` with `btn-primary`, `btn-secondary` and `btn-quiet`, sizes `btn-lg` (44 px) and `btn-sm` (36 px), `seg` for segmented controls, and `field` for text inputs, textareas and styled selects, as the PRD describes. Every visible `button`, `input` (except checkboxes, radios and hidden file inputs), `select` and `textarea` on every screen carries one of `btn`, `field`, or sits inside a `seg`; every control's edge is `--edge`; the focus ring is a 2 px `--tok` outline at 2 px offset. `theme-toggle` shows a moon in light and a sun with rays in dark, and `settings-open` a stroke gear, each 20 px with its `aria-label`. Header: nav labels `Clean a file`, `Put values back`, `About and safety`; `privacy-badge` reads `Works offline. Nothing leaves this tab.`; below 760 px wide the nav collapses into `nav-menu` (aria-label `Menu`, opening a list of the three links) and `privacy-badge` shows its icon only with the full text as its accessible name; `document.documentElement.scrollWidth` equals the viewport width on every route from 320 to 1440 px. Any earlier spec that asserts the replaced labels or styles is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e16-controls.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. For each theme and each width 390, 1024, 1280 and 1440 it loads the tickets sample, opens each dialog once, and visits every route, asserting: every visible `button`, `select`, `textarea` and text `input` has a computed `font-family` starting with `"IBM Plex` and carries `btn` or `field` or has a `seg` ancestor; every such control's computed border colour equals `--edge` unless it is `btn-primary` or `btn-quiet`; `scrollWidth` equals the viewport width. It asserts the theme icon's SVG differs between themes and has more than one shape in dark. At 390 it asserts `nav-menu` is visible and opens the three links, and that `privacy-badge` has the full accessible name.
+
+  **Done Criteria:**
+  - [ ] Button, segmented and field classes on every control
+  - [ ] Control edges and the focus ring
+  - [ ] Sun, moon and gear icons
+  - [ ] Header labels and the collapsing nav, no sideways scroll from 320 px
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Every button and field looks like part of one product, the icons are recognisable, and the header fits on a phone.
+  - **How we'll check:** run `npx playwright test tests/ui-e16-controls.spec.js`, expect exit code 0; the test visits every route and dialog at four widths in both themes and checks control classes, fonts, edges, icons and sideways scroll.
+  - **If this fails, the user sees:** Grey browser-default buttons next to styled ones, a dot for the theme icon, or a page that slides sideways on a phone.
+
+- [ ] `UI-E17` | HIGH | The start screen: headline, drop zone, sample chips, the inline first-visit notice, and the tour retired (branch: `phase/ui-e17`)
+
+  > Test: Open the page for the first time and confirm the headline, the drop zone, four sample chips and the Before you start card are on one screen, with no dialog over them.
+
+  **Entry Criteria:**
+  `UI-E16` complete
+
+  **Exit Criteria:**
+  With no file loaded, `add-step` shows the start layout of `design/ref/start.html` with the labels in the PRD: `start-headline`, `start-sub`, `dropzone` with `choose-file` (`btn-primary btn-lg`) and `paste-open` "Paste text instead", the format line, "No file handy? Try one of ours:" and the four sample chips (`sample-tickets` "Support tickets" CSV, `sample-customers` "Customer list" CSV, `sample-email` "Email thread" text, `sample-chats` "Chat log" JSON Lines), `load-error`, `trust-strip`, and at 1180 px and wider `demo-card` "What you get back". The first-visit `notice-modal` is replaced by `notice-card` (first visit, not test mode): "Before you start", the short notice, `notice-what-link` to About's `not-checked` section, and `notice-ack` "I understand", which stores `simple-pii:notice:v1` and removes the card; the page is usable while it shows. The tour (`tour` and its parts) is removed and `simple-pii:tour:v1` is no longer read or written. The empty-state file sidebar is not shown before a file is loaded. All of it in light and dark at 390, 1024, 1280 and 1440 px. Any earlier spec that asserts the modal, the tour or the replaced labels (including `tests/ui-e1-add.spec.js`, `tests/ui-e8-about.spec.js` and `tests/ui-e14-language.spec.js`) is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e17-start.spec.js`: Opens `http://localhost:4111/?now=2026-03-02T09:00:00.000Z` (not test mode) in a fresh browser context and fails on any console error. Asserts no visible element has `role="dialog"`, `notice-card` is visible, and `start-headline`, `dropzone` and all four sample chips are inside the first viewport at 1280x720; clicks `sample-email` before acknowledging and asserts the file loads and no tour appears; returns to the start layout, clicks `notice-ack`, reloads, and asserts `notice-card` is gone and `localStorage` holds no `simple-pii:tour:v1`. At 1440 asserts `demo-card` is visible; at 390 asserts it is hidden and nothing scrolls sideways. Repeats the layout assertions in dark. In test mode asserts `notice-card` is hidden.
+
+  **Done Criteria:**
+  - [ ] Start layout with headline, drop zone and sample chips
+  - [ ] Inline Before you start card that does not block the page
+  - [ ] What you get back card on wide screens
+  - [ ] Tour removed and its key unused
+  - [ ] Light and dark at four widths
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A first-time visitor sees in one glance what the tool does, where to drop a file and which sample to try, with the safety note beside it instead of a wall in front of it.
+  - **How we'll check:** run `npx playwright test tests/ui-e17-start.spec.js`, expect exit code 0; the test opens the page as a first-time visitor, checks the layout and notice, loads a sample without a tour, and checks wide and phone widths in both themes.
+  - **If this fails, the user sees:** A legal modal and a tour before anything else, or a start screen that does not say what the tool is for.
+
+- [ ] `UI-E18` | CRITICAL | Download from the workspace: the steps, the Export step and go-export retired, Download and Copy in an action bar, the Saved panel's structure, and every affected spec migrated (branch: `phase/ui-e18`)
+
+  > Test: Load the tickets sample, decide the card, press Download cleaned file in the bar above the data, and confirm the Saved panel appears with Save a restore key.
+
+  **Entry Criteria:**
+  `UI-E17` complete
+
+  **Exit Criteria:**
+  `action-bar` sits at the top of `review-step`, sticky under the header, with `status-line` on its right: while anything must be decided `status-blocked` reads `1 item needs you before you download` (`2 items need you before you download`) and `go-to-decision` "Go to it" opens the existing Check these panel (replaced in `UI-E21`), and `download-clean` "Download cleaned file" is present, disabled, with `aria-describedby` on `status-blocked`; when nothing must be decided, `status-ready` reads `Ready. 117 details changed.` (the count of changed findings) and `copy-clean` "Copy text" and `download-clean` (`btn-primary`) are enabled. The stepper (`stepper`, `step-add`, `step-review`, `step-export`, `check-badge`, `stepper-hint`), `go-export` and the Export step (`export-step` and every `export-*` id) are removed. Pressing `download-clean` downloads the cleaned file as before and shows `done-panel` in place of the preview with `done-back` "Back to support-tickets.csv" (returns to the workspace as it was), `done-title` `Saved support-tickets-clean.csv`, `download-report-md` "Download report", `download-report-json` "JSON" and `save-key-open` "Save a restore key"; `UI-E24` completes its content. These specs are rewritten to the new path, keeping every assertion about outputs, reports, gating, storage and network: `tests/ui-e1-add.spec.js`, `tests/ui-e5-export.spec.js`, `tests/ui-e9-path.spec.js`, `tests/ui-e12-feedback.spec.js`, `tests/ui-e13-wayfinding.spec.js`, `tests/int-e2-e2e.spec.js`, `tests/int-e3-round.spec.js`, `tests/int-e4-leak.spec.js`, `tests/core-e9-reserve.spec.js`, `tests/core-e10-no-values.spec.js`, `tests/core-e11-roundtrip.spec.js` and `tests/auth-e1-key.spec.js`, plus any other that fails for the same reason. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e18-download.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error or request other than the page. Loads tickets and asserts `status-blocked`, `download-clean` disabled with `aria-describedby`, and that `stepper`, `go-export` and `export-step` do not exist. Decides the required item through `go-to-decision` and the panel, asserts `status-ready` matches `^Ready\. \d+ details changed\.$`, clicks `download-clean`, and asserts the download name `support-tickets-clean.csv` and that its text equals `window.__pii.output().text`. Asserts `done-panel` with its five test ids, downloads both reports and checks them against the report specs, opens `save-key-open` and asserts `key-dialog`, then `done-back` and asserts the workspace returns with the same decisions. Repeats the download for the other three samples.
+
+  **Done Criteria:**
+  - [ ] Action bar with status, Copy and Download
+  - [ ] Steps, Export step, go-export and check badge removed
+  - [ ] Saved panel structure after Download
+  - [ ] Twelve earlier specs migrated with no assertion weakened
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The person downloads the cleaned file from the bar above their data, without a separate Export step, and lands on a short Saved panel.
+  - **How we'll check:** run `npx playwright test tests/ui-e18-download.spec.js`, expect exit code 0; the test walks every sample to a download from the action bar, compares bytes with the engine, and checks the Saved panel's buttons and the way back.
+  - **If this fails, the user sees:** No way to download, a Download button that never enables, or a dead end after downloading.
+
+- [ ] `UI-E19` | CRITICAL | The workspace layout: file switcher, view switch with Cleaned first, rail beside the preview, panels closed, and the data above the fold (branch: `phase/ui-e19`)
+
+  > Test: Load the tickets sample at 1440 × 900 and confirm the first table row is on screen without scrolling, the view is Cleaned, and the file name sits in the bar above it.
+
+  **Entry Criteria:**
+  `UI-E18` complete
+
+  **Exit Criteria:**
+  `review-step` matches `design/ref/review.html`'s layout: in `action-bar`, `file-switcher` (name, size line, chevron) opens `file-menu` with each `file-item` and `file-remove`, `add-another` "Add another file" (back to the start layout, keeping files), and `file-details` holding the kind, encoding, `delimiter-select` and `header-toggle`; the file sidebar `file-list` and `file-bar` are removed. `view-switch` is a `seg` with `view-clean` "Cleaned" pressed by default, `view-original` "Original", and `view-split` "Side by side" for text and JSON. At 1180 px and wider `rail` (300 to 320 px) sits left of `preview` and holds the existing findings and columns content until `UI-E20`; from 760 to 1179 px `rail-summary` (`119 details found, 118 handled`) sits above the preview and opens the rail as a sheet; panels never open by themselves at any width. In `preview`, `file-warnings`, `language-warning`, `saved-choices-note` and `coverage-note` are lines above the table, and `filter-changed` sits in `preview-note`. For every sample at 1024x768, 1280x720 and 1440x900, in both themes, the first table row or document line is inside the viewport with no scrolling. Specs that assume the Original view by default or the old layout are rewritten, including `tests/ui-e2-review-table.spec.js`, `tests/ui-e3-review-doc.spec.js`, `tests/ui-e11-table.spec.js`, `tests/ui-e13-wayfinding.spec.js` and `tests/int-e2-e2e.spec.js` (switching to `view-original` where they count `hl`), and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e19-layout.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. For each sample at 1024x768, 1280x720 and 1440x900, in light and dark, loads it and asserts `view-clean` has `aria-pressed="true"`, the first `grid` data row or `doc` line is inside the viewport with `window.scrollY === 0`, and `file-list` and `file-bar` do not exist. At 1440 asserts `rail` is left of `preview`; at 1280 asserts `rail-summary` reads `119 details found, 118 handled` for tickets and opens the rail as a sheet that closes on Escape. Loads two files and uses `file-switcher` to switch and `file-remove` to remove one; changes the delimiter from `file-details` and asserts a rescan.
+
+  **Done Criteria:**
+  - [ ] File switcher and menu with file details
+  - [ ] Cleaned view first
+  - [ ] Rail beside the preview, or a summary button below 1180 px
+  - [ ] Notes and the rows filter placed above the table
+  - [ ] First row on screen without scrolling at three sizes for every sample
+  - [ ] Layout specs rewritten
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Right after adding a file the person sees their cleaned data under one bar that names the file and offers the download.
+  - **How we'll check:** run `npx playwright test tests/ui-e19-layout.spec.js`, expect exit code 0; the test loads every sample at three sizes in both themes and asserts the first row is on screen with no scrolling, then checks the rail placement, the sheet, and the file menu.
+  - **If this fails, the user sees:** Their data far down the page again, or panels that push it there.
+
+- [ ] `UI-E20` | HIGH | The findings rail: one line per type in two groups, a segmented choice on the open row, true labels for locked types, and column settings in a sheet (branch: `phase/ui-e20`)
+
+  > Test: Load the tickets sample, open Person name in the rail, choose Mask, and confirm the table's names change to masked values and the row's example changes.
+
+  **Entry Criteria:**
+  `UI-E19` complete
+
+  **Exit Criteria:**
+  `rail` matches the PRD: `rail-intro`; `rail-people` "People and contact details" with one `rail-type` (`data-type`) per type that has a catalog `prefix` and findings, in catalog order, showing the catalog label, count and an example chip of its current result; one row open at a time, showing `treatment-seg` with the type's allowed treatments (`aria-pressed` on the current one) and `treatment-note` (Placeholder: `The same value gets the same placeholder everywhere, so the AI can still tell them apart.`; Mask: `Most of it is hidden; the last few characters stay.`; Remove: `It is taken out completely.`; Keep: `It stays as it is.`); `rail-numbers` "Numbers and secrets" with the caption `These are never swapped for placeholders.` and one `rail-chip` (`data-type`) per type without a prefix that has findings, reading `<catalog label> <count>, masked` (or `removed`, `kept`); a chip whose type allows more than one treatment opens a `treatment-seg` with those, and one that allows only one is not a button; `rail-tools` with `term-open` "Add a word to always remove", its hint, and for CSV, TSV and JSON `columns-open` "Column settings", which opens `columns-sheet` with the existing `column-row`, `column-chip` and `column-mode` restyled. `findings-panel`, `columns-panel`, `treatment-select`, `type-lock`, `panel-toggle-findings` and `panel-toggle-columns` are removed. Changing a treatment updates the preview and `status-line` at once and shows the existing Undo toast. Any earlier spec that asserts the replaced panel, selects or labels is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e20-rail.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error. For each sample, asserts the `rail-type` and `rail-chip` sets and counts equal the findings by type in `fixtures/reference-values.json`, split by whether the catalog type has a `prefix`, and that every chip's rule word matches its current treatment. For tickets: opens Person name, asserts four options, chooses Mask, asserts every Requester cell in the Cleaned view is masked and the example chip changed, and that Undo restores it; asserts the Password or secret key chip is not a button and the Card number chip offers exactly Mask and Remove; opens `columns-open`, sets Requester to Skip, and asserts the Requester cells are unchanged in the Cleaned view. Repeats the layout check in dark.
+
+  **Done Criteria:**
+  - [ ] Two groups split by catalog prefix, one line per type
+  - [ ] Segmented treatments with a plain note on the open row
+  - [ ] Chips labelled by their real rule, controls only where there is a choice
+  - [ ] Column settings in a sheet
+  - [ ] Old panels and selects removed, specs updated
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The person sees what was found as a short list and can change how one kind of detail is handled with one click, without a wall of dropdowns.
+  - **How we'll check:** run `npx playwright test tests/ui-e20-rail.spec.js`, expect exit code 0; the test checks rows and counts against the reference values for every sample, changes and undoes a treatment, checks the locked types, and skips a column from the sheet.
+  - **If this fails, the user sees:** Seventeen dropdowns before their data, or a label that says a value is removed when it is only masked.
+
+- [ ] `UI-E21` | CRITICAL | Decisions in context: the needs-you card with the sentence around the value, one count everywhere, a keyboard path that cannot skip a card number, and Undo for the last change only (branch: `phase/ui-e21`)
+
+  > Test: Load the tickets sample and confirm the card above the data asks "Is this a card number?", shows the sentence from row 13, and that Mask it makes the status say Ready.
+
+  **Entry Criteria:**
+  `UI-E20` complete
+
+  **Exit Criteria:**
+  `needs-you` as the PRD states, at the top of `preview`: `needs-you-question` by type group, `needs-you-context` with the location in words (`Row 13, Description`, `Record 3, messages[].text`, `Line 12`) and up to 60 characters either side with the value in a `<mark>`, `needs-you-reason`, `needs-you-progress` when there is more than one item, `decide-change` labelled with the type's current treatment as a verb (`Swap it`, `Mask it`, `Remove it`; the tickets card reads `Mask it`) and `decide-keep` "Keep it". Required items come first in file order; after each decision the card shows the next undecided item in that order, never an earlier one, focus moves to its `decide-change`, and `decide-undo` "Undo" reverts exactly that decision. Keys inside the card: `c` changes, `k` keeps, Escape returns focus to `grid` or `doc`; a key never acts on an item other than the one shown, and keys do nothing while `needs-you-done` shows. After the last required item `needs-you-done` reads `All decided. Your file is ready.`, `decide-undo` stays available, and focus moves to `download-clean`. `optional-note` and `check-optional` "Check 2 like this" walk the optional items in the same card, with `needs-you-skip` "Leave the rest". `go-to-decision` focuses the card. One count: `status-blocked`, `needs-you-progress` and `__pii.canExport()` agree on must-decide items; optional items never appear in the blocked status; no text says items "still need your decision" when the download is allowed. A later change replaces any earlier Undo, so no toast or button can revert anything but the most recent change. `check-panel`, `check-open`, `check-count`, `check-item`, `check-apply`, `check-ignore` and `check-empty` are removed. `tests/ui-e4-check.spec.js`, `tests/ui-e10-check.spec.js` and any other spec that drives the drawer are rewritten to the card, keeping every gating assertion, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e21-decisions.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Tickets: asserts `needs-you-question` "Is this a card number?", `needs-you-context` containing `Row 13, Description` with `4111 1111 1111 1112` inside a `mark`, `decide-change` "Mask it", and `status-blocked`; presses `decide-change`, asserts `needs-you-done`, `status-ready` and focus on `download-clean`; presses `decide-undo` and asserts row 13 is shown again. Loads a CSV built in the test with two required card items (row 1 notes `My card number 4111 1111 1111 1112 was declined.`, row 2 notes `Card number 5500 0000 0000 0005 failed again.`, both failing the card checksum) and three optional names, focuses the card, presses `c`, `k`, then `k` three more times, and asserts each required item was shown once, the extra keys changed nothing, and `__pii.output().text` contains the second card and not the first. After every decision asserts `status-blocked`, `needs-you-progress` and `__pii.canExport().mustDecide` agree. Changes a treatment, then makes a decision, and asserts the only Undo available reverts the decision.
+
+  **Done Criteria:**
+  - [ ] Needs-you card with question, context sentence, reason and verbs
+  - [ ] Next item in order, focus on its button, Undo for that decision
+  - [ ] Keys that act only on the shown item
+  - [ ] Optional items walked in the same card
+  - [ ] One count across status, card and gate
+  - [ ] Undo limited to the most recent change
+  - [ ] Drawer removed, specs rewritten
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The one thing that needs the person appears above their data in its own sentence, and deciding it, or undoing it, does exactly what the button says.
+  - **How we'll check:** run `npx playwright test tests/ui-e21-decisions.spec.js`, expect exit code 0; the test walks required items by mouse and keyboard, presses extra keys to prove nothing is decided by accident, and checks counts and Undo after every change.
+  - **If this fails, the user sees:** A bare value with no context, counts that disagree, or a keyboard path that leaves a real card number in the file.
+
+- [ ] `UI-E22` | HIGH | The table preview: the columns with findings first, room for free text, row detail, and one Tab stop with arrow keys inside (branch: `phase/ui-e22`)
+
+  > Test: Load the tickets sample at 1280 wide and confirm the Description column is visible without scrolling sideways, and pressing Enter on a row opens its full text.
+
+  **Entry Criteria:**
+  `UI-E21` complete
+
+  **Exit Criteria:**
+  The table shows the first column and the columns with at least one finding, in file order, and hides the rest; `preview-note` reads `Showing the 5 columns with personal details, plus Ticket ID.` for tickets, and `show-all-columns` "Show all 11 columns" toggles to all (`Show only columns with personal details`). A column whose average value is longer than 40 characters gets at least 30 % of the table width; at 1280 px and wider the table fits its box with no sideways scrolling for the tickets and customer samples. Cells clamp to three lines. `grid` is one Tab stop, reached by Tab from `show-all-columns`; Up and Down move a highlighted row, Enter on it opens `row-detail` (a sheet listing each field's name and full value, selectable, with `mark-selection` "Remove this" working inside it), Left and Right move a roving focus between the row's `hl` or `out` values, Enter on one opens `det-popover`, and Escape returns focus to `grid`; `out` chips are focusable only through this roving focus. A click on a row opens `row-detail` too. Any earlier spec that asserts the replaced table, focus or selection behaviour (including `tests/ui-e11-table.spec.js`) is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e22-table.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1280x720, waits for `window.__pii.ready`, and fails on any console error. For tickets and customers asserts the visible header cells are exactly the first column plus the columns with findings, `preview-note` text, that `show-all-columns` reveals the rest, and that the table's `scrollWidth` equals its `clientWidth`. Focuses `show-all-columns`, presses Tab, and asserts focus is on `grid`; presses Down twice and Enter, and asserts `row-detail` shows the second row's full Description; selects a word in it and asserts `mark-selection`; presses Escape and asserts focus is on `grid`; presses Right and Enter and asserts `det-popover`. Asserts one more Tab leaves the table.
+
+  **Done Criteria:**
+  - [ ] First column plus columns with findings, and Show all
+  - [ ] Free text given room, no sideways scroll at 1280 and wider
+  - [ ] Row detail with selectable full text
+  - [ ] One Tab stop with rows and values reached by arrow keys
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The person can read their cleaned notes without hunting sideways, open any row in full, and move through the table by keyboard without tabbing past every highlight.
+  - **How we'll check:** run `npx playwright test tests/ui-e22-table.spec.js`, expect exit code 0; the test checks visible columns and widths, row detail and selection, and the Tab and arrow-key path.
+  - **If this fails, the user sees:** Notes cut off at the edge, or a hundred Tab stops before they can download.
+
+- [ ] `UI-E23` | MEDIUM | The document views: the JSON view equal to the download, readable JSON Lines, and chips that stay with their values (branch: `phase/ui-e23`)
+
+  > Test: Load the chat log sample and confirm each record is its own block with indentation, and that a JSON file's Cleaned view matches its download.
+
+  **Entry Criteria:**
+  `UI-E22` complete
+
+  **Exit Criteria:**
+  For JSON the Cleaned and Side by side views equal the downloaded text byte for byte, including field names that were changed, and those changes can be opened in `det-popover` and kept like any other finding. For JSON Lines each record shows as its own block, pretty-printed with two spaces, and each block parses to the same value as its line of `__pii.output().text`. `out` and `hl` never wrap away from their values (`white-space: nowrap` on short values; long values wrap inside their own box). `doc` is one Tab stop with the same Left, Right, Enter and Escape behaviour as `grid`. Any earlier spec that asserts the replaced document behaviour (including `tests/ui-e3-review-doc.spec.js`) is updated so byte equality applies to JSON and parse equality to JSON Lines, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e23-docs.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Loads a JSON file built in the test with an email as a field name and asserts the Cleaned view text equals `__pii.output().text` and the field-name change opens `det-popover`. Loads the chats sample and asserts one block per record, two-space indentation, and that `JSON.parse` of each block equals `JSON.parse` of the matching output line. Asserts no `out` chip's bounding box spans two lines for values under 30 characters. Tabs to `doc`, presses Right and Enter, and asserts `det-popover`.
+
+  **Done Criteria:**
+  - [ ] JSON view equal to the download, field names included
+  - [ ] JSON Lines one block per record, parse-equal to the output
+  - [ ] Chips that stay with their values
+  - [ ] Keyboard path in documents
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** What the person reviews in a JSON or chat log is exactly what they download, laid out so each record can be read.
+  - **How we'll check:** run `npx playwright test tests/ui-e23-docs.spec.js`, expect exit code 0; the test compares the JSON view with the output, parses each JSON Lines block, checks chip wrapping, and the keyboard path.
+  - **If this fails, the user sees:** A preview that differs from the file, or chat logs as one unreadable line.
+
+- [ ] `UI-E24` | HIGH | The Saved panel: what was saved, three checks before pasting, the restore key promoted and named, and the report (branch: `phase/ui-e24`)
+
+  > Test: Decide the tickets sample's card, press Download, and confirm the Saved panel names the file, shows three checks and offers Save a restore key as its main button.
+
+  **Entry Criteria:**
+  `UI-E23` complete
+
+  **Exit Criteria:**
+  `done-panel` matches `design/ref/downloaded.html` with the PRD's labels: `done-back`, `done-title`, `done-summary` (`117 personal details were changed and 2 were left as they were.`, singular forms for 1, and `and 1 was kept by you` when the person kept one), `done-check` "Before you paste it" with exactly three items, `done-key` (`This tab remembers what [NAME_1] stands for, and 69 more, until you close it.`, from the selected source's count) with `save-key-open` (`btn-primary`) and `done-restore` "Put values back now" (to `#/restore` with this file's source selected), and `download-report-md`, `download-report-json` and the line about values. A restore key downloads as `<file base>-restore-key-<yyyy-mm-dd>.json` with the date from the page's clock, and the key dialog keeps its rules. When the file has no placeholders, `done-key` is hidden. The full "What it doesn't check" list appears only in About's `not-checked` section; `done-skips-link`, `notice-what-link` and the report link to it. The first `copy-clean` in a tab shows the toast `Cleaned text copied.` with `done-key`'s sentence as a second line. Any earlier spec that asserts the old Export content or key file name (including `tests/auth-e1-key.spec.js`) is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e24-saved.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Tickets: decides the required item, clicks `download-clean`, and asserts `done-title`, `done-summary`, three `li` in `done-check`, `done-key` text with 69, and `save-key-open` with `btn-primary`. Saves a key with a 12-character passphrase and asserts the file name `support-tickets-restore-key-2026-03-02.json`. Clicks `done-restore` and asserts `#/restore` with `__pii.sources()` showing this file selected. Clicks back to the workspace and asserts the same view and decisions. Loads a text with no placeholder findings, downloads, and asserts `done-key` is hidden. Visits every route and asserts the full not-checked list appears only on About.
+
+  **Done Criteria:**
+  - [ ] Saved panel with title, summary, checks and back
+  - [ ] Restore key promoted, counted and named by file and date
+  - [ ] Reports from the Saved panel
+  - [ ] The not-checked list in full only on About
+  - [ ] Copy toast with the key reminder
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** After downloading, the person knows exactly what was saved, what to check before pasting, and that they need a restore key if they want names back tomorrow.
+  - **How we'll check:** run `npx playwright test tests/ui-e24-saved.spec.js`, expect exit code 0; the test downloads the tickets sample, checks every part of the Saved panel, saves and names a key, follows both ways out, and checks where the not-checked list appears.
+  - **If this fails, the user sees:** A download with no confirmation, or a restore key they never knew they needed.
+
+- [ ] `UI-E25` | HIGH | Put values back: two live panes, a named source, the key behind a button, and honest results for unknown, reformatted, mismatched and colliding placeholders (branch: `phase/ui-e25`)
+
+  > Test: Clean the tickets sample, open Put values back, type "Call [Name_1] about [NAME_40]" and confirm Maria Gonzalez comes back, [NAME_40] is listed as not recognised, and the mismatch warning shows.
+
+  **Entry Criteria:**
+  `UI-E24` complete
+
+  **Exit Criteria:**
+  `screen-restore` matches `design/ref/restore.html` with the PRD's labels: `restore-heading` "Put real values back", the explainer, `restore-source` from the selected source (`Using 70 placeholders from support-tickets.csv, cleaned in this tab at 10:42.`), `restore-source-select` when there is more than one source, `restore-key-link` opening `key-unlock-dialog` (`key-file`, `key-pass`, `key-unlock`, `key-status`, and `key-use` "Use this key", which selects the key), and `restore-input` and `restore-output` side by side at 1024 px and wider and stacked below. The output updates within 150 ms of typing, using `restoreReply`; `restore-run`, `map-session` and `map-key` are removed. Results: restored values in `<mark>`; `restore-stats` (`6 filled, 1 not recognised`, or `6 filled`); `restore-unknown` naming each unknown placeholder with `The AI changed it or it isn't in this file.`; `restore-normalized` (`2 were written differently by the AI, like [Name_1], and were matched anyway.`); `restore-mismatch` (`Some placeholders don't belong to support-tickets.csv. If this answer is about another file, use that file's restore key.`) when `mismatch` is true; `restore-collision` from `CORE-E14`; `restore-copy` "Copy" as the only `btn-primary`; and the warning line. With no source, `restore-output` reads `Nothing to put back yet. Clean a file in this tab, or use a saved restore key.` `restore-pick` "Restore a file" is disabled with `Clean a file in this tab, or use a saved restore key.` beside it until a source exists, and its results appear only in `restore-file-status`. Any earlier spec that asserts the old Restore layout, `restore-run`, `map-session` or `map-key` (including `tests/ui-e6-restore.spec.js`, `tests/ui-e13-wayfinding.spec.js`, `tests/auth-e1-key.spec.js` and `tests/core-e14-restore-sources.spec.js`) is rewritten in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e25-restore.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. On a fresh tab asserts the no-source message and `restore-pick` disabled with its reason. Cleans tickets, opens `#/restore`, asserts `restore-source` names the file and 70, types `Call [Name_1] about [NAME_40]`, and within 500 ms asserts `restore-output` contains `Maria Gonzalez`, `restore-normalized` mentions `[Name_1]`, `restore-unknown` lists `[NAME_40]`, and `restore-mismatch` is visible. Saves a key in a second fresh context from the customer sample, unlocks it here through `restore-key-link`, asserts the source is unchanged until `key-use`, and that `restore-source-select` then lists both. Asserts exactly one visible `btn-primary`, side-by-side panes at 1280 and stacked at 390. Restores the tickets cleaned file through `restore-pick` and asserts the bytes equal the original.
+
+  **Done Criteria:**
+  - [ ] Two live panes and one primary button
+  - [ ] Source named, chosen explicitly when there are several
+  - [ ] Key unlocked from a dialog and used only on request
+  - [ ] Unknown, reformatted, mismatched and colliding placeholders reported in plain words
+  - [ ] File restore gated with its own status
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Pasting the AI's answer shows the real values at once, says which file they came from, and points out anything it could not or should not fill.
+  - **How we'll check:** run `npx playwright test tests/ui-e25-restore.spec.js`, expect exit code 0; the test restores with no source and with one, types reformatted and foreign placeholders, unlocks a key from another file and checks it is used only when chosen, and restores a file.
+  - **If this fails, the user sees:** A blank result, a contradictory source line, or the wrong person's details with no warning.
+
+- [ ] `UI-E26` | MEDIUM | Settings and dialogs: remember that persists and copy that matches it, team rules any time with terms, focus that stays in dialogs and comes back, refused files named, and a paste box that starts empty (branch: `phase/ui-e26`)
+
+  > Test: Turn Remember my settings off, reload, and confirm it is still off; then export team rules without changing anything and confirm the file includes the custom terms.
+
+  **Entry Criteria:**
+  `UI-E25` complete
+
+  **Exit Criteria:**
+  `remember-toggle` "Remember my settings on this computer" defaults to on; turning it off stores `"remember": false` inside `simple-pii:choices:v1` (no new key) and nothing else is saved while it is off; the setting survives reloads. `trust-strip` reads `Your settings (never your data) are remembered on this computer. You can turn that off in Settings.` `rules-export` "Export team rules" is always enabled, `rules-include-terms` is checked by default, `rules-name` (default `Team rules`) is saved in the file as `name`, the file is `simple-pii-rules-<yyyy-mm-dd>.json` with the date from the page's clock, and importing shows `rules-status` `Loaded "Team rules": 3 types, 2 columns, 1 word.` Every dialog and sheet (`paste-dialog`, `term-dialog`, `key-dialog`, `key-unlock-dialog`, `settings-dialog`, `det-popover`, `row-detail`, `columns-sheet`, `file-menu`, the rail sheet) moves focus to its first field or button on open, keeps Tab inside, closes on Escape, and returns focus to the control that opened it; after a file loads, focus moves to `file-switcher`. A batch of files, or a file added during a scan, lists every file it could not load and why in `load-error`, one line each, and nothing is dropped silently. `paste-dialog` opens empty each time, and a second load with the same name is named ` (2)`. Any earlier spec that asserts the replaced settings labels, storage or focus (including `tests/ui-e7-settings.spec.js` and `tests/ui-e12-feedback.spec.js`) is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e26-settings.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Turns `remember-toggle` off, changes a treatment, reloads, and asserts the toggle is off and `simple-pii:choices:v1` holds only `remember: false`. Turns it on, adds a term, exports rules without other changes, and asserts the file name `simple-pii-rules-2026-03-02.json` and that `terms` and `name` are present; imports it in a new context and asserts the `rules-status` text. For each dialog and sheet opens it from its control, asserts focus inside, presses Tab 30 times and asserts focus never leaves, presses Escape and asserts focus is back on the opener. Drops a `.png`, a `.csv` and a `.zip` together and asserts two lines in `load-error` naming the PNG and the ZIP. Opens `paste-dialog` twice and asserts it is empty the second time, and loads two pasted texts and asserts the second is named `pasted-text (2).txt`.
+
+  **Done Criteria:**
+  - [ ] Remember stored, honoured and described truthfully, with no new key
+  - [ ] Team rules export any time, with terms and a name
+  - [ ] Focus trapped and returned in every dialog and sheet
+  - [ ] Every refused file named
+  - [ ] Paste box empty on open and unique names
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Settings do what they say and stay that way, a team lead can share the rules in one click, and keyboard users never lose their place.
+  - **How we'll check:** run `npx playwright test tests/ui-e26-settings.spec.js`, expect exit code 0; the test checks remember across reloads, exports and imports rules, tabs through every dialog, and drops mixed files.
+  - **If this fails, the user sees:** A setting that turns itself back on, a greyed-out export, or focus lost behind a dialog.
+
+- [ ] `UI-E27` | MEDIUM | The phone layout and the About page in the new design (branch: `phase/ui-e27`)
+
+  > Test: Open the tickets sample at 390 wide and confirm rows show as cards, the needs-you card fits, and Download sits in a bar at the bottom.
+
+  **Entry Criteria:**
+  `UI-E26` complete
+
+  **Exit Criteria:**
+  Below 760 px wide the workspace matches `design/ref/review-phone.html`: `action-bar` holds `file-switcher` and `view-switch` only; `needs-you` stacks its buttons full width; `rail-summary` opens the rail as a full-height sheet; table rows render as `row-card`s (the first column and the next text column as a caption line, the changed values as chips, then the long text); and `mobile-bar`, fixed to the bottom, holds `download-clean` full width with the blocked reason under it, or with `copy-clean` beside it when ready. Text and JSON keep their document view. The About page uses the new type scale, a 760 px reading column and 18 px section headings, with the same sections and ids as before and `not-checked` holding the one full list. No route scrolls sideways at 320, 360, 390 or 430 px in either theme. Any earlier spec that asserts the old narrow layout or About styling is updated in this phase, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e27-phone.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` with Playwright's `iPhone 13` device in a fresh context and fails on any console error. Loads tickets and asserts `row-card`s instead of table rows and `mobile-bar` at the bottom with `download-clean` disabled and the reason under it; decides the item and asserts `download-clean` enabled and the download equal to `window.__pii.output().text`. Opens `rail-summary` and asserts the sheet covers the screen and closes on Escape. For widths 320, 360, 390 and 430 in both themes visits every route and asserts `scrollWidth` equals the viewport width. On About asserts the section ids are unchanged and the not-checked list appears once.
+
+  **Done Criteria:**
+  - [ ] Row cards and a bottom download bar on phones
+  - [ ] Rail and needs-you card that fit a phone
+  - [ ] About page in the new type scale with the same sections
+  - [ ] No sideways scroll from 320 to 430 px
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** On a phone the person can still decide, check and download a cleaned file, and the About page reads like the rest of the product.
+  - **How we'll check:** run `npx playwright test tests/ui-e27-phone.spec.js`, expect exit code 0; the test runs the tickets sample on a phone profile to a download, opens the rail sheet, and checks every route at four phone widths in both themes.
+  - **If this fails, the user sees:** A page that slides sideways, a table they cannot read, or no Download button on a phone.
+
+- [ ] `INT-E5` | HIGH | Round check: every screen against the design references, the main path in three clicks, outputs unchanged, both themes, zero network requests (branch: `phase/int-e5`)
+
+  > Test: Run the round check and confirm every sample goes from its sample chip to a downloaded file in three clicks or fewer with no scrolling, and every screen's screenshot is saved next to its reference name.
+
+  **Entry Criteria:**
+  `UI-E27` complete
+
+  **Exit Criteria:**
+  For every sample, from the start screen, one click on the sample chip, one click per required decision, and one click on `download-clean` produce the cleaned file with no scrolling at 1280x720 and 1440x900, and its text equals `window.__pii.output().text` and the earlier rounds' expected outputs. Screenshots are written to `test-results/round3/` with exactly the names of the eleven reference images in `design/ref/`: `start-1440.png`, `start-dark-1440.png`, `review-1440.png`, `review-1280.png`, `review-1024.png`, `review-dark-1440.png`, `review-ready-1440.png`, `review-original-1440.png`, `downloaded-1440.png`, `restore-1440.png` and `review-phone-390.png`, each taken in the state its reference shows (tickets sample; ready after deciding; restore after typing the reference's text), for the reviewer to compare by eye. Across all flows the page makes no request other than the document, stores no personal value, and logs no console error; every PRD token pair passes its ratio; a keyboard-only run (Tab, arrow keys, Enter, `c`, `k`) cleans and downloads the tickets sample. `README.md` describes the new screens, the fonts and their licence, and keeps the offline check. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/int-e5-round.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in fresh browser contexts, records every request and console message, and fails on any request other than the page or any console error. For each sample at 1280x720 and 1440x900 counts clicks from the sample chip to the download, asserts `window.scrollY === 0` throughout, and compares the download with `window.__pii.output().text`. Saves the eleven screenshots to `test-results/round3/` and asserts each exists. Runs the tickets sample by keyboard only and asserts a download. Reads `localStorage`, `sessionStorage` and IndexedDB and asserts no sample value appears. Computes the PRD contrast pairs in both themes. Asserts `README.md` mentions `IBM Plex` and `OFL`.
+
+  **Done Criteria:**
+  - [ ] Sample to download in three clicks or fewer with no scrolling on every sample
+  - [ ] Outputs byte-identical to the earlier rounds
+  - [ ] Eleven screenshots saved under the reference names
+  - [ ] Keyboard-only path to a download
+  - [ ] Zero network requests, no stored personal values, contrast checked
+  - [ ] README updated
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A first-time visitor goes from opening the page to a cleaned file in three clicks, on a screen that looks like the design, in either theme, by mouse or keyboard.
+  - **How we'll check:** run `npx playwright test tests/int-e5-round.spec.js`, expect exit code 0; the test runs every sample to a download counting clicks and scroll, saves the screenshot set, runs the keyboard path, and checks network, storage and contrast.
+  - **If this fails, the user sees:** Extra steps, scrolling to find Download, or a screen that drifts from the design.
