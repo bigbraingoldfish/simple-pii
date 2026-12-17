@@ -352,6 +352,8 @@ export function renderActionBar(
         onclick: () => {
           state.view = view;
           if (currentBarRefresh) currentBarRefresh();
+          const el = document.querySelector('[data-testid="' + testId + '"]');
+          if (el) el.focus();
         },
       },
       [label]
@@ -364,6 +366,15 @@ export function renderActionBar(
       class: 'seg view-switch',
       role: 'group',
       'aria-label': 'Show',
+      onkeydown: (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const buttons = Array.from(e.currentTarget.querySelectorAll('button'));
+        const idx = buttons.indexOf(document.activeElement);
+        if (idx < 0) return;
+        e.preventDefault();
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        buttons[(idx + step + buttons.length) % buttons.length].click();
+      },
     },
     [
       viewButton('view-clean', 'view-clean', 'Cleaned', 'clean'),

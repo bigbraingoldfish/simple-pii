@@ -1343,7 +1343,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e27-phone.spec.js`, expect exit code 0; the test runs the tickets sample on a phone profile to a download, opens the rail sheet, and checks every route at four phone widths in both themes.
   - **If this fails, the user sees:** A page that slides sideways, a table they cannot read, or no Download button on a phone.
 
-- [ ] `INT-E5` | HIGH | Round check: every screen against the design references, the main path in three clicks, outputs unchanged, both themes, zero network requests (branch: `phase/int-e5`)
+- [x] `INT-E5` | HIGH | Round check: every screen against the design references, the main path in three clicks, outputs unchanged, both themes, zero network requests (branch: `phase/int-e5`)
 
   > Test: Run the round check and confirm every sample goes from its sample chip to a downloaded file in three clicks or fewer with no scrolling, and every screen's screenshot is saved next to its reference name.
 
