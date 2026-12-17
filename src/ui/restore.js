@@ -1,7 +1,18 @@
 // Restore screen: put original values back in place of placeholders, from pasted
 // text or from a file Simple PII cleaned earlier. Purely local.
 import { h, clear } from './dom.js';
-import { R, state, sessionRestoreMap } from './store.js';
+import {
+  R,
+  state,
+  sessionRestoreMap,
+  NOW,
+  listSources,
+  selectSource,
+  selectedSource,
+  selectedRestoreMap,
+  sourceCollisions,
+  addKeySource,
+} from './store.js';
 import {
   restoreReply,
   replyMatches,
@@ -20,19 +31,16 @@ let keyEntryCount = 0;
 let keyLabel = 'none';
 
 export function setRestoreKeyEntries(name, entries) {
-  keyEntries = entries ? restoreMapFromEntries(entries) : null;
-  keyEntryCount =
-    entries && Array.isArray(entries)
-      ? new Set(entries.map((e) => String(e[0]))).size
-      : 0;
+  const list = entries && Array.isArray(entries) ? entries : null;
+  keyEntryCount = list ? new Set(list.map((e) => String(e[0]))).size : 0;
   keyLabel = name || 'none';
+  keyEntries = list ? restoreMapFromEntries(list) : null;
+  if (list) addKeySource(name || 'key', list, NOW);
   refreshRestore();
 }
 
 function mapForRestore() {
-  const keyRadio = document.getElementById('map-key-radio');
-  if (keyRadio && keyRadio.checked && keyEntries) return keyEntries;
-  return sessionRestoreMap();
+  return selectedRestoreMap();
 }
 
 export function mountRestoreScreen(root) {
@@ -83,8 +91,36 @@ export function mountRestoreScreen(root) {
     [keyRadio, h('span', { class: 'map-key-text', text: 'Restore key: none' })]
   );
 
+  const sourcesList = h('div', {
+    id: 'restore-sources-list',
+    class: 'restore-sources-list',
+  });
+  const sourcesFieldset = h(
+    'fieldset',
+    {
+      id: 'restore-sources',
+      'data-testid': 'restore-sources',
+      class: 'restore-sources',
+    },
+    [h('legend', { text: 'Use placeholders from' }), sourcesList]
+  );
+
+  sessionLabel.addEventListener('click', () => {
+    const fileSources = state.restoreSources.filter((s) => s.kind === 'file');
+    if (!fileSources.length) return;
+    selectSource(fileSources[fileSources.length - 1].id);
+    refreshRestore();
+  });
+  keyLabelEl.addEventListener('click', () => {
+    const keySources = state.restoreSources.filter((s) => s.kind === 'key');
+    if (!keySources.length) return;
+    selectSource(keySources[keySources.length - 1].id);
+    refreshRestore();
+  });
+
   const mapChoice = h('fieldset', { class: 'restore-map-choice' }, [
     h('legend', { text: 'Use placeholders from' }),
+    sourcesFieldset,
     sessionLabel,
     keyLabelEl,
   ]);
@@ -174,6 +210,13 @@ export function mountRestoreScreen(root) {
     class: 'restore-stats',
     hidden: true,
   });
+  const collision = h('p', {
+    id: 'restore-collision',
+    'data-testid': 'restore-collision',
+    class: 'restore-collision',
+    role: 'alert',
+    hidden: true,
+  });
   const unknown = h('p', {
     id: 'restore-unknown',
     'data-testid': 'restore-unknown',
@@ -226,12 +269,13 @@ export function mountRestoreScreen(root) {
   root.appendChild(hint);
   root.appendChild(output);
   root.appendChild(stats);
+  root.appendChild(collision);
   root.appendChild(unknown);
   root.appendChild(fileCard);
 
   // ---------- Run-button availability ----------
 
-  const hasRestoreSource = () => sessionRestoreMap().size > 0 || Boolean(keyEntries);
+  const hasRestoreSource = () => selectedRestoreMap().size > 0;
   const syncRunState = () => {
     runButton.disabled = !hasRestoreSource() || textarea.value.trim().length === 0;
     if (hint) hint.hidden = !runButton.disabled;
@@ -259,11 +303,22 @@ export function mountRestoreScreen(root) {
     }
     try {
       const entries = await decryptKey(text, keyPass.value);
-      setRestoreKeyEntries(file.name, entries);
+      let createdAt = NOW;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed.createdAt === 'string' && parsed.createdAt) {
+          createdAt = parsed.createdAt;
+        }
+      } catch {
+        /* fall back to the page's report time */
+      }
+      keyEntryCount = new Set(entries.map((e) => String(e[0]))).size;
+      keyEntries = restoreMapFromEntries(entries);
+      keyLabel = file.name;
+      addKeySource(file.name, entries, createdAt);
       keyStatus.textContent =
         'Unlocked ' + keyEntryCount + ' placeholders from ' + file.name + '.';
-      const keyRadioEl = document.getElementById('map-key-radio');
-      if (keyRadioEl) keyRadioEl.checked = true;
+      refreshRestore();
     } catch (err) {
       if (err && err.code === 'NOT_A_KEY') {
         keyStatus.textContent = "This isn't a restore key we can read.";
@@ -278,6 +333,8 @@ export function mountRestoreScreen(root) {
   // ---------- Pasted-text restore ----------
 
   textarea.addEventListener('input', () => {
+    collision.textContent = '';
+    collision.hidden = true;
     syncRunState();
   });
 
@@ -320,6 +377,26 @@ export function mountRestoreScreen(root) {
     } else {
       unknown.textContent = '';
       unknown.hidden = true;
+    }
+
+    const collisions = sourceCollisions(text);
+    if (collisions.length > 0) {
+      collision.textContent = collisions
+        .slice(0, 3)
+        .map(
+          (c) =>
+            c.token +
+            ' means different things in ' +
+            c.labels[0] +
+            ' and ' +
+            c.labels[1] +
+            '. Check that the selected source is the one this answer came from.'
+        )
+        .join(' ');
+      collision.hidden = false;
+    } else {
+      collision.textContent = '';
+      collision.hidden = true;
     }
 
     lastRestoreText = result.text;
@@ -373,7 +450,45 @@ export function mountRestoreScreen(root) {
   syncRunState();
 }
 
+function renderSourceList() {
+  const list = document.getElementById('restore-sources-list');
+  if (!list) return;
+  clear(list);
+  const sources = listSources();
+  if (!sources.length) {
+    list.appendChild(
+      h('p', { class: 'restore-sources-empty', text: 'No cleaned files or keys yet.' })
+    );
+    return;
+  }
+  for (const source of sources) {
+    const radio = h('input', {
+      type: 'radio',
+      name: 'restore-source',
+      value: source.id,
+      checked: source.selected,
+    });
+    radio.addEventListener('change', () => {
+      selectSource(source.id);
+      refreshRestore();
+    });
+    const countText =
+      source.count + (source.count === 1 ? ' placeholder' : ' placeholders');
+    const item = h(
+      'label',
+      {
+        class: 'restore-source-item',
+        'data-testid': 'restore-source',
+        'data-id': source.id,
+      },
+      [radio, h('span', { text: source.label + ' \u00b7 ' + countText })]
+    );
+    list.appendChild(item);
+  }
+}
+
 export function refreshRestore() {
+  renderSourceList();
   const label = document.getElementById('map-session');
   if (!label) return;
   const span = label.querySelector('.map-session-text');
@@ -381,13 +496,19 @@ export function refreshRestore() {
   const n = sessionRestoreMap().size;
   span.textContent = 'This tab: ' + n + (n === 1 ? ' placeholder' : ' placeholders');
 
+  const selected = selectedSource();
+  const selectedKind = selected ? selected.kind : null;
+  const sessionRadio = document.getElementById('map-session-radio');
   const keyLabelEl = document.getElementById('map-key');
   const keyRadio = document.getElementById('map-key-radio');
   const keyText = keyLabelEl && keyLabelEl.querySelector('.map-key-text');
-  const hasKey = Boolean(keyEntries);
+  const keySources = state.restoreSources.filter((s) => s.kind === 'key');
+  const lastKey = keySources.length ? keySources[keySources.length - 1] : null;
+  const hasKey = Boolean(lastKey);
+  if (sessionRadio) sessionRadio.checked = selectedKind !== 'key';
   if (keyRadio) {
     keyRadio.disabled = !hasKey;
-    keyRadio.checked = hasKey ? keyRadio.checked : false;
+    keyRadio.checked = selectedKind === 'key';
   }
   if (keyLabelEl) {
     keyLabelEl.classList.toggle('is-disabled', !hasKey);
@@ -396,7 +517,7 @@ export function refreshRestore() {
   }
   if (keyText) {
     keyText.textContent = hasKey
-      ? 'Restore key: ' + keyLabel + ' (' + keyEntries.size + ')'
+      ? 'Restore key: ' + lastKey.label + ' (' + lastKey.count + ')'
       : 'Restore key: none';
   }
 

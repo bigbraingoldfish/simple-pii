@@ -185,8 +185,12 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await expect(page2.getByTestId('key-status')).toHaveText(
     'Unlocked 70 placeholders from simple-pii-restore-key.json.'
   );
-  await expect(page2.locator('#map-key-radio')).toBeChecked();
+  await expect(page2.locator('#map-key-radio')).not.toBeChecked();
+  expect(await page2.evaluate(() => window.__pii.sources()[0].selected)).toBe(false);
   await expect(page2.getByTestId('map-key')).toHaveAttribute('aria-disabled', 'false');
+
+  await page2.getByTestId('map-key').click();
+  await expect(page2.locator('#map-key-radio')).toBeChecked();
 
   await page2.getByTestId('restore-input').fill('Thanks [NAME_1]');
   await page2.getByTestId('restore-run').click();

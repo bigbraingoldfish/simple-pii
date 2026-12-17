@@ -25,6 +25,9 @@ import {
   exportCleaned as exportCleanedStore,
   buildReportFor,
   sessionRestoreMap,
+  listSources,
+  selectSource as selectSourceStore,
+  selectedRestoreMap,
 } from './ui/store.js';
 import { openCheck, isCheckOpen } from './ui/check.js';
 import { openTermDialog } from './ui/terms.js';
@@ -386,8 +389,16 @@ Object.assign(window.__pii, {
       bytes: new TextEncoder().encode(text).length,
     };
   },
+  sources() {
+    return listSources();
+  },
+  selectSource(id) {
+    const ok = selectSourceStore(id);
+    refreshRestore();
+    return ok;
+  },
   restore(text) {
-    return restoreText(String(text ?? ''), sessionRestoreMap(), R, {
+    return restoreText(String(text ?? ''), selectedRestoreMap(), R, {
       skip: state.session.reserved,
     });
   },

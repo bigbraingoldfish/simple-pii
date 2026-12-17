@@ -918,7 +918,7 @@
   - **How we'll check:** run `npx playwright test tests/core-e13-restore-engine.spec.js`, expect exit code 0; the test checks tolerant matching, unknown and mismatch in the engine, source counts for every sample, and one paste on the page.
   - **If this fails, the user sees:** Placeholders the AI reformatted left unfilled, or masked values that can be restored.
 
-- [ ] `CORE-E14` | CRITICAL | Restore sources: one per cleaned file that survives removing it, keys added only on request, every source labelled, and collisions flagged (branch: `phase/core-e14`)
+- [x] `CORE-E14` | CRITICAL | Restore sources: one per cleaned file that survives removing it, keys added only on request, every source labelled, and collisions flagged (branch: `phase/core-e14`)
 
   > Test: Clean the tickets sample, remove it from the file list, paste "[NAME_1]" into Restore, and confirm Maria Gonzalez comes back.
 

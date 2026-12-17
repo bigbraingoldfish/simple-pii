@@ -378,6 +378,8 @@ test('a saved and reopened restore key restores the same bytes', async ({
   await expect(page2.getByTestId('key-status')).toHaveText(
     /^Unlocked \d+ placeholders from simple-pii-restore-key\.json\.$/
   );
+  await expect(page2.locator('#map-key-radio')).not.toBeChecked();
+  await page2.getByTestId('map-key').click();
   await expect(page2.locator('#map-key-radio')).toBeChecked();
 
   for (let i = 0; i < CASES.length; i += 1) {
