@@ -226,23 +226,19 @@ test('large file actions settle within a second and undo restores the output', a
   await expect(page.getByTestId('review-step')).toBeVisible();
 
   // Decide the first required item through the UI.
-  await page.evaluate(() => {
-    document.querySelector('[data-testid="check-open"]').click();
-  });
-  await expect(page.getByTestId('check-panel')).toBeVisible();
-  const firstApply = page.locator('[data-testid="check-item"] [data-testid="check-apply"]').first();
+  await page.getByTestId('go-to-decision').click();
+  await expect(page.getByTestId('needs-you')).toBeVisible();
+  const firstApply = page
+    .locator('[data-testid="needs-you"] [data-testid="decide-change"]')
+    .first();
   await expect(firstApply).toBeVisible();
-  const firstSelector =
-    '[data-testid="check-item"] [data-testid="check-apply"]';
   // Measure the click on the first required item.
   await page.evaluate(() => {
-    const btn = document.querySelector('[data-testid="check-item"] [data-testid="check-apply"]');
+    const btn = document.querySelector('[data-testid="needs-you"] [data-testid="decide-change"]');
     btn.setAttribute('data-measure-target', 'first-apply');
   });
   await measureClick(page, '[data-measure-target="first-apply"]');
-  await page.evaluate(() => {
-    document.querySelector('[data-testid="check-close"]').click();
-  });
+  await page.evaluate(() => window.__pii.whenIdle());
 
   // Finish all remaining pending restricted items, then record the output.
   const info = await page.evaluate(async () => {

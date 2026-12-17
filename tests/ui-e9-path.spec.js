@@ -29,22 +29,11 @@ function expectClean({ consoleErrors, pageErrors, requests }) {
 }
 
 async function decideAll(page) {
-  if (await page.getByTestId('check-panel').isVisible()) {
-    for (let i = 0; i < 6; i += 1) {
-      const must = await page.evaluate(async () => window.__pii.canExport().mustDecide);
-      if (must === 0) break;
-      await page.getByTestId('check-item').first().getByTestId('check-apply').click();
-      await page.evaluate(() => window.__pii.whenIdle());
-    }
-  } else {
-    await page.evaluate(async () => {
-      for (let guard = 0; guard < 200; guard += 1) {
-        if (window.__pii.canExport().ok) break;
-        const pending = window.__pii.detections().filter((d) => d.status === 'pending');
-        if (pending.length === 0) break;
-        await window.__pii.decide(pending[0].id, 'apply');
-      }
-    });
+  for (let i = 0; i < 200; i += 1) {
+    const must = await page.evaluate(() => window.__pii.canExport().mustDecide);
+    if (must === 0) break;
+    await page.getByTestId('decide-change').click();
+    await page.evaluate(() => window.__pii.whenIdle());
   }
   await expect
     .poll(() => page.evaluate(async () => window.__pii.canExport().mustDecide))
@@ -79,11 +68,8 @@ test('one clear path: the action bar states a reason, and Download is always in 
   );
   await expect(page.getByTestId('go-to-decision')).toHaveText('Go to it');
   await page.getByTestId('go-to-decision').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
+  await expect(page.getByTestId('needs-you')).toBeVisible();
   await decideAll(page);
-  if (await page.getByTestId('check-close').isVisible()) {
-    await page.getByTestId('check-close').click();
-  }
 
   await expect(page.getByTestId('status-blocked')).toBeHidden();
   await expect(page.getByTestId('status-ready')).toHaveText(
@@ -123,7 +109,7 @@ test('the blocked reason sits beside the disabled Download', async ({ browser })
     )
   ).toBe(true);
   await page.getByTestId('go-to-decision').click();
-  await expect(page.getByTestId('check-panel')).toBeVisible();
+  await expect(page.getByTestId('needs-you')).toBeVisible();
   expectClean(session);
   await session.context.close();
 });
@@ -136,9 +122,6 @@ test('Download stays in view at three widths and in both themes', async ({ brows
     await expect(page.getByTestId('review-step')).toBeVisible();
     await expect(page.getByTestId('go-to-decision')).toBeVisible();
     await decideAll(page);
-    if (await page.getByTestId('check-close').isVisible()) {
-      await page.getByTestId('check-close').click();
-    }
     await expect(page.getByTestId('status-ready')).toBeVisible();
     await expect(page.getByTestId('download-clean')).toBeEnabled();
     await expectDownloadInViewport(page);

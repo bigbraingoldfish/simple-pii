@@ -37,7 +37,7 @@ async function downloadTo(page, testId) {
   return { name: dl.suggestedFilename(), buffer: Buffer.concat(chunks) };
 }
 
-test('required and optional counts follow decisions and the action bar gates Download', async ({
+test('the needs-you card decides required and optional items and gates Download', async ({
   browser,
 }) => {
   const session = await openTestPage(browser);
@@ -47,9 +47,9 @@ test('required and optional counts follow decisions and the action bar gates Dow
   await expect(page.getByTestId('review-step')).toBeVisible();
 
   // One required card and two optional names are pending.
-  await expect(page.getByTestId('check-count-required')).toHaveText('1');
-  await expect(page.getByTestId('check-count-required')).toBeVisible();
-  await expect(page.getByTestId('check-count-optional')).toHaveText('2 worth a look');
+  await expect(page.getByTestId('needs-you')).toBeVisible();
+  await expect(page.getByTestId('needs-you-question')).toHaveText('Is this a card number?');
+  await expect(page.getByTestId('needs-you-progress')).toBeHidden();
   await expect(page.getByTestId('status-blocked')).toHaveText(
     '1 item needs you before you download'
   );
@@ -59,16 +59,13 @@ test('required and optional counts follow decisions and the action bar gates Dow
     'aria-describedby',
     'status-blocked'
   );
+  await expect(page.getByTestId('optional-note')).toBeVisible();
+  await expect(page.getByTestId('check-optional')).toHaveText('Check 2 like this');
 
-  // Decide the required item: required count disappears, optional stays.
-  await page.evaluate(async () => {
-    const d = window.__pii
-      .detections()
-      .find((x) => x.status === 'pending' && x.type === 'CARD_NUMBER');
-    await window.__pii.decide(d.id, 'apply');
-  });
-  await expect(page.getByTestId('check-count-required')).toBeHidden();
-  await expect(page.getByTestId('check-count-optional')).toHaveText('2 worth a look');
+  // Decide the required item: the card says done, the optional offer stays.
+  await page.getByTestId('decide-change').click();
+  await page.evaluate(() => window.__pii.whenIdle());
+  await expect(page.getByTestId('needs-you-done')).toBeVisible();
   await expect(page.getByTestId('status-blocked')).toBeHidden();
   await expect(page.getByTestId('status-ready')).toHaveText(
     /^Ready\. \d+ details changed\.$/
@@ -79,14 +76,25 @@ test('required and optional counts follow decisions and the action bar gates Dow
     'aria-describedby',
     'status-blocked'
   );
+  await expect(page.getByTestId('optional-note')).toBeVisible();
 
-  // Ignoring the optional names clears the optional count as well.
-  await page.evaluate(async () => {
-    for (const d of window.__pii.detections().filter((x) => x.status === 'pending')) {
-      await window.__pii.decide(d.id, 'ignore');
-    }
-  });
-  await expect(page.getByTestId('check-count-optional')).toBeHidden();
+  // Walk the two optional names in the same card.
+  await page.getByTestId('check-optional').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        return el ? el.getAttribute('data-testid') : null;
+      })
+    )
+    .toBe('decide-change');
+  await page.keyboard.press('k');
+  await page.evaluate(() => window.__pii.whenIdle());
+  await expect(page.getByTestId('needs-you-context')).toContainText('Austin');
+  await page.keyboard.press('k');
+  await page.evaluate(() => window.__pii.whenIdle());
+  await expect(page.getByTestId('optional-note')).toBeHidden();
+  await expect(page.getByTestId('needs-you-done')).toBeVisible();
 
   // Download compares byte-for-byte with the engine output.
   const dl = await downloadTo(page, 'download-clean');
@@ -99,13 +107,15 @@ test('required and optional counts follow decisions and the action bar gates Dow
   await session.context.close();
 });
 
-test('the check bar reports zero when there is nothing to decide', async ({ browser }) => {
+test('a file with nothing to decide shows no card and downloads cleanly', async ({ browser }) => {
   const session = await openTestPage(browser);
   const { page } = session;
-  await page.evaluate(() => window.__pii.loadText('plain.txt', 'No personal data in this sentence.'));
+  await page.evaluate(() =>
+    window.__pii.loadText('plain.txt', 'No personal data in this sentence.')
+  );
   await expect(page.getByTestId('review-step')).toBeVisible();
-  await expect(page.getByTestId('check-count-required')).toBeHidden();
-  await expect(page.getByTestId('check-count-optional')).toBeHidden();
+  await expect(page.getByTestId('needs-you')).toHaveCount(0);
+  await expect(page.getByTestId('decide-change')).toHaveCount(0);
   await expect(page.getByTestId('status-ready')).toHaveText('Ready. 0 details changed.');
   await expect(page.getByTestId('download-clean')).toBeEnabled();
 

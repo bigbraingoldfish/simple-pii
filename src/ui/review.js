@@ -1,14 +1,22 @@
 // Review step: findings panel, columns panel, toolbar, and highlighted preview.
 import { h, clear, fmt } from './dom.js';
-import { R, state, setTreatment, setColumnMode } from './store.js';
+import {
+  R,
+  state,
+  setTreatment,
+  setColumnMode,
+  decideOn,
+  undoInfo,
+  undoLastChange,
+} from './store.js';
 import { canExport } from '../engine/report.js';
 import { tableShape, cellKey } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
 import { withUpdate } from './update.js';
 import { renderDocPane, docTruncated } from './doc.js';
-import { renderCheckBar } from './check.js';
-import { showToast } from './toast.js';
+import { showToast, hideToast } from './toast.js';
+import { renderNeedsYou, renderOptionalOffer, isRestricted } from './needs.js';
 import { openTermDialog } from './terms.js';
 
 export const PAGE_SIZE = 50;
@@ -206,6 +214,7 @@ async function changeTreatment(type, choice, entry) {
   const cat = catalogEntry(type);
   const previous = treatmentOf(type, state.treatments, R);
   if (choice === previous) return;
+  void previous;
   const count = entry.detections.filter((d) => d.type === type).length;
   const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
     setTreatment(type, choice, { onProgress })
@@ -219,15 +228,7 @@ async function changeTreatment(type, choice, entry) {
       ' items will now use ' +
       (TREATMENT_LABELS[choice] || choice) +
       '.',
-    {
-      duration: 8000,
-      undo: async () => {
-        await withUpdate(entry.ds.name, ({ onProgress }) =>
-          setTreatment(type, previous, { onProgress })
-        );
-        refreshHook();
-      },
-    }
+    { duration: 8000, undo: true }
   );
 }
 
@@ -443,16 +444,9 @@ function renderColumnsSheet(entry) {
           );
           refreshHook();
           if (nextMode === 'SKIP' && !(result && result.cancelled)) {
-            showToast(columnName + ' will be left as is.', {
-              duration: 8000,
-              undo: async () => {
-                await withUpdate(entry.ds.name, ({ onProgress }) =>
-                  setColumnMode(entry, key, previousMode, { onProgress })
-                );
-                refreshHook();
-              },
-            });
+            showToast(columnName + ' will be left as is.', { duration: 8000, undo: true });
           }
+          void previousMode;
         },
       },
       COLUMN_OPTIONS.map((opt) =>
@@ -654,6 +648,7 @@ function renderTable(entry) {
     'data-testid': 'grid',
     class: 'grid',
     'aria-label': 'Table of rows',
+    tabindex: '-1',
   });
 
   const headCells = shape.names.map((name, col) => {
@@ -767,6 +762,14 @@ export function setReviewStepHandlers(handlers) {
 }
 let openHandler = null;
 let pendingFocusId = null;
+let optionalWalk = false;
+let optionalSkippedFor = null;
+let pendingFocus = null;
+
+function detIdNumber(det) {
+  const n = Number(String(det.id || '').replace(/^\D+/, ''));
+  return Number.isFinite(n) ? n : 0;
+}
 
 let railOpen = false;
 let openRailKey = null;
@@ -797,10 +800,11 @@ export function renderReviewStep(entry, refresh) {
     railOpen = false;
     openRailKey = null;
     columnsSheetOpen = false;
+    optionalWalk = false;
+    optionalSkippedFor = null;
   }
 
   const body = h('div', { class: 'review-body' });
-  body.appendChild(renderCheckBar(entry, refresh));
 
   const onOpen = (det, el) =>
     openDetectionPopover(det, el, {
@@ -913,8 +917,115 @@ export function renderReviewStep(entry, refresh) {
     railMedia.addEventListener('change', railMediaHandler);
   }
 
+  // ----- Needs-you card -----
+  const requiredPending = entry.detections
+    .filter((d) => d.status === 'pending' && isRestricted(d.type))
+    .slice()
+    .sort((a, b) => detIdNumber(a) - detIdNumber(b));
+  const optionalPending = entry.detections
+    .filter((d) => d.status === 'pending' && !isRestricted(d.type))
+    .slice()
+    .sort((a, b) => detIdNumber(a) - detIdNumber(b));
+  if (requiredPending.length > 0) optionalWalk = false;
+  const undoI = undoInfo();
+  const canUndo = Boolean(
+    undoI && undoI.kind === 'decision' && undoI.entryId === entry.ds.id
+  );
+  let cardMode = null;
+  let cardItems = [];
+  if (requiredPending.length > 0) {
+    cardMode = 'required';
+    cardItems = requiredPending;
+  } else if (optionalWalk) {
+    if (optionalPending.length > 0) {
+      cardMode = 'optional';
+      cardItems = optionalPending;
+    } else {
+      optionalWalk = false;
+    }
+  } else if (canUndo) {
+    cardMode = 'done';
+  }
+
+  const onDecide = async (det, action) => {
+    const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
+      decideOn(entry, det.id, action, { onProgress })
+    );
+    if (result && result.cancelled) return;
+    hideToast();
+    const req = entry.detections.filter(
+      (d) => d.status === 'pending' && isRestricted(d.type)
+    );
+    const opt = entry.detections.filter(
+      (d) => d.status === 'pending' && !isRestricted(d.type)
+    );
+    if (req.length > 0) pendingFocus = 'decide-change';
+    else if (cardMode === 'required') pendingFocus = 'download-clean';
+    else if (cardMode === 'optional' && opt.length > 0) pendingFocus = 'decide-change';
+    else if (cardMode === 'optional') {
+      optionalWalk = false;
+      const info = undoInfo();
+      pendingFocus =
+        info && info.kind === 'decision' && info.entryId === entry.ds.id
+          ? 'decide-undo'
+          : 'download-clean';
+    } else pendingFocus = 'download-clean';
+    refreshHook();
+  };
+  const onUndo = async () => {
+    pendingFocus = 'decide-change';
+    await undoLastChange();
+    refreshHook();
+  };
+  const onSkip = () => {
+    optionalWalk = false;
+    optionalSkippedFor = entry.ds.id;
+    pendingFocus = 'download-clean';
+    refreshHook();
+  };
+
+  let card = null;
+  if (cardMode) {
+    card = renderNeedsYou(entry, {
+      mode: cardMode,
+      items: cardItems,
+      canUndo,
+      onDecide,
+      onUndo,
+      onSkip,
+    });
+    if (card) {
+      const shown = cardItems[0] || null;
+      card.addEventListener('keydown', (e) => {
+        if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+        const tag = e.target && e.target.tagName ? String(e.target.tagName).toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          const target =
+            document.getElementById('grid') ||
+            document.getElementById('doc') ||
+            document.getElementById('doc-clean') ||
+            document.getElementById('doc-original');
+          if (target) target.focus();
+          return;
+        }
+        if (cardMode === 'required' || cardMode === 'optional') {
+          if ((e.key === 'c' || e.key === 'C') && shown) {
+            e.preventDefault();
+            onDecide(shown, 'apply');
+          } else if ((e.key === 'k' || e.key === 'K') && shown) {
+            e.preventDefault();
+            onDecide(shown, 'ignore');
+          }
+        }
+      });
+    }
+  }
+
   // ----- Preview -----
   const previewChildren = [];
+  if (card) previewChildren.push(card);
   previewChildren.push(h('ul', { id: 'file-warnings', 'data-testid': 'file-warnings', hidden: true }));
   previewChildren.push(
     h('p', { id: 'header-only-note', 'data-testid': 'header-only-note', class: 'file-note', hidden: true })
@@ -973,6 +1084,14 @@ export function renderReviewStep(entry, refresh) {
       ? h('label', { class: 'filter-label' }, [filterChanged, ' Only rows with changes'])
       : null,
   ]);
+  if (optionalPending.length > 0 && !optionalWalk && optionalSkippedFor !== entry.ds.id) {
+    const offer = renderOptionalOffer(entry, optionalPending, () => {
+      optionalWalk = true;
+      pendingFocus = 'decide-change';
+      refreshHook();
+    });
+    if (offer) previewNote.appendChild(offer);
+  }
   previewChildren.push(previewNote);
   if (isTable) previewChildren.push(renderTable(entry));
   else previewChildren.push(renderDocument(entry, onOpen));
@@ -994,6 +1113,19 @@ export function renderReviewStep(entry, refresh) {
   const fragment = document.createDocumentFragment();
   fragment.appendChild(body);
   setTimeout(() => {
+    if (pendingFocus) {
+      const token = pendingFocus;
+      pendingFocus = null;
+      const isIdToken =
+        token === 'grid' ||
+        token === 'doc' ||
+        token === 'doc-clean' ||
+        token === 'doc-original';
+      const target = isIdToken
+        ? document.getElementById(token)
+        : document.querySelector('[data-testid="' + token + '"]');
+      if (target && target.offsetParent !== null) target.focus();
+    }
     if (!pendingFocusId) return;
     const id = pendingFocusId;
     pendingFocusId = null;

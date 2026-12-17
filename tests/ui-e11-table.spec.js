@@ -321,13 +321,17 @@ test('keyboard order and Skip to table', async ({ browser }) => {
   await loadTickets(page);
 
   await page.getByTestId('go-to-decision').focus();
+  await page.getByTestId('go-to-decision').focus();
   let landed = null;
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press('Tab');
-    landed = await page.evaluate(async () => document.activeElement && document.activeElement.id);
-    if (landed === 'check-open' || landed === 'go-to-decision') break;
+    landed = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? el.getAttribute('data-testid') : null;
+    });
+    if (landed === 'decide-change') break;
   }
-  expect(['check-open', 'go-to-decision']).toContain(landed);
+  expect(landed).toBe('decide-change');
 
   await page.getByTestId('skip-to-table').click();
   expect(
@@ -341,12 +345,11 @@ test('keyboard order and Skip to table', async ({ browser }) => {
 test('plain text has no column panel and no zero count', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await page.evaluate(async () => window.__pii.loadText('note.txt', 'nothing sensitive here\n'));
-  await expect(page.getByTestId('check-bar')).toBeVisible();
+  await expect(page.getByTestId('needs-you')).toHaveCount(0);
 
   expect(await page.locator('[data-testid="columns-open"]').count()).toBe(0);
 
-  const text = await page.getByTestId('check-open').textContent();
-  expect(text).not.toContain('0');
+  const text = await page.locator('body').innerText();
   expect(text).not.toContain('worth a look');
 
   expectClean(consoleErrors, pageErrors, requests);

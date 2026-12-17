@@ -112,7 +112,7 @@ function treatmentOfDet(det) {
 export function renderDocPane(entry, { clean = false, testid = 'doc', onOpen = null } = {}) {
   const full = entry.ds.text || '';
   const text = full.slice(0, MAX_DOC_CHARS);
-  const pre = h('pre', { id: testid, 'data-testid': testid, class: 'doc' });
+  const pre = h('pre', { id: testid, 'data-testid': testid, class: 'doc', tabindex: '-1' });
 
   const spans = docSpans(entry).filter((s) => s.start < MAX_DOC_CHARS);
   let cursor = 0;

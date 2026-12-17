@@ -17,11 +17,12 @@ import {
   SAMPLES,
   setDelimiter,
   setHeaderOverride,
+  setUndo,
+  setUndoRefresh,
   UNLOAD_GUARD,
 } from './store.js';
 import { renderReviewStep, setReviewStepHandlers } from './review.js';
 import { withUpdate, cancelCurrentUpdate } from './update.js';
-import { mountCheckPanel, syncCheck, openCheck, syncCheckCounts, setCheckHandlers } from './check.js';
 import { mountTermDialog, mountSelectionButton } from './terms.js';
 import {
   renderActionBar,
@@ -96,10 +97,7 @@ export function mountCleanScreen(root) {
     onBackToReview: () => setStep('review'),
   });
 
-  setReviewStepHandlers({ onOpenCheck: () => openCheck() });
-  setCheckHandlers({});
-
-  mountCheckPanel();
+  setUndoRefresh(refresh);
   mountTermDialog({ refresh });
   mountSelectionButton();
   mountToast();
@@ -137,16 +135,14 @@ export function removeFile(id) {
     state.step = state.datasets.length ? 'review' : 'add';
   }
   refresh();
-  showToast('Removed ' + entry.ds.name + '.', {
-    duration: 8000,
-    undo: () => {
-      state.datasets.splice(Math.min(index, state.datasets.length), 0, entry);
-      state.activeId = entry.ds.id;
-      state.step = 'review';
-      syncFileSource(entry);
-      refresh();
-    },
-  });
+  setUndo(() => {
+    state.datasets.splice(Math.min(index, state.datasets.length), 0, entry);
+    state.activeId = entry.ds.id;
+    state.step = 'review';
+    syncFileSource(entry);
+    refresh();
+  }, 'other');
+  showToast('Removed ' + entry.ds.name + '.', { duration: 8000, undo: true });
 }
 
 let unloadHandler = null;
@@ -171,7 +167,6 @@ export function refresh() {
   if (back) back.hidden = state.datasets.length === 0;
 
   const entry = activeEntry();
-  syncCheckCounts(entry);
 
   const addEl = document.getElementById('add-step');
   if (addEl) addEl.hidden = state.step !== 'add';
@@ -204,9 +199,6 @@ export function refresh() {
   if (showReview) {
     const body = document.getElementById('review-body');
     if (body) {
-      const reviewStepEl = document.getElementById('review-step');
-      const oldCheckBar = reviewStepEl && reviewStepEl.querySelector(':scope > #check-bar');
-      if (oldCheckBar) oldCheckBar.remove();
       clear(body);
       if (showDone) {
         body.appendChild(
@@ -219,11 +211,6 @@ export function refresh() {
         );
       } else {
         body.appendChild(renderReviewStep(entry, refresh));
-        const checkBar = body.querySelector('#check-bar');
-        const bar = reviewStepEl && reviewStepEl.querySelector(':scope > #action-bar');
-        if (checkBar && reviewStepEl && bar) {
-          reviewStepEl.insertBefore(checkBar, bar.nextSibling);
-        }
       }
     }
 
@@ -260,8 +247,6 @@ export function refresh() {
       }
     }
   }
-
-  syncCheck();
 }
 
 async function runLoad(name, size, job) {

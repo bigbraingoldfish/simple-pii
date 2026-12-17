@@ -1,12 +1,12 @@
-// Bottom-centre toast. Leaf module: imports only the DOM helper so every other
-// module can raise a message without forming an import cycle.
+// Bottom-centre toast. Imports the DOM helper and the single undo slot so the
+// Undo button always reverts the most recent change only.
 import { h, clear } from './dom.js';
+import { undoLastChange } from './store.js';
 
 const DEFAULT_MS = 4000;
 const UNDO_MS = 8000;
 
 let timer = null;
-let pendingUndo = null;
 
 export function mountToast() {
   if (document.getElementById('toast')) return;
@@ -24,7 +24,7 @@ export function mountToast() {
 export function showToast(message, options = {}) {
   const toast = document.getElementById('toast');
   if (!toast) return;
-  const undo = typeof options.undo === 'function' ? options.undo : null;
+  const undo = Boolean(options.undo);
   clear(toast);
   toast.appendChild(h('span', { class: 'toast-message', text: String(message) }));
   if (undo) {
@@ -36,9 +36,8 @@ export function showToast(message, options = {}) {
           'data-testid': 'toast-undo',
           type: 'button',
           onclick: () => {
-            const action = pendingUndo;
             hideToast();
-            if (action) action();
+            undoLastChange();
           },
         },
         [options.undoLabel || 'Undo']
@@ -47,12 +46,11 @@ export function showToast(message, options = {}) {
   }
   toast.hidden = false;
   if (timer) clearTimeout(timer);
-  pendingUndo = undo;
-  const duration = Number(options.duration) > 0 ? Number(options.duration) : undo ? UNDO_MS : DEFAULT_MS;
+  const duration =
+    Number(options.duration) > 0 ? Number(options.duration) : undo ? UNDO_MS : DEFAULT_MS;
   timer = setTimeout(() => {
     toast.hidden = true;
     timer = null;
-    pendingUndo = null;
   }, duration);
 }
 
@@ -61,7 +59,6 @@ export function hideToast() {
     clearTimeout(timer);
     timer = null;
   }
-  pendingUndo = null;
   const toast = document.getElementById('toast');
   if (toast) toast.hidden = true;
 }
