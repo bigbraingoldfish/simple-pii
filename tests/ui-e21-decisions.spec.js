@@ -258,14 +258,19 @@ test('optional items walk in the same card and Leave the rest exits', async ({ b
   await page.getByTestId('decide-change').click();
   await page.evaluate(() => window.__pii.whenIdle());
 
-  await expect(page.getByTestId('optional-note')).toBeVisible();
-  await expect(page.getByTestId('optional-note')).toContainText(
-    '2 more could be personal details, like '
+  await expect(
+    page.locator('[data-testid="needs-you"] [data-testid="optional-note"]')
+  ).toContainText(
+    "2 more could be personal details, like Dallas. They're left as they are unless you check them."
   );
-  await expect(page.getByTestId('optional-note').locator('.optional-value')).toHaveText(
-    'Dallas'
-  );
+  await expect(
+    page.locator('[data-testid="needs-you"] [data-testid="optional-note"] .optional-value')
+  ).toHaveText('Dallas');
+  await expect(
+    page.locator('[data-testid="preview-note"] [data-testid="optional-note"]')
+  ).toHaveCount(0);
   await expect(page.getByTestId('check-optional')).toHaveText('Check 2 like this');
+  await expect(page.getByTestId('check-optional')).toHaveClass(/btn-secondary/);
 
   await page.getByTestId('check-optional').click();
   await expect(page.getByTestId('needs-you-question')).toHaveText(

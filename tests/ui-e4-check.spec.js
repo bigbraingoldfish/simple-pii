@@ -60,8 +60,16 @@ test('the needs-you card decides required and optional items and gates Download'
     'aria-describedby',
     'status-blocked'
   );
-  await expect(page.getByTestId('optional-note')).toBeVisible();
-  await expect(page.getByTestId('check-optional')).toHaveText('Check 2 like this');
+  await expect(
+    page.locator('[data-testid="needs-you"] [data-testid="optional-note"]')
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-testid="needs-you"] [data-testid="optional-note"]')
+  ).toContainText('Also: 2 more could be personal details, like Dallas. You can check them after this.');
+  await expect(page.getByTestId('check-optional')).toHaveCount(0);
+  await expect(
+    page.locator('[data-testid="preview-note"] [data-testid="optional-note"]')
+  ).toHaveCount(0);
 
   // Decide the required item: the card says done, the optional offer stays.
   await page.getByTestId('decide-change').click();
@@ -73,11 +81,22 @@ test('the needs-you card decides required and optional items and gates Download'
   );
   await expect(page.getByTestId('download-clean')).toBeEnabled();
   await expect(page.getByTestId('copy-clean')).toBeEnabled();
-  await expect(page.getByTestId('download-clean')).not.toHaveAttribute(
+  await expect(
+    page.getByTestId('download-clean')
+  ).not.toHaveAttribute(
     'aria-describedby',
     'status-blocked'
   );
-  await expect(page.getByTestId('optional-note')).toBeVisible();
+  await expect(
+    page.locator('[data-testid="needs-you"] [data-testid="optional-note"]')
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-testid="needs-you"] [data-testid="optional-note"]')
+  ).toContainText(
+    "2 more could be personal details, like Dallas. They're left as they are unless you check them."
+  );
+  await expect(page.getByTestId('check-optional')).toBeVisible();
+  await expect(page.getByTestId('check-optional')).toHaveText('Check 2 like this');
 
   // Walk the two optional names in the same card.
   await page.getByTestId('check-optional').click();
