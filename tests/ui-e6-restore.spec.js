@@ -55,6 +55,8 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await expect(page.getByTestId('restore-source')).toContainText('email-thread.txt');
   await expect(page.getByTestId('restore-source')).toContainText('10');
   await expect(page.getByTestId('restore-warning')).toHaveText(rules.notices.restoreWarning);
+  await expect(page.getByTestId('restore-warning')).toHaveCount(1);
+  await expect(page.locator('#restore-source-bar #restore-key-link')).toHaveCount(1);
 
   const input = 'Hi [NAME_2], we refunded the card. Call [PHONE_1]. [NAME_9]';
   const outputText = 'Hi Priya, we refunded the card. Call +44 7700 900123. [NAME_9]';
@@ -97,6 +99,9 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await expect(page.getByTestId('restore-unknown')).toContainText(
     "The AI changed it or it isn't in this file."
   );
+  await expect(
+    page.locator('[data-testid="restore-results"] > li[data-testid="restore-unknown"]')
+  ).toHaveCount(1);
 
   const apiResult = await page.evaluate(async (t) => window.__pii.restore(t), input);
   expect(apiResult).toEqual({ text: outputText, restored: 2, unknown: ['[NAME_9]'] });

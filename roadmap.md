@@ -1559,7 +1559,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e34-leftovers.spec.js`, expect exit code 0; the test checks the skip link, the link, the row switch on a mixed file, Undo scope, and toast placement and timing.
   - **If this fails, the user sees:** Odd buttons above the data, an Undo that undoes the wrong thing, or a message over the button they need.
 
-- [ ] `UI-E35` | MEDIUM | Put values back tidy-up: one warning beside Copy, a one-line source, and one results list (branch: `phase/ui-e35`)
+- [x] `UI-E35` | MEDIUM | Put values back tidy-up: one warning beside Copy, a one-line source, and one results list (branch: `phase/ui-e35`)
 
   > Test: Clean the tickets sample, open Put values back, type "Hi [Name_1] and [NAME_40]", and confirm one source line, one warning beside Copy, and one results list with the mismatch first.
 

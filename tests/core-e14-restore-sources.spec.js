@@ -183,6 +183,11 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   await expect(collision).toHaveText(
     /^\[NAME_1\] means different things in support-tickets\.csv, \d{2}:\d{2} and .+?-restore-key-2026-03-02\.json, \d{4}-\d{2}-\d{2}\. Check that the selected source is the one this answer came from\.$/
   );
+  const collisionBox = await collision.boundingBox();
+  const panesBox = await page3.locator('#screen-restore .restore-panes').boundingBox();
+  expect(collisionBox).not.toBeNull();
+  expect(panesBox).not.toBeNull();
+  expect(collisionBox.y + collisionBox.height).toBeLessThanOrEqual(panesBox.y + 1);
 
   const ok = await page3.evaluate(async (id) => window.__pii.selectSource(id), key3.id);
   expect(ok).toBe(true);

@@ -37,6 +37,49 @@ function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
 }
 
+function svgEl(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attrs || {})) el.setAttribute(key, value);
+  return el;
+}
+
+function resultIcon(kind) {
+  const svg = svgEl('svg', {
+    'aria-hidden': 'true',
+    class: 'restore-result-icon',
+    width: '16',
+    height: '16',
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.8',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+  });
+  if (kind === 'info') {
+    svg.appendChild(svgEl('circle', { cx: '12', cy: '12', r: '9' }));
+    svg.appendChild(svgEl('path', { d: 'M12 11v6' }));
+    svg.appendChild(
+      svgEl('circle', { cx: '12', cy: '7.5', r: '0.8', fill: 'currentColor', stroke: 'none' })
+    );
+  } else if (kind === 'unknown') {
+    svg.appendChild(svgEl('circle', { cx: '12', cy: '12', r: '9' }));
+    svg.appendChild(
+      svgEl('path', { d: 'M9.3 9.4a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.2 1-1.2 1.9' })
+    );
+    svg.appendChild(
+      svgEl('circle', { cx: '12', cy: '17', r: '0.8', fill: 'currentColor', stroke: 'none' })
+    );
+  } else {
+    svg.appendChild(svgEl('path', { d: 'M12 4.5 21 19.5H3z' }));
+    svg.appendChild(svgEl('path', { d: 'M12 10v4' }));
+    svg.appendChild(
+      svgEl('circle', { cx: '12', cy: '16.5', r: '0.8', fill: 'currentColor', stroke: 'none' })
+    );
+  }
+  return svg;
+}
+
 export function setRestoreKeyEntries(name, entries) {
   const list = entries && Array.isArray(entries) ? entries : null;
   keyEntryCount = list ? new Set(list.map((e) => String(e[0]))).size : 0;
@@ -61,18 +104,12 @@ export function mountRestoreScreen(root) {
     ' turns back into the real value, here in this tab.',
   ]);
 
-  const warning = h('p', {
-    id: 'restore-warning',
-    'data-testid': 'restore-warning',
-    class: 'restore-warning',
-    role: 'note',
-    text: R.notices.restoreWarning,
-  });
-
   // ---------- Source bar ----------
 
   const checkIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   checkIcon.setAttribute('aria-hidden', 'true');
+  checkIcon.setAttribute('data-testid', 'restore-source-icon');
+  checkIcon.setAttribute('class', 'restore-source-icon');
   checkIcon.setAttribute('width', '16');
   checkIcon.setAttribute('height', '16');
   checkIcon.setAttribute('viewBox', '0 0 24 24');
@@ -144,36 +181,52 @@ export function mountRestoreScreen(root) {
     'aria-labelledby': 'restore-output-label',
   });
 
-  const leftPane = h('div', { class: 'restore-pane' }, [inputLabel, textarea]);
-  const rightPane = h('div', { class: 'restore-pane' }, [
-    h('div', { class: 'restore-pane-head' }, [outputTitle, stats]),
-    output,
-  ]);
-  const panes = h('div', { class: 'restore-panes' }, [leftPane, rightPane]);
-
   // ---------- Result notes ----------
 
-  const normalizedNote = h('p', {
-    id: 'restore-normalized',
-    'data-testid': 'restore-normalized',
-    class: 'restore-note',
-    'data-kind': 'info',
-    hidden: true,
-  });
-  const unknownNote = h('p', {
-    id: 'restore-unknown',
-    'data-testid': 'restore-unknown',
-    class: 'restore-note',
-    'data-kind': 'warn',
-    hidden: true,
-  });
-  const mismatchNote = h('p', {
-    id: 'restore-mismatch',
-    'data-testid': 'restore-mismatch',
-    class: 'restore-note',
-    'data-kind': 'warn',
-    hidden: true,
-  });
+  const resultText = () => h('span', { class: 'restore-result-text' });
+  const normalizedNote = h(
+    'li',
+    {
+      id: 'restore-normalized',
+      'data-testid': 'restore-normalized',
+      class: 'restore-result',
+      'data-kind': 'info',
+      hidden: true,
+    },
+    [resultIcon('info'), resultText()]
+  );
+  const unknownNote = h(
+    'li',
+    {
+      id: 'restore-unknown',
+      'data-testid': 'restore-unknown',
+      class: 'restore-result',
+      'data-kind': 'warn',
+      hidden: true,
+    },
+    [resultIcon('unknown'), resultText()]
+  );
+  const mismatchNote = h(
+    'li',
+    {
+      id: 'restore-mismatch',
+      'data-testid': 'restore-mismatch',
+      class: 'restore-result',
+      'data-kind': 'warn',
+      hidden: true,
+    },
+    [resultIcon('mismatch'), resultText()]
+  );
+  const restoreResults = h(
+    'ul',
+    {
+      id: 'restore-results',
+      'data-testid': 'restore-results',
+      class: 'restore-results',
+      hidden: true,
+    },
+    [mismatchNote, unknownNote, normalizedNote]
+  );
   const collisionNote = h('p', {
     id: 'restore-collision',
     'data-testid': 'restore-collision',
@@ -182,6 +235,14 @@ export function mountRestoreScreen(root) {
     role: 'alert',
     hidden: true,
   });
+
+  const leftPane = h('div', { class: 'restore-pane' }, [inputLabel, textarea]);
+  const rightPane = h('div', { class: 'restore-pane' }, [
+    h('div', { class: 'restore-pane-head' }, [outputTitle, stats]),
+    output,
+    restoreResults,
+  ]);
+  const panes = h('div', { class: 'restore-panes' }, [leftPane, rightPane]);
 
   // ---------- Actions ----------
 
@@ -197,7 +258,10 @@ export function mountRestoreScreen(root) {
     ['Copy']
   );
   const warningLine = h('span', {
-    class: 'restore-warning-line',
+    id: 'restore-warning',
+    'data-testid': 'restore-warning',
+    class: 'restore-warning',
+    role: 'note',
     text: R.notices.restoreWarning,
   });
   const actions = h('div', { class: 'restore-actions' }, [copyButton, warningLine]);
@@ -245,13 +309,9 @@ export function mountRestoreScreen(root) {
 
   root.appendChild(heading);
   root.appendChild(explainer);
-  root.appendChild(warning);
   root.appendChild(sourceBar);
-  root.appendChild(panes);
-  root.appendChild(normalizedNote);
-  root.appendChild(unknownNote);
-  root.appendChild(mismatchNote);
   root.appendChild(collisionNote);
+  root.appendChild(panes);
   root.appendChild(actions);
   root.appendChild(pickRow);
 
@@ -511,7 +571,12 @@ export function mountRestoreScreen(root) {
       normalizedNote.hidden = true;
       unknownNote.hidden = true;
       mismatchNote.hidden = true;
+      restoreResults.hidden = true;
       collisionNote.hidden = true;
+    };
+    const setResult = (li, text) => {
+      li.querySelector('.restore-result-text').textContent = text;
+      li.hidden = !text;
     };
     if (!hasSource) {
       clear(output);
@@ -577,43 +642,44 @@ export function mountRestoreScreen(root) {
     if (result.normalized.length > 0) {
       const n = result.normalized.length;
       const example = result.normalized[0];
-      normalizedNote.textContent =
+      setResult(
+        normalizedNote,
         n === 1
           ? '1 was written differently by the AI, like ' + example + ', and was matched anyway.'
           : n +
             ' were written differently by the AI, like ' +
             example +
-            ', and were matched anyway.';
-      normalizedNote.hidden = false;
+            ', and were matched anyway.'
+      );
     } else {
-      normalizedNote.textContent = '';
-      normalizedNote.hidden = true;
+      setResult(normalizedNote, '');
     }
 
     if (result.unknown.length > 0) {
       const n = result.unknown.length;
-      unknownNote.textContent =
+      setResult(
+        unknownNote,
         n === 1
           ? result.unknown[0] +
             " was left as it was. The AI changed it or it isn't in this file."
           : result.unknown.join(', ') +
-            " were left as they were. The AI changed them or they aren't in this file.";
-      unknownNote.hidden = false;
+            " were left as they were. The AI changed them or they aren't in this file."
+      );
     } else {
-      unknownNote.textContent = '';
-      unknownNote.hidden = true;
+      setResult(unknownNote, '');
     }
 
     if (result.mismatch) {
-      mismatchNote.textContent =
+      setResult(
+        mismatchNote,
         "Some placeholders don't belong to " +
-        src.sourceName +
-        ". If this answer is about another file, use that file's restore key.";
-      mismatchNote.hidden = false;
+          src.sourceName +
+          ". If this answer is about another file, use that file's restore key."
+      );
     } else {
-      mismatchNote.textContent = '';
-      mismatchNote.hidden = true;
+      setResult(mismatchNote, '');
     }
+    restoreResults.hidden = normalizedNote.hidden && unknownNote.hidden && mismatchNote.hidden;
 
     const collisions = sourceCollisions(text);
     if (collisions.length > 0) {
