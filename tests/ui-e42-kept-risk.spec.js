@@ -2,7 +2,7 @@
 // table and document views, flagged in the rail without showing real values,
 // counted beside Download, and named when copying.
 import { test, expect } from '@playwright/test';
-import { setTheme } from './helpers/ui.js';
+import { setTheme, confirmKept } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -233,6 +233,7 @@ test('kept means risk in light', async ({ browser }) => {
 
   // Copy toast names the kept details.
   await page.getByTestId('copy-clean').click();
+  await confirmKept(page);
   await expect(page.locator('.toast-message')).toHaveText(
     'Cleaned text copied. Paste it into your AI tool.'
   );
@@ -445,6 +446,7 @@ test('Saved panel names what was kept in --attn', async ({ browser }) => {
   const attn = await attnColor(page);
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('download-clean').click();
+  await confirmKept(page);
   await downloadPromise;
   await expect(page.getByTestId('done-panel')).toBeVisible();
   const report = await page.evaluate(() => {

@@ -1,7 +1,7 @@
 // UI-E27 — the phone layout and the About page in the new design.
 import { test, expect, devices } from '@playwright/test';
 import fs from 'node:fs';
-import { setTheme } from './helpers/ui.js';
+import { setTheme, confirmKept } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -198,10 +198,10 @@ test('phone review renders row cards, fits the needs-you card, and gates and dow
     await page.screenshot({ path: 'test-results/ui-e27-phone-390-ready.png' });
     await page.setViewportSize(vp2);
 
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByTestId('download-clean').click(),
-    ]);
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('download-clean').click();
+    await confirmKept(page);
+    const download = await downloadPromise;
     const filePath = await download.path();
     const fileText = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
     const outputText = await page.evaluate(() => window.__pii.output().text);

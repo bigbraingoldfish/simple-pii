@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { encryptKey, decryptKey } from '../src/engine/keyfile.js';
-import { unlockKey } from './helpers/ui.js';
+import { unlockKey, confirmKept } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -101,10 +101,10 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   const cleaned = await page.evaluate(async () => window.__pii.output());
   expect(cleaned.ok).toBe(true);
 
-  await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('download-clean').click(),
-  ]);
+  const dlPromise = page.waitForEvent('download');
+  await page.getByTestId('download-clean').click();
+  await confirmKept(page);
+  await dlPromise;
   await expect(page.getByTestId('done-panel')).toBeVisible();
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();

@@ -81,6 +81,64 @@ async function withGate(entry, fn) {
 
 let copyToastShown = false;
 
+let keptDialog = null;
+let keptRefs = null;
+let keptKeyHandler = null;
+let keptOpener = null;
+let keptAction = null;
+let keptEntryRef = null;
+let keptSigAtOpen = '';
+let keptRun = null;
+
+function isKeptDetection(d) {
+  return (
+    d.status === 'ignored' ||
+    (d.status === 'applied' && treatmentOf(d.type, state.treatments, R) === 'keep')
+  );
+}
+
+function keptByType(entry) {
+  const byType = new Map();
+  for (const d of entry.detections || []) {
+    if (!isKeptDetection(d)) continue;
+    let item = byType.get(d.type);
+    if (!item) {
+      item = [];
+      byType.set(d.type, item);
+    }
+    item.push(d.value);
+  }
+  const out = [];
+  const add = (cat) => {
+    const values = byType.get(cat.type);
+    if (!values || !values.length) return;
+    out.push({
+      type: cat.type,
+      label: cat.label,
+      count: values.length,
+      values,
+    });
+  };
+  for (const cat of R.catalog) if (cat.prefix != null) add(cat);
+  for (const cat of R.catalog) if (cat.prefix == null) add(cat);
+  return out;
+}
+
+function keptSignature(entry) {
+  const parts = [];
+  for (const d of entry.detections || []) {
+    if (!isKeptDetection(d)) continue;
+    parts.push(
+      d.type +
+        '\u0000' +
+        String(d.norm == null ? d.value : d.norm) +
+        '\u0000' +
+        String(d.value)
+    );
+  }
+  return parts.join('\u0001');
+}
+
 let menuOpen = false;
 let menuOpener = null;
 let detailsOpen = false;
@@ -195,6 +253,214 @@ function installDocListeners() {
   });
 }
 
+function ensureKeptDialog() {
+  if (keptDialog) return;
+  const title = h('h2', {
+    id: 'kept-confirm-title',
+    'data-testid': 'kept-confirm-title',
+  });
+  const sub = h('p', {
+    class: 'kept-confirm-sub',
+    text: 'These go to the AI exactly as they are in your file.',
+  });
+  const list = h('ul', {
+    id: 'kept-confirm-list',
+    'data-testid': 'kept-confirm-list',
+    class: 'kept-confirm-list',
+  });
+  const go = h('button', {
+    id: 'kept-confirm-go',
+    'data-testid': 'kept-confirm-go',
+    type: 'button',
+    class: 'btn btn-primary',
+  });
+  const review = h(
+    'button',
+    {
+      id: 'kept-confirm-review',
+      'data-testid': 'kept-confirm-review',
+      type: 'button',
+      class: 'btn btn-secondary',
+      text: 'Review kept details',
+    },
+    []
+  );
+  const cancel = h(
+    'button',
+    {
+      id: 'kept-confirm-cancel',
+      'data-testid': 'kept-confirm-cancel',
+      type: 'button',
+      class: 'btn btn-quiet',
+      text: 'Cancel',
+    },
+    []
+  );
+  const dialog = h(
+    'div',
+    {
+      id: 'kept-confirm',
+      'data-testid': 'kept-confirm',
+      class: 'overlay',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'kept-confirm-title',
+      hidden: true,
+    },
+    [h('div', { class: 'dialog' }, [title, sub, list, h('div', { class: 'dialog-actions' }, [go, review, cancel])])]
+  );
+  document.body.appendChild(dialog);
+  keptDialog = dialog;
+  keptRefs = { title, list, go, review, cancel };
+  cancel.addEventListener('click', () => closeKeptConfirm());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === keptDialog) closeKeptConfirm();
+  });
+  review.addEventListener('click', () => {
+    const entry = keptEntryRef;
+    keptListOpen = false;
+    closeKeptConfirm();
+    if (!entry) return;
+    const kept = keptByType(entry);
+    if (kept.length === 1) {
+      selectType(kept[0].type);
+      if (typeof currentBarRefresh === 'function') currentBarRefresh();
+    } else if (kept.length > 1) {
+      keptListOpen = true;
+      const listEl = document.getElementById('kept-list');
+      if (listEl) listEl.hidden = false;
+      const summaryEl = document.getElementById('kept-summary');
+      if (summaryEl) summaryEl.setAttribute('aria-expanded', 'true');
+    }
+  });
+  go.addEventListener('click', () => {
+    const entry = keptEntryRef;
+    if (!entry) return;
+    const gate = canExport(entry.detections, R);
+    if (!gate.ok) {
+      closeKeptConfirm();
+      showToast(
+        'Decide on ' + gate.mustDecide + ' item' + (gate.mustDecide === 1 ? '' : 's') + ' first'
+      );
+      return;
+    }
+    const sig = keptSignature(entry);
+    if (sig !== keptSigAtOpen) {
+      keptSigAtOpen = sig;
+      keptEntryRef = entry;
+      fillKeptDialog(entry);
+      return;
+    }
+    entry.keptConfirmedSig = keptSigAtOpen;
+    const run = keptRun;
+    closeKeptConfirm();
+    if (typeof run === 'function') withGate(entry, () => run());
+  });
+}
+
+function fillKeptDialog(entry) {
+  const k = summarize(entry.detections, state.treatments, R).keptByYou || 0;
+  keptRefs.title.textContent =
+    'Send ' + fmt(k) + ' ' + (k === 1 ? 'detail' : 'details') + ' as written?';
+  clear(keptRefs.list);
+  for (const item of keptByType(entry)) {
+    const typeSpan = h('span', {
+      class: 'kept-confirm-type',
+      text: item.label + ' (' + fmt(item.count) + ')',
+    });
+    let valuesText = ' ' + item.values.slice(0, 3).join(', ');
+    if (item.count > 3) valuesText += ' and ' + fmt(item.count - 3) + ' more';
+    const valuesSpan = h('span', {
+      class: 'kept-confirm-values',
+      text: valuesText,
+    });
+    keptRefs.list.appendChild(
+      h(
+        'li',
+        {
+          'data-testid': 'kept-confirm-item',
+          'data-type': item.type,
+          class: 'kept-confirm-item',
+        },
+        [typeSpan, valuesSpan]
+      )
+    );
+  }
+  keptRefs.go.textContent = keptAction === 'download' ? 'Download anyway' : 'Copy anyway';
+}
+
+function closeKeptConfirm({ focusBack = true } = {}) {
+  if (!keptDialog) return;
+  const action = keptAction;
+  const opener = keptOpener;
+  keptDialog.hidden = true;
+  if (keptKeyHandler) {
+    document.removeEventListener('keydown', keptKeyHandler, true);
+    keptKeyHandler = null;
+  }
+  keptEntryRef = null;
+  keptRun = null;
+  keptAction = null;
+  if (focusBack) {
+    const fallback = document.getElementById(
+      action === 'copy' ? 'copy-clean' : 'download-clean'
+    );
+    const target = opener && opener.isConnected ? opener : fallback;
+    if (target && typeof target.focus === 'function') target.focus();
+  }
+}
+
+function openKeptConfirm(entry, action, opener, run) {
+  ensureKeptDialog();
+  const summary = summarize(entry.detections, state.treatments, R);
+  const k = summary.keptByYou || 0;
+  keptRefs.title.textContent =
+    'Send ' + fmt(k) + ' ' + (k === 1 ? 'detail' : 'details') + ' as written?';
+  clear(keptRefs.list);
+  for (const item of keptByType(entry)) {
+    const typeSpan = h('span', {
+      class: 'kept-confirm-type',
+      text: item.label + ' (' + fmt(item.count) + ')',
+    });
+    let valuesText = ' ' + item.values.slice(0, 3).join(', ');
+    if (item.count > 3) valuesText += ' and ' + fmt(item.count - 3) + ' more';
+    const valuesSpan = h('span', {
+      class: 'kept-confirm-values',
+      text: valuesText,
+    });
+    keptRefs.list.appendChild(
+      h(
+        'li',
+        {
+          'data-testid': 'kept-confirm-item',
+          'data-type': item.type,
+          class: 'kept-confirm-item',
+        },
+        [typeSpan, valuesSpan]
+      )
+    );
+  }
+  keptRefs.go.textContent = action === 'download' ? 'Download anyway' : 'Copy anyway';
+  keptEntryRef = entry;
+  keptAction = action;
+  keptOpener = opener;
+  keptRun = run;
+  keptSigAtOpen = keptSignature(entry);
+  hideToast();
+  keptDialog.hidden = false;
+  keptKeyHandler = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeKeptConfirm();
+    } else if (event.key === 'Tab') {
+      trapFocusTab(keptDialog, event);
+    }
+  };
+  document.addEventListener('keydown', keptKeyHandler, true);
+  keptRefs.cancel.focus();
+}
+
 const DELIMITER_OPTIONS = [
   ['Comma', ','],
   ['Semicolon', ';'],
@@ -208,6 +474,10 @@ export function renderActionBar(
 ) {
   const gate = canExport(entry.detections, R);
   const summary = summarize(entry.detections, state.treatments, R);
+  const currentKeptSig = keptSignature(entry);
+  if (entry.keptConfirmedSig && entry.keptConfirmedSig !== currentKeptSig) {
+    delete entry.keptConfirmedSig;
+  }
   const n = gate.mustDecide;
   keptListOpen = false;
   if (typeof refresh === 'function') currentBarRefresh = refresh;
@@ -590,35 +860,56 @@ export function renderActionBar(
     }
   }
 
-  downloadClean.addEventListener('click', () =>
-    withGate(entry, async () => {
-      const out = await exportCleaned();
-      downloadBytes(out.name, out.bytes, mimeFor(entry.ds.kind));
-      showToast('Downloaded ' + out.name);
-      if (onDownloaded) onDownloaded(entry);
-    })
-  );
+  async function runDownload() {
+    const out = await exportCleaned();
+    downloadBytes(out.name, out.bytes, mimeFor(entry.ds.kind));
+    showToast('Downloaded ' + out.name);
+    if (onDownloaded) onDownloaded(entry);
+  }
 
-  copyClean.addEventListener('click', () => {
+  async function runCopy() {
     const toastEl = document.getElementById('toast');
     if (toastEl) {
       clear(toastEl);
       toastEl.hidden = true;
       hideToast();
     }
-    withGate(entry, async () => {
-      const out = await exportCleaned();
-      await copyText(out.text);
+    const out = await exportCleaned();
+    await copyText(out.text);
+    const kept = summarize(entry.detections, state.treatments, R).keptByYou || 0;
+    const rem = copyToastShown ? null : placeholderReminder(entry);
+    copyToastShown = true;
+    const detail = kept > 0 ? kept + ' details are kept as written.' : rem ? rem.sentence : null;
+    showToast('Cleaned text copied. Paste it into your AI tool.', detail ? { detail } : {});
+  }
+
+  function attemptExport(action, opener) {
+    return withGate(entry, async () => {
+      const gateNow = canExport(entry.detections, R);
+      if (!gateNow.ok) {
+        showToast(
+          'Decide on ' +
+            gateNow.mustDecide +
+            ' item' +
+            (gateNow.mustDecide === 1 ? '' : 's') +
+            ' first'
+        );
+        return;
+      }
       const kept = summarize(entry.detections, state.treatments, R).keptByYou || 0;
-      const rem = copyToastShown ? null : placeholderReminder(entry);
-      copyToastShown = true;
-      const detail = kept > 0 ? kept + ' details are kept as written.' : rem ? rem.sentence : null;
-      showToast(
-        'Cleaned text copied. Paste it into your AI tool.',
-        detail ? { detail } : {}
-      );
+      if (kept > 0 && entry.keptConfirmedSig !== keptSignature(entry)) {
+        openKeptConfirm(entry, action, opener, action === 'download' ? runDownload : runCopy);
+        return;
+      }
+      await (action === 'download' ? runDownload() : runCopy());
     });
-  });
+  }
+
+  downloadClean.addEventListener('click', (event) =>
+    attemptExport('download', event.currentTarget)
+  );
+
+  copyClean.addEventListener('click', (event) => attemptExport('copy', event.currentTarget));
 
   const actionControls = h(
     'div',

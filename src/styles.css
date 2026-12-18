@@ -1720,6 +1720,12 @@ button.rail-type-head[aria-pressed="true"], button.rail-chip[aria-pressed="true"
 .kept-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 60; min-width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
 .kept-list[hidden] { display: none; }
 .kept-list-item { justify-content: flex-start; white-space: nowrap; }
+.kept-confirm-list { margin: 8px 0 4px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; }
+.kept-confirm-item { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); overflow-wrap: anywhere; }
+.kept-confirm-type { font-weight: 600; color: var(--ink); }
+.kept-confirm-values { font-family: var(--font-mono); font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.kept-confirm-sub { color: var(--ink-2); }
+#kept-confirm .dialog-actions { flex-wrap: wrap; }
 .done-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
 .done-card h2, .done-key-card h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .done-card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }

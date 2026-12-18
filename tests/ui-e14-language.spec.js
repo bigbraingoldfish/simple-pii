@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openRailEntry, clearTypeFilter } from './helpers/rail.js';
-import { setTheme } from './helpers/ui.js';
+import { setTheme, confirmKept } from './helpers/ui.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -153,10 +153,10 @@ test('the kept line and summary labels read as sentences', async ({ browser }) =
 
   await shot(page, 'ui-e14-review-light.png');
 
-  const [dl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('download-clean').click(),
-  ]);
+  const dlPromise = page.waitForEvent('download');
+  await page.getByTestId('download-clean').click();
+  await confirmKept(page);
+  const dl = await dlPromise;
   await expect(page.getByTestId('done-panel')).toBeVisible();
   const [mdDl] = await Promise.all([
     page.waitForEvent('download'),

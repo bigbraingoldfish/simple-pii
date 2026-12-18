@@ -14,7 +14,7 @@ import {
 } from '../src/engine/treat.js';
 import { restoreDocument, restoreMapFromEntries } from '../src/engine/restore.js';
 import { encodeText } from '../src/engine/text.js';
-import { unlockKey } from './helpers/ui.js';
+import { unlockKey, confirmKept } from './helpers/ui.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -289,10 +289,10 @@ test('the Restore screen gives back every byte of a cleaned file', async ({
     const expected = cleanCase(item.bytes, item.name);
     const expectedCleanedBytes = Buffer.from(encodeText(expected.cleaned, expected.ds.bom));
 
-    const [cleanDownload] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByTestId('download-clean').click(),
-    ]);
+    const cleanPromise = page.waitForEvent('download');
+    await page.getByTestId('download-clean').click();
+    await confirmKept(page);
+    const cleanDownload = await cleanPromise;
     const cleanedPath = testInfo.outputPath(item.name + '-clean');
     await cleanDownload.saveAs(cleanedPath);
     const cleanedBytes = fs.readFileSync(cleanedPath);
@@ -348,10 +348,10 @@ test('a saved and reopened restore key restores the same bytes', async ({
     cleanedByCase.push(Buffer.from(encodeText(out.text, dsBom)));
   }
 
-  await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('download-clean').click(),
-  ]);
+  const dlPromise = page.waitForEvent('download');
+  await page.getByTestId('download-clean').click();
+  await confirmKept(page);
+  await dlPromise;
   await expect(page.getByTestId('done-panel')).toBeVisible();
   await page.getByTestId('save-key-open').click();
   await expect(page.getByTestId('key-dialog')).toBeVisible();
