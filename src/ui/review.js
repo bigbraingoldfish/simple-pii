@@ -621,6 +621,25 @@ function renderPager(total, { disabled = false } = {}) {
 
 // ---------- Cell rendering ----------
 
+const VALUE_BREAK_CHARS = new Set(['@', '.', '/', '_']);
+
+function valueBreakSegments(text) {
+  const s = String(text == null ? '' : text);
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (VALUE_BREAK_CHARS.has(s[i])) {
+      out.push({ text: s.slice(start, i + 1), start, end: i + 1 });
+      start = i + 1;
+    } else if (/\s/.test(s[i])) {
+      if (i > start) out.push({ text: s.slice(start, i), start, end: i });
+      start = i + 1;
+    }
+  }
+  if (start < s.length) out.push({ text: s.slice(start), start, end: s.length });
+  return out;
+}
+
 function detectionsForCell(entry, row, col) {
   const list = entry.byCell && entry.byCell.get(cellKey(row, col));
   return list || [];
@@ -671,6 +690,7 @@ function appendSegments(td, value, dets, clean, onOpen = null, { table = false }
       text: text.slice(d.start, d.end),
       onOpen: onOpen || openHandler,
       tabbable: !table,
+      wbr: table,
     });
     if (state.typeFilter === d.type) markEl.classList.add('type-hit');
     td.appendChild(markEl);
@@ -680,10 +700,24 @@ function appendSegments(td, value, dets, clean, onOpen = null, { table = false }
 }
 
 // Shared highlight element used by table cells and document panes.
-export function makeMark(det, { text = null, onOpen = null, tabbable = true } = {}) {
+export function makeMark(det, { text = null, onOpen = null, tabbable = true, wbr = false } = {}) {
   const body = text == null ? String(det.value == null ? '' : det.value) : String(text);
   const status =
     treatmentOf(det.type, state.treatments, R) === 'keep' ? 'kept' : det.status;
+  let children = [body];
+  if (wbr) {
+    children = [];
+    let cursor = 0;
+    for (const seg of valueBreakSegments(body)) {
+      if (seg.start > cursor) {
+        children.push(document.createTextNode(body.slice(cursor, seg.start)));
+      }
+      children.push(h('span', { class: 'hl-seg' }, [seg.text]));
+      if (VALUE_BREAK_CHARS.has(body[seg.end - 1])) children.push(h('wbr', {}));
+      cursor = seg.end;
+    }
+    if (cursor < body.length) children.push(document.createTextNode(body.slice(cursor)));
+  }
   const mark = h(
     'mark',
     {
@@ -699,7 +733,7 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true } = 
       'aria-label': typeLabel(det.type) + ', ' + confidenceLabel(det.confidence) + ' confidence',
       title: (det.label || typeLabel(det.type)) + ' \u00b7 ' + det.confidence + ' confidence',
     },
-    [body]
+    children
   );
   mark.addEventListener('click', () => {
     if (onOpen) onOpen(det, mark);
@@ -1117,26 +1151,106 @@ function headerSegments(name) {
     .filter((s) => s.length > 0);
 }
 
+// Column min-width measurement runs on every table render (and every rescan),
+// so memoize the expensive canvas measurements. Text extracted from a dataset
+// repeats across rescans, so the string-keyed width caches stay warm even when
+// a mutation produces a fresh detections array.
+const MAX_WIDTH_CACHE = 100000;
+const VALUE_FONT = '400 13px "IBM Plex Sans"';
+const CHIP_FONT = '400 13px "IBM Plex Mono"';
+const HEADER_FONT = '600 13px "IBM Plex Sans"';
+const valueSegWidthCache = new Map();
+const chipWidthCache = new Map();
+const headerSegWidthCache = new Map();
+let chWidthCache = null;
+
+function cachedWidth(cache, text, font) {
+  let w = cache.get(text);
+  if (w === undefined) {
+    w = measureWidth(text, font);
+    if (cache.size >= MAX_WIDTH_CACHE) cache.clear();
+    cache.set(text, w);
+  }
+  return w;
+}
+
+function chWidth() {
+  if (chWidthCache == null) chWidthCache = measureWidth('0000000000', VALUE_FONT);
+  return chWidthCache;
+}
+
+// Same segmentation as valueBreakSegments (split at spaces and after @ . / _),
+// returning the widest unbreakable segment's measured width without allocating.
+function longestValueSegmentWidth(text) {
+  const s = String(text == null ? '' : text);
+  let start = 0;
+  let longest = 0;
+  const consider = (a, b) => {
+    if (b <= a) return;
+    const w = cachedWidth(valueSegWidthCache, s.slice(a, b), VALUE_FONT);
+    if (w > longest) longest = w;
+  };
+  for (let i = 0; i < s.length; i += 1) {
+    if (VALUE_BREAK_CHARS.has(s[i])) {
+      consider(start, i + 1);
+      start = i + 1;
+    } else if (/\s/.test(s[i])) {
+      consider(start, i);
+      start = i + 1;
+    }
+  }
+  if (start < s.length) consider(start, s.length);
+  return longest;
+}
+
+const columnMinsCache = new WeakMap();
+
+function treatmentsSignature() {
+  const t = state.treatments || {};
+  const keys = Object.keys(t).sort();
+  let sig = '';
+  for (const k of keys) sig += k + '=' + t[k] + ';';
+  return sig;
+}
+
 function columnMinimums(entry, shape, visibleCols) {
+  const dets = entry.detections || [];
+  const headerNames = visibleCols.map((c) => shape.names[c] || '');
+  const cacheKey =
+    treatmentsSignature() + '|' + visibleCols.join(',') + '|' + headerNames.join('\u0001');
+  const cached = columnMinsCache.get(entry);
+  if (cached && cached.dets === dets && cached.key === cacheKey) return cached.mins;
+
   const mins = new Map();
-  const chWidth = measureWidth('0000000000', '400 13px "IBM Plex Sans"');
+  const ch = chWidth();
   for (const col of visibleCols) {
     let widestChip = 0;
-    for (const d of entry.detections || []) {
-      if (d.status !== 'applied' || d.col !== col) continue;
+    let longestValueSeg = 0;
+    for (const d of dets) {
+      if (typeof d.col !== 'number' || d.col !== col) continue;
+      const w = longestValueSegmentWidth(d.value);
+      if (w > longestValueSeg) longestValueSeg = w;
+      if (d.status !== 'applied') continue;
       const treatment = treatmentOf(d.type, state.treatments, R);
       if (treatment === 'keep') continue;
-      const w = measureWidth(replacementFor(d, treatment, R), '400 13px "IBM Plex Mono"') + 4;
-      if (w > widestChip) widestChip = w;
+      const replacement = replacementFor(d, treatment, R);
+      let cw = chipWidthCache.get(replacement);
+      if (cw === undefined) {
+        cw = cachedWidth(chipWidthCache, replacement, CHIP_FONT) + 4;
+        chipWidthCache.set(replacement, cw);
+      }
+      if (cw > widestChip) widestChip = cw;
     }
+    longestValueSeg = Math.min(200, longestValueSeg);
     let longestHeader = 0;
     for (const seg of headerSegments(shape.names[col] || '')) {
-      const w = measureWidth(seg.trim(), '600 13px "IBM Plex Sans"');
+      const w = cachedWidth(headerSegWidthCache, seg.trim(), HEADER_FONT);
       if (w > longestHeader) longestHeader = w;
     }
-    const min = Math.ceil(Math.max(widestChip, longestHeader, chWidth)) + 16;
+    const min = Math.ceil(Math.max(widestChip, longestHeader, longestValueSeg, ch)) + 16;
     mins.set(col, min);
   }
+  columnMinsCache.set(entry, { dets, key: cacheKey, mins });
   return mins;
 }
 

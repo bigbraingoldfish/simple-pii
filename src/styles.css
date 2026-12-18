@@ -538,7 +538,12 @@ body {
 #grid td {
   max-width: 340px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+#grid td .hl-seg {
+  white-space: nowrap;
 }
 
 #grid th.grid-head {

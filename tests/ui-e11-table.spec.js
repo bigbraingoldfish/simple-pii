@@ -154,6 +154,9 @@ test('highlights are display only, untagged, and cleaned download equals output'
         text: hl.textContent,
         nodes: hl.childNodes.length,
         firstType: hl.firstChild ? hl.firstChild.nodeType : 0,
+        stray: Array.from(hl.querySelectorAll('*')).filter(
+          (el) => el.tagName !== 'WBR' && el.tagName !== 'SPAN'
+        ).length,
         before: before.content,
         after: after.content,
       };
@@ -168,8 +171,11 @@ test('highlights are display only, untagged, and cleaned download equals output'
     expect(m.tag, 'no data-tag attribute').toBeNull();
     expect(m.before === 'none' || m.before === 'normal', 'no ::before content').toBe(true);
     expect(m.text).toBe(det.value);
-    expect(m.nodes).toBe(1);
-    expect(m.firstType).toBe(3);
+    // A table highlight may hold <wbr> break points and no-break segment spans;
+    // it holds no other elements and its text stays exactly the detection value.
+    expect(m.nodes).toBeGreaterThan(0);
+    expect(m.stray).toBe(0);
+    expect([1, 3]).toContain(m.firstType);
     expect(m.ariaLabel).toContain('confidence');
     expect(m.ariaLabel).toContain(TYPE_LABEL[m.type]);
     if (m.status === 'pending') {
