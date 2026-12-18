@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { confirmKept } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -163,6 +164,7 @@ test('toasts sit clear of controls', async ({ browser }) => {
     await page.getByTestId('decide-change').click();
     await page.evaluate(() => window.__pii.whenIdle());
     await page.getByTestId('copy-clean').click();
+    await confirmKept(page);
     await expect(page.getByTestId('toast')).toContainText('Cleaned text copied.');
     mkdirSync('.autodev/pipeline/visual-smoke', { recursive: true });
     await page.screenshot({ path: '.autodev/pipeline/visual-smoke/UI-E34-toast.png' });
@@ -204,6 +206,7 @@ test('toasts sit clear of controls', async ({ browser }) => {
     await page.getByTestId('decide-change').click();
     await page.evaluate(() => window.__pii.whenIdle());
     await page.getByTestId('copy-clean').click();
+    await confirmKept(page);
     await expect(page.getByTestId('toast')).toBeVisible();
     const toastBox = await page.getByTestId('toast').boundingBox();
     const mobileBox = await page.getByTestId('mobile-bar').boundingBox();
@@ -221,6 +224,7 @@ test('toast timing', async ({ browser }) => {
   await page.getByTestId('decide-change').click();
   await page.evaluate(() => window.__pii.whenIdle());
   await page.getByTestId('copy-clean').click();
+  await confirmKept(page);
   await expect(page.getByTestId('toast')).toBeVisible();
   await page.waitForTimeout(3000);
   await expect(page.getByTestId('toast')).toBeVisible();

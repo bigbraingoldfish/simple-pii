@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodeText } from '../src/engine/text.js';
+import { confirmKept } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -37,10 +38,10 @@ function expectClean({ consoleErrors, pageErrors, requests }) {
 }
 
 async function downloadTo(page, testId) {
-  const [dl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId(testId).click(),
-  ]);
+  const dlPromise = page.waitForEvent('download');
+  await page.getByTestId(testId).click();
+  await confirmKept(page);
+  const dl = await dlPromise;
   const stream = await dl.createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
@@ -104,6 +105,7 @@ test('the action bar gates, downloads, reports, and keeps the gate honest', asyn
 
   // ---------- 3. Copy shows a toast ----------
   await page.getByTestId('copy-clean').click();
+  await confirmKept(page);
   await expect(page.getByTestId('toast')).toContainText('Cleaned text copied.');
   await expect(page.getByTestId('toast')).toBeVisible();
   {

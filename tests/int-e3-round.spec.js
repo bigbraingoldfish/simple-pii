@@ -15,7 +15,7 @@ import {
 import { encodeText } from '../src/engine/text.js';
 import { cleanName } from '../src/engine/report.js';
 import { restoreDocument, restoreMapFromEntries } from '../src/engine/restore.js';
-import { goHome, setTheme } from './helpers/ui.js';
+import { goHome, setTheme, confirmKept } from './helpers/ui.js';
 
 
 async function ensureFileMenuOpen(page) {
@@ -218,6 +218,7 @@ test('the tickets sample is cleaned in four clicks, in both themes', async ({ br
 
       const downloadPromise = page.waitForEvent('download');
       await countedClick(page, 'download-clean');
+      await confirmKept(page);
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toBe('support-tickets-clean.csv');
       expect(clickCount).toBe(3);
@@ -253,6 +254,7 @@ test('every sample exports the engine bytes and restores to the original', async
 
       const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('download-clean').click();
+      await confirmKept(page);
       const download = await downloadPromise;
       const oracle = engineCleaned(file);
       expect(download.suggestedFilename()).toBe(oracle.name);
@@ -331,6 +333,7 @@ test('no request leaves the page and no personal value is stored', async ({ brow
       await decideAll(page);
       const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('download-clean').click();
+      await confirmKept(page);
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toBe(cleanName(file));
       await download.cancel().catch(() => {});
@@ -472,10 +475,10 @@ test("the round's controls are named and every dialog keeps focus and closes on 
 
     await decideAll(page);
     if (!(await page.getByTestId('done-panel').isVisible())) {
-      await Promise.all([
-        page.waitForEvent('download'),
-        page.getByTestId('download-clean').click(),
-      ]);
+      const dlPromise = page.waitForEvent('download');
+      await page.getByTestId('download-clean').click();
+      await confirmKept(page);
+      await dlPromise;
       await expect(page.getByTestId('done-panel')).toBeVisible();
     }
     await page.getByTestId('save-key-open').click();

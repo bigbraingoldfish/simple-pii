@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTheme } from './helpers/ui.js';
+import { setTheme, confirmKept } from './helpers/ui.js';
 import { compileRules } from '../src/engine/rules.js';
 import { loadDataset, scanDataset, decisionKey } from '../src/engine/scan.js';
 import {
@@ -177,6 +177,7 @@ test('every sample goes from a sample chip to a download in three clicks or fewe
         const downloadPromise = page.waitForEvent('download');
         clicks += 1;
         await page.getByTestId('download-clean').click();
+        await confirmKept(page);
         const download = await downloadPromise;
 
         expect(clicks).toBeLessThanOrEqual(3);
@@ -288,6 +289,7 @@ test('the eleven reference screenshots', async ({ browser }) => {
         await decideAll(page);
         const dl = page.waitForEvent('download');
         await page.getByTestId('download-clean').click();
+        await confirmKept(page);
         await dl;
         await expect(page.getByTestId('done-panel')).toBeVisible();
       },
@@ -432,6 +434,7 @@ test('the tickets sample is cleaned and downloaded by keyboard only', async ({ b
     const oracle = engineOracle('support-tickets.csv');
     const downloadPromise = page.waitForEvent('download');
     await page.keyboard.press('Enter');
+    await confirmKept(page);
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe(oracle.name);
     expect(fs.readFileSync(await download.path()).equals(oracle.bytes)).toBe(true);
@@ -487,6 +490,7 @@ test('no personal value is stored and every PRD contrast pair passes in both the
     await decideAll(page);
     const dl = page.waitForEvent('download');
     await page.getByTestId('download-clean').click();
+    await confirmKept(page);
     await dl;
 
     const stored = await page.evaluate(async () => {

@@ -35,6 +35,7 @@ import {
 import { restoreDocument, restoreMapFromEntries } from '../src/engine/restore.js';
 import { buildReport, reportMarkdown, sha256Hex, cleanName } from '../src/engine/report.js';
 import { encodeText } from '../src/engine/text.js';
+import { confirmKept } from './helpers/ui.js';
 import { serializeCsv } from '../src/engine/csv.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -901,6 +902,7 @@ async function clickDownload(page, testId, destPath) {
     try {
       const promise = page.waitForEvent('download', { timeout: 8000 });
       await page.getByTestId(testId).click();
+      await confirmKept(page);
       const download = await promise;
       await download.saveAs(destPath);
       return download;
@@ -1053,6 +1055,7 @@ test('page: seeded leak run leaks nothing, stores nothing, requests nothing, and
       findLeak(mdText, `${file.name} downloaded Markdown report`);
 
       await page.getByTestId('copy-clean').click();
+      await confirmKept(page);
       await expect
         .poll(() => page.evaluate(async () => typeof window.__pii.lastCopied))
         .toBe('string');

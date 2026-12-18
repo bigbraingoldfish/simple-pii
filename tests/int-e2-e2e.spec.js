@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadSample, goHome, setTheme } from './helpers/ui.js';
+import { loadSample, goHome, setTheme, confirmKept } from './helpers/ui.js';
 
 
 
@@ -82,10 +82,10 @@ function expectQuiet({ requests, consoleErrors, pageErrors }) {
 }
 
 async function downloadTo(page, testId, targetPath) {
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId(testId).click(),
-  ]);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId(testId).click();
+  await confirmKept(page);
+  const download = await downloadPromise;
   const name = download.suggestedFilename();
   await download.saveAs(targetPath);
   return { name, text: fs.readFileSync(targetPath, 'utf8') };

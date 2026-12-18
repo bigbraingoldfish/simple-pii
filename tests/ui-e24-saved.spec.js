@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { goHome } from './helpers/ui.js';
+import { goHome, confirmKept } from './helpers/ui.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rules = JSON.parse(
@@ -33,10 +33,10 @@ async function openTestPage(browser) {
 }
 
 async function downloadTo(page, testId) {
-  const [dl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId(testId).click(),
-  ]);
+  const dlPromise = page.waitForEvent('download');
+  await page.getByTestId(testId).click();
+  await confirmKept(page);
+  const dl = await dlPromise;
   const stream = await dl.createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
@@ -236,6 +236,7 @@ test('the first copy shows the key reminder', async ({ browser }) => {
   await expect(page.getByTestId('review-step')).toBeVisible();
 
   await page.getByTestId('copy-clean').click();
+  await confirmKept(page);
   const toast = page.getByTestId('toast');
   await expect(toast).toContainText('Cleaned text copied.');
   await expect(toast).toContainText(
@@ -253,6 +254,7 @@ test('the first copy shows the key reminder', async ({ browser }) => {
   }
 
   await page.getByTestId('copy-clean').click();
+  await confirmKept(page);
   await expect(toast).toContainText('Cleaned text copied.');
   expect(await toast.textContent()).not.toContain('This tab remembers');
 

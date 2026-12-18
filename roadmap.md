@@ -1816,7 +1816,7 @@
   - **How we'll check:** run `npx playwright test tests/int-e7-ship.spec.js`, expect exit code 0; the test builds the release, checks the checksum, licence, screenshots and README claims, and runs the round's flows on every sample in both themes.
   - **If this fails, the user sees:** A README that promises a file, a licence or screenshots that aren't there.
 
-- [ ] `UI-E43` | CRITICAL | Confirm before sending real values: a dialog that names every kept value before Download or Copy goes ahead, asked once per kept set (branch: `phase/ui-e43`)
+- [x] `UI-E43` | CRITICAL | Confirm before sending real values: a dialog that names every kept value before Download or Copy goes ahead, asked once per kept set (branch: `phase/ui-e43`)
 
   > Test: Load the customer list, set Street address to Keep, press Download cleaned file, and confirm a dialog asks "Send 12 details as written?", lists three addresses and 9 more, and downloads only after Download anyway.
 

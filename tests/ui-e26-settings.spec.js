@@ -6,6 +6,7 @@ import {
   setColumnMode,
   closeColumnsSheet,
 } from './helpers/rail.js';
+import { confirmKept } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -50,10 +51,10 @@ async function decideRequired(page) {
 }
 
 async function downloadClean(page, testInfo, name) {
-  const [dl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByTestId('download-clean').click(),
-  ]);
+  const dlPromise = page.waitForEvent('download');
+  await page.getByTestId('download-clean').click();
+  await confirmKept(page);
+  const dl = await dlPromise;
   await dl.saveAs(testInfo.outputPath(name));
   await expect(page.getByTestId('done-panel')).toBeVisible();
 }

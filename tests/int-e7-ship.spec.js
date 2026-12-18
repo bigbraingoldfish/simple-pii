@@ -7,6 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import { confirmKept } from './helpers/ui.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'http://localhost:4111/';
@@ -245,10 +246,10 @@ for (const [sampleKey, sampleName, cleanName] of SAMPLES) {
         await expect(keptSummary).toBeVisible();
         await expect(keptSummary).toHaveText(/^[\d,]+ kept as written$/);
 
-        const [download] = await Promise.all([
-          page.waitForEvent('download'),
-          page.getByTestId('download-clean').click(),
-        ]);
+        const downloadPromise = page.waitForEvent('download');
+        await page.getByTestId('download-clean').click();
+        await confirmKept(page);
+        const download = await downloadPromise;
         expect(download.suggestedFilename()).toBe(cleanName);
         await download.saveAs(testInfo.outputPath('clean-' + cleanName));
         await expect(page.getByTestId('done-panel')).toBeVisible();

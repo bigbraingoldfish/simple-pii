@@ -28,6 +28,14 @@ export async function setTheme(page, theme) {
   await expect(page.getByTestId('settings-dialog')).toBeHidden();
 }
 
+export async function confirmKept(page) {
+  const dialog = page.getByTestId('kept-confirm');
+  if (await dialog.isVisible().catch(() => false)) {
+    await page.getByTestId('kept-confirm-go').click();
+    await expect(dialog).toBeHidden();
+  }
+}
+
 export async function unlockKey(page, filePath, passphrase) {
   await expect(page.getByTestId('screen-restore')).toBeVisible();
   if ((await page.getByTestId('key-unlock-dialog').count()) === 0) {
