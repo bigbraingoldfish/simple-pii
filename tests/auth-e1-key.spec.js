@@ -204,7 +204,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
 
   await page2.getByTestId('restore-input').fill('Thanks [NAME_1]');
   await expect(page2.getByTestId('restore-output')).toHaveText('Thanks Maria Gonzalez');
-  await expect(page2.getByTestId('restore-stats')).toHaveText('1 filled');
+  await expect(page2.getByTestId('restore-stats')).toHaveText('1 of 1 placeholders put back.');
   await expect(page2.getByTestId('restore-unknown')).toBeHidden();
 
   // A file that is not a key at all.

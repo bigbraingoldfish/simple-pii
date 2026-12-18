@@ -578,7 +578,7 @@ for (const viewport of [
         await expect(page.getByTestId('screen-restore')).toBeVisible();
         await page.getByTestId('restore-input').fill(RESTORE_TEXT);
         await expect(page.getByTestId('restore-stats')).toHaveText(
-          '6 filled, 1 not recognised'
+          '6 of 7 placeholders put back. 1 not recognised.'
         );
         await assertNoSideways(page, `${viewport.width} ${theme} restore`);
 
@@ -685,7 +685,7 @@ test('storage: only simple-pii: keys and no sample values after every flow', asy
     await expect(page.getByTestId('restore-source')).toContainText('support-tickets.csv');
     await page.getByTestId('restore-input').fill(RESTORE_TEXT);
     await expect(page.getByTestId('restore-stats')).toHaveText(
-      '6 filled, 1 not recognised'
+      '6 of 7 placeholders put back. 1 not recognised.'
     );
 
     await page.getByTestId('settings-open').click();
@@ -865,7 +865,7 @@ test('screenshots: the round 4 set is saved to test-results/round4', async ({
           await expect(page.getByTestId('screen-restore')).toBeVisible();
           await page.getByTestId('restore-input').fill(RESTORE_TEXT);
           await expect(page.getByTestId('restore-stats')).toHaveText(
-            '6 filled, 1 not recognised'
+            '6 of 7 placeholders put back. 1 not recognised.'
           );
         },
       }

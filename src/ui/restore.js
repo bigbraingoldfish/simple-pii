@@ -382,7 +382,8 @@ export function mountRestoreScreen(root) {
     id: 'restore-stats',
     'data-testid': 'restore-stats',
     class: 'restore-stats',
-    hidden: true,
+    role: 'status',
+    'aria-live': 'polite',
   });
   const output = h('div', {
     id: 'restore-output',
@@ -449,11 +450,10 @@ export function mountRestoreScreen(root) {
 
   const leftPane = h('div', { class: 'restore-pane' }, [inputLabel, textarea]);
   const rightPane = h('div', { class: 'restore-pane' }, [
-    h('div', { class: 'restore-pane-head' }, [outputTitle, stats]),
+    h('div', { class: 'restore-pane-head' }, [outputTitle]),
     output,
-    restoreResults,
   ]);
-  const panes = h('div', { class: 'restore-panes' }, [leftPane, rightPane]);
+  const panes = h('div', { class: 'restore-panes', id: 'restore-panes' }, [leftPane, rightPane]);
 
   // ---------- Actions ----------
 
@@ -536,6 +536,8 @@ export function mountRestoreScreen(root) {
   root.appendChild(sourceCard);
   root.appendChild(collisionNote);
   root.appendChild(panes);
+  root.appendChild(stats);
+  root.appendChild(restoreResults);
   root.appendChild(actions);
   root.appendChild(pickRow);
 
@@ -606,6 +608,13 @@ export function mountRestoreScreen(root) {
   const renderReply = () => {
     const src = selectedSource();
     const hasSource = Boolean(src && src.count > 0);
+    const setStats = (text, attn) => {
+      clear(stats);
+      stats.classList.remove('is-attn');
+      stats.hidden = false;
+      if (text) stats.appendChild(document.createTextNode(text));
+      if (attn) stats.classList.add('is-attn');
+    };
     const hideNotes = () => {
       normalizedNote.hidden = true;
       unknownNote.hidden = true;
@@ -625,7 +634,10 @@ export function mountRestoreScreen(root) {
           text: 'Nothing to put back yet. Clean a file in this tab, or use a saved restore key.',
         })
       );
-      stats.hidden = true;
+      setStats(
+        "Clean a file in this tab or use a saved restore key first. Then paste the AI's answer.",
+        false
+      );
       hideNotes();
       copyButton.disabled = true;
       lastRestoreText = null;
@@ -634,7 +646,10 @@ export function mountRestoreScreen(root) {
     const text = textarea.value;
     if (text.trim().length === 0) {
       clear(output);
-      stats.hidden = true;
+      setStats(
+        "Paste the AI's answer. Placeholders like [NAME_1] turn back into real values.",
+        false
+      );
       hideNotes();
       copyButton.disabled = true;
       lastRestoreText = null;
@@ -666,16 +681,23 @@ export function mountRestoreScreen(root) {
     }
     if (last < text.length) output.appendChild(document.createTextNode(text.slice(last)));
 
-    if (matches.length > 0) {
-      let s = result.filled + ' filled';
-      if (matches.length > result.filled) {
-        s += ', ' + (matches.length - result.filled) + ' not recognised';
-      }
-      stats.textContent = s;
-      stats.hidden = false;
+    if (matches.length === 0) {
+      setStats(
+        "No placeholders found in this text. Paste the AI's answer that still has [NAME_1]-style placeholders.",
+        true
+      );
     } else {
-      stats.textContent = '';
-      stats.hidden = true;
+      const found = matches.length;
+      const filled = result.filled;
+      const k = found - filled;
+      setStats('', false);
+      stats.appendChild(
+        document.createTextNode(filled + ' of ' + found + ' placeholders put back.')
+      );
+      if (k > 0) {
+        stats.appendChild(document.createTextNode(' '));
+        stats.appendChild(h('span', { class: 'restore-stats-attn', text: k + ' not recognised.' }));
+      }
     }
 
     if (result.normalized.length > 0) {
@@ -749,7 +771,7 @@ export function mountRestoreScreen(root) {
   copyButton.addEventListener('click', async () => {
     if (lastRestoreText == null) return;
     await copyText(lastRestoreText);
-    showToast('Restored text copied.');
+    showToast('Copied. This text holds real personal details.');
   });
 
   // ---------- Cleaned-file restore ----------

@@ -185,7 +185,7 @@ test('toasts sit clear of controls', async ({ browser }) => {
     );
     await expect(page.getByTestId('restore-copy')).toBeEnabled();
     await page.getByTestId('restore-copy').click();
-    await expect(page.getByTestId('toast')).toContainText('Restored text copied.');
+    await expect(page.getByTestId('toast')).toContainText('Copied. This text holds real personal details.');
 
     const restoreToast = await page.getByTestId('toast').boundingBox();
     const copyBox = await page.getByTestId('restore-copy').boundingBox();

@@ -1286,12 +1286,6 @@ body {
   -webkit-box-decoration-break: clone;
 }
 
-.restore-stats {
-  margin: 0 0 4px;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
 .restore-unknown {
   margin: 0 0 16px;
   color: var(--attn);
@@ -1743,7 +1737,9 @@ button.rail-type-head[aria-pressed="true"], button.rail-chip[aria-pressed="true"
 .restore-output{min-height:260px;box-sizing:border-box;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
 .restore-output mark.restore-hit{background:var(--tok-bg);color:var(--tok);text-decoration:none;border-bottom:none;padding:0 2px;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;}
 .restore-output .restore-left-as-is{outline:1.5px dashed var(--attn);border-radius:3px;padding:0 3px;}
-.restore-stats{font-size:13px;color:var(--muted);}
+.restore-stats { margin: 12px 0 4px; color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.restore-stats.is-attn { color: var(--attn); }
+.restore-stats-attn { color: var(--attn); }
 .restore-note{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px;}
 .restore-note[data-kind=warn]{border-color:var(--attn);background:var(--attn-bg);color:var(--attn);}
 .restore-pick-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2);}
@@ -1868,7 +1864,7 @@ html, body { max-width: 100%; }
 .restore-source { flex: 1 1 calc(100% - 28px); min-width: 0; white-space: normal; }
 #restore-source-select { flex: 0 0 auto; min-width: 0; max-width: 100%; }
 #restore-key-link { flex: 0 0 auto; margin-left: 0; white-space: nowrap; }
-.restore-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.restore-results { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .restore-results[hidden] { display: none; }
 .restore-result { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0; border: 0; background: transparent; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .restore-result[hidden] { display: none; }
