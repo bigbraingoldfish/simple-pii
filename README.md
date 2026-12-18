@@ -22,12 +22,22 @@ The built `dist/index.html` can also be opened directly from disk (`file://`): a
 
 ## Screens
 
-- **Start**: the first screen, with a drop zone, Paste text, and four sample chips (Support tickets, Customer list, Email thread, Chat log) so a first-time visitor can try a realistic file in one click.
-- **Review**: the workspace with the findings rail, the needs-you card for uncertain findings, decisions in context, the file switcher, and a Cleaned / Original / Side by side view switch above the data.
+- **Home (Start)**: the first screen, with a drop zone, Paste text, and four sample chips (Support tickets, Customer list, Email thread, Chat log) so a first-time visitor can try a realistic file in one click. When files are loaded, Home also shows a **Your files** section listing each loaded file with its kind, rows and status (`1 item needs you` or `Ready`), plus Open and Remove. The shield and **Simple PII** name in the header always return Home.
+- **Your files** (the **Review** workspace): the findings rail, the needs-you card for uncertain findings, decisions in context, the file switcher, and a Cleaned / Original / Side by side view switch above the data.
+- **Settings**: the cog opens the dialog with Appearance (Light, Dark and **Match my computer**; the choice is saved in `simple-pii:theme` only when you press an option, and never any data), Your settings, Team rules and Saved data.
 - **Saved**: the download panel after you download the cleaned file, with the report downloads, Copy text, and the restore key option.
 - **Put values back**: the restore screen with two live panes that swap placeholders for the real values, from the tab or from an encrypted restore key.
 - **About & safety**: what the tool checks and does not check, the work-use notice, and the offline check.
 - **Phone layout**: below these widths the workspace stacks into row cards, and the action bar sits at the bottom of the screen.
+
+## Colours
+
+One meaning per colour, in both themes:
+
+- **Changed** (blue): Simple PII changed this value — the replacement chip in the Cleaned view and the original value in the Original view.
+- **Needs a look** (yellow): an undecided or optional value, shown with a dashed underline and a `?` after it.
+- **Kept as is** (plain text with a dotted underline): a value you marked not sensitive or under a Keep treatment.
+- A dashed outline around a value means it could not be filled back in (an unknown placeholder on Put values back).
 
 ## Before you use it at work
 
@@ -69,6 +79,7 @@ npm test
 npx playwright test tests/int-e2-e2e.spec.js
 npx playwright test tests/int-e3-round.spec.js
 npx playwright test tests/int-e5-round.spec.js
+npx playwright test tests/int-e6-polish.spec.js
 ```
 
 The suite uses `@playwright/test` and expects the Chromium build it installs. Tests run against the local server started by `npm start`.
