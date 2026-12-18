@@ -1788,7 +1788,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e42-kept-risk.spec.js`, expect exit code 0; the test keeps a type and a single value, checks the table, rail, status line, kept list, copy toast and the saved-setting note in both themes.
   - **If this fails, the user sees:** Kept addresses that look as safe as everything else, and a rail row that spills out of its column.
 
-- [ ] `INT-E7` | HIGH | Ready to post: licence, release file with checksum, README screenshots, clean repository, and a final check of the whole round (branch: `phase/int-e7`)
+- [x] `INT-E7` | HIGH | Ready to post: licence, release file with checksum, README screenshots, clean repository, and a final check of the whole round (branch: `phase/int-e7`)
 
   > Test: Run npm run release and confirm release/simple-pii.html matches the built page and its SHA-256 is listed, the README's screenshots exist, and the whole test suite passes.
 
