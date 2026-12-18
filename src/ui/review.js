@@ -23,7 +23,7 @@ import {
   typeValueCount,
 } from './doc.js';
 import { showToast, hideToast } from './toast.js';
-import { renderNeedsYou, renderOptionalOffer, isRestricted } from './needs.js';
+import { renderNeedsYou, isRestricted } from './needs.js';
 import { openTermDialog } from './terms.js';
 import { openAboutSection } from './export.js';
 
@@ -1774,7 +1774,10 @@ export function renderReviewStep(entry, refresh) {
     .filter((d) => d.status === 'pending' && !isRestricted(d.type))
     .slice()
     .sort((a, b) => detIdNumber(a) - detIdNumber(b));
-  if (requiredPending.length > 0) optionalWalk = false;
+  if (requiredPending.length > 0) {
+    optionalWalk = false;
+    entry.hadMustDecide = true;
+  }
   const undoI = undoInfo();
   const canUndo = Boolean(
     undoI && undoI.kind === 'card' && undoI.entryId === entry.ds.id
@@ -1784,16 +1787,16 @@ export function renderReviewStep(entry, refresh) {
   if (requiredPending.length > 0) {
     cardMode = 'required';
     cardItems = requiredPending;
-  } else if (optionalWalk) {
-    if (optionalPending.length > 0) {
-      cardMode = 'optional';
-      cardItems = optionalPending;
-    } else {
-      optionalWalk = false;
-    }
-  } else if (canUndo) {
-    cardMode = 'done';
+  } else if (optionalWalk && optionalPending.length > 0) {
+    cardMode = 'optional';
+    cardItems = optionalPending;
+  } else {
+    if (optionalWalk) optionalWalk = false;
+    const offer = optionalPending.length > 0 && optionalSkippedFor !== entry.ds.id;
+    if (offer || canUndo) cardMode = 'done';
   }
+  const showOptional =
+    optionalPending.length > 0 && !optionalWalk && optionalSkippedFor !== entry.ds.id;
 
   const onDecide = async (det, action) => {
     const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
@@ -1841,6 +1844,13 @@ export function renderReviewStep(entry, refresh) {
       onDecide,
       onUndo,
       onSkip,
+      optionalItems: showOptional ? optionalPending : [],
+      onCheck: () => {
+        optionalWalk = true;
+        pendingFocus = 'decide-change';
+        refreshHook();
+      },
+      hadRequired: Boolean(entry.hadMustDecide),
     });
     if (card) {
       const shown = cardItems[0] || null;
@@ -1956,14 +1966,6 @@ export function renderReviewStep(entry, refresh) {
     renderColorLegend(),
     filterSeg,
   ]);
-  if (optionalPending.length > 0 && !optionalWalk && optionalSkippedFor !== entry.ds.id) {
-    const offer = renderOptionalOffer(entry, optionalPending, () => {
-      optionalWalk = true;
-      pendingFocus = 'decide-change';
-      refreshHook();
-    });
-    if (offer) previewNote.appendChild(offer);
-  }
   if (isTable) {
     const info = tableColumnInfo(entry);
     previewNote.appendChild(

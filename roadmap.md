@@ -1843,7 +1843,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e43-kept-confirm.spec.js`, expect exit code 0; the test exports with and without kept values, checks the dialog's text, buttons, focus and once-per-set rule, and checks the phone bar and dark theme.
   - **If this fails, the user sees:** Real addresses downloaded without a second look.
 
-- [ ] `UI-E44` | HIGH | Optional items in the needs-you card: the "could be personal details" note and its button live in the card, with a bordered Undo (branch: `phase/ui-e44`)
+- [x] `UI-E44` | HIGH | Optional items in the needs-you card: the "could be personal details" note and its button live in the card, with a bordered Undo (branch: `phase/ui-e44`)
 
   > Test: Load the tickets sample, decide the card number, and confirm the card says All decided with "2 more could be personal details, like Dallas" and a bordered Check 2 like this button inside it.
 

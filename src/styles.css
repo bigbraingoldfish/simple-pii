@@ -948,9 +948,26 @@ body {
   text-decoration-style: dotted;
   text-underline-offset: 2px;
 }
-#optional-note {
-  color: var(--ink-2);
+.optional-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
   font-size: 14px;
+  line-height: 1.45;
+}
+.optional-note--muted {
+  color: var(--muted);
+}
+.optional-note--full {
+  color: var(--ink);
+}
+.optional-info-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--ink);
 }
 @keyframes needs-fade {
   from { opacity: 0.4; }

@@ -86,9 +86,74 @@ function contextNodes(entry, det) {
   return nodes;
 }
 
+function optionalInfoIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const attrs = {
+    width: '16',
+    height: '16',
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.75',
+    'aria-hidden': 'true',
+    class: 'optional-info-icon',
+  };
+  for (const [key, value] of Object.entries(attrs)) svg.setAttribute(key, value);
+  const circle = document.createElementNS(ns, 'circle');
+  circle.setAttribute('cx', '12');
+  circle.setAttribute('cy', '12');
+  circle.setAttribute('r', '9');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M12 11v6M12 8h.01');
+  svg.appendChild(circle);
+  svg.appendChild(path);
+  return svg;
+}
+
+function optionalNoteNode(optionals, variant) {
+  const count = optionals.length;
+  const value = String(optionals[0].value == null ? '' : optionals[0].value);
+  const valueSpan = h('span', { class: 'optional-value' }, [value]);
+  const children = [];
+  if (variant === 'full') children.push(optionalInfoIcon());
+  if (variant === 'muted') {
+    children.push(
+      'Also: ' + count + ' more could be personal details, like ',
+      valueSpan,
+      '. You can check them after this.'
+    );
+  } else {
+    children.push(
+      count + ' more could be personal details, like ',
+      valueSpan,
+      ". They're left as they are unless you check them."
+    );
+  }
+  return h(
+    'div',
+    {
+      id: 'optional-note',
+      'data-testid': 'optional-note',
+      class: 'optional-note optional-note--' + variant,
+    },
+    children
+  );
+}
+
 export function renderNeedsYou(
   entry,
-  { mode, items = [], canUndo = false, onDecide, onUndo, onSkip } = {}
+  {
+    mode,
+    items = [],
+    canUndo = false,
+    onDecide,
+    onUndo,
+    onSkip,
+    optionalItems = [],
+    onCheck,
+    hadRequired = false,
+  } = {}
 ) {
   if (mode !== 'done' && items.length === 0) return null;
   const children = [];
@@ -98,10 +163,27 @@ export function renderNeedsYou(
         id: 'needs-you-done',
         'data-testid': 'needs-you-done',
         class: 'needs-you-done',
-        text: 'All decided. Your file is ready.',
+        text: hadRequired
+          ? 'All decided. Your file is ready.'
+          : 'Nothing needs you. Your file is ready.',
       })
     );
+    if (optionalItems.length > 0) children.push(optionalNoteNode(optionalItems, 'full'));
     const actions = [];
+    if (optionalItems.length > 0) {
+      actions.push(
+        h(
+          'button',
+          {
+            'data-testid': 'check-optional',
+            type: 'button',
+            class: 'btn btn-secondary btn-sm',
+            onclick: () => onCheck && onCheck(),
+          },
+          ['Check ' + optionalItems.length + ' like this']
+        )
+      );
+    }
     if (canUndo) {
       actions.push(
         h(
@@ -109,7 +191,7 @@ export function renderNeedsYou(
           {
             'data-testid': 'decide-undo',
             type: 'button',
-            class: 'btn btn-quiet',
+            class: 'btn btn-secondary btn-sm',
             onclick: () => onUndo && onUndo(),
           },
           ['Undo']
@@ -183,7 +265,7 @@ export function renderNeedsYou(
           {
             'data-testid': 'decide-undo',
             type: 'button',
-            class: 'btn btn-quiet',
+            class: 'btn btn-secondary btn-sm',
             onclick: () => onUndo && onUndo(),
           },
           ['Undo']
@@ -205,6 +287,7 @@ export function renderNeedsYou(
       );
     }
     children.push(h('div', { class: 'needs-you-actions' }, actions));
+    if (optionalItems.length > 0) children.push(optionalNoteNode(optionalItems, 'muted'));
   }
 
   return h(
@@ -221,22 +304,3 @@ export function renderNeedsYou(
   );
 }
 
-export function renderOptionalOffer(entry, optionals, onCheck) {
-  if (!optionals || optionals.length === 0) return null;
-  const first = optionals[0];
-  return h('div', { id: 'optional-note', 'data-testid': 'optional-note', class: 'optional-note' }, [
-    optionals.length + ' more could be personal details, like ',
-    h('span', { class: 'optional-value' }, [String(first.value == null ? '' : first.value)]),
-    '. ',
-    h(
-      'button',
-      {
-        'data-testid': 'check-optional',
-        type: 'button',
-        class: 'btn btn-quiet',
-        onclick: () => onCheck && onCheck(),
-      },
-      ['Check ' + optionals.length + ' like this']
-    ),
-  ]);
-}
