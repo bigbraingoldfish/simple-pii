@@ -340,12 +340,35 @@ test('large file actions settle within a second and undo restores the output', a
   const previousName = await page.evaluate(() => window.__pii.treatments().NAME);
   await ensureRailOpen(page);
   await openRailEntry(page, 'NAME');
+  // Selecting a rail row filters the table and the helper clears that again,
+  // so select the row once more to open its treatment control for the click.
+  await page.locator('[data-testid="rail-type-head"][data-type="NAME"]').click();
   await measureClick(page, '[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-opt"][data-value="mask"]');
   await page.getByTestId('toast-undo').click();
   await page.evaluate(() => window.__pii.whenIdle());
   await expect(page.getByTestId('scan-progress')).toBeHidden();
   expect(await sameAsRecorded(page)).toBe(true);
   expect(await page.evaluate(() => window.__pii.treatments().NAME)).toBe(previousName);
+  if ((await page.locator('[data-testid="type-filter-clear"]').count()) > 0) {
+    await page.locator('[data-testid="type-filter-clear"]').click();
+    await page.evaluate(() => window.__pii.whenIdle());
+  }
+
+  // Selecting a rail row on the 6 MB file answers within a second.
+  await ensureRailOpen(page);
+  const railRowSelector =
+    (await page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]').count()) > 0
+      ? '[data-testid="rail-chip"][data-type="CARD_NUMBER"]'
+      : '[data-testid="rail-type-head"]';
+  await measureClick(page, railRowSelector);
+  await expect(page.getByTestId('type-filter')).toBeVisible();
+  const filteredRowCount = await page.locator('#grid tbody tr').count();
+  expect(filteredRowCount).toBeGreaterThan(0);
+  expect(filteredRowCount).toBeLessThanOrEqual(50);
+  await page.locator('[data-testid="type-filter-clear"]').click();
+  await page.evaluate(() => window.__pii.whenIdle());
+  await expect(page.getByTestId('type-filter')).toHaveCount(0);
+  expect(await sameAsRecorded(page)).toBe(true);
 
   await expect(page.getByTestId('scan-progress')).toBeHidden();
   expect(consoleErrors).toEqual([]);

@@ -1,0 +1,32 @@
+import { chromium } from '@playwright/test';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+const errs = [];
+page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+page.on('pageerror', e => errs.push(String(e)));
+await page.goto('http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z');
+await page.waitForFunction(() => window.__pii && window.__pii.ready === true);
+await page.evaluate(() => window.__pii.loadSample('tickets'));
+await page.evaluate(() => window.__pii.whenIdle());
+const dets = await page.evaluate(() => window.__pii.detections());
+const byType = {};
+for (const d of dets) {
+  if (d.row == null) continue;
+  byType[d.type] = byType[d.type] || new Set();
+  byType[d.type].add(d.row);
+}
+console.log('types', Object.fromEntries(Object.entries(byType).map(([k, v]) => [k, v.size])));
+console.log('chip tags', await page.locator('[data-testid="rail-chip"]').evaluateAll(els => els.map(e => e.tagName + ':' + e.dataset.type)));
+console.log('rail-type count', await page.locator('#rail-numbers [data-testid="rail-type"]').count());
+await page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]').click();
+console.log('note:', await page.locator('[data-testid="type-filter"]').textContent());
+console.log('rows', await page.locator('#grid tbody tr').count());
+console.log('hits', await page.locator('#grid .type-hit').count());
+const outline = await page.locator('#grid .hl.type-hit, #grid .out.type-hit').first().evaluate(el => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth, s.outlineColor]; });
+console.log('outline', outline, 'ink', await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ink')));
+const other = await page.locator('#grid .hl:not(.type-hit), #grid .out:not(.type-hit)').first().evaluate(el => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth]; });
+console.log('other outline', other);
+console.log('errs', errs);
+await context.close();
+await browser.close();

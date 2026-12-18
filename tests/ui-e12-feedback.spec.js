@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import {
   chooseTreatment,
   openRailEntry,
+  clearTypeFilter,
   openColumnsSheet,
   setColumnMode,
   closeColumnsSheet,
@@ -111,9 +112,11 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await page.screenshot({ path: '.autodev/pipeline/visual-smoke/UI-E12-toast.png' });
   await page.getByTestId('toast-undo').click();
   await openRailEntry(page, 'NAME');
+  await page.locator('[data-testid="rail-type-head"][data-type="NAME"]').click();
   await expect(
     page.locator('[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-opt"][data-value="placeholder"][aria-pressed="true"]')
   ).toHaveCount(1);
+  await clearTypeFilter(page);
 
   // ---------- (d) Skip a column: toast and Undo ----------
   await openColumnsSheet(page);

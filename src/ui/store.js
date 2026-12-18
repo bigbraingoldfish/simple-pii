@@ -121,6 +121,7 @@ export const state = {
   doneFor: null,
   view: 'clean',
   filterChanged: false,
+  typeFilter: null,
   page: 1,
   headerOverride: {},
   restoreKeySaved: false,
@@ -489,6 +490,7 @@ async function loadBytesInto(name, bytes, opts) {
   state.focusSwitcher = true;
   state.view = 'clean';
   state.filterChanged = false;
+  state.typeFilter = null;
   state.page = 1;
   return { entry };
 }
@@ -1276,6 +1278,7 @@ export function resetAll() {
   state.doneFor = null;
   state.view = 'clean';
   state.filterChanged = false;
+  state.typeFilter = null;
   state.page = 1;
   state.headerOverride = {};
   state.restoreKeySaved = false;

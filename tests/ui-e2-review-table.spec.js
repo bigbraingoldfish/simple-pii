@@ -125,12 +125,20 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   ).toHaveText(['Mask', 'Remove']);
   const secretInfo = await page
     .locator('[data-testid="rail-chip"][data-type="SECRET"]')
-    .evaluate((el) => ({ tag: el.tagName, role: el.getAttribute('role') }));
-  expect(secretInfo.tag).toBe('SPAN');
-  expect(secretInfo.role).toBeNull();
+    .evaluate((el) => ({
+      tag: el.tagName,
+      role: el.getAttribute('role'),
+      pressed: el.getAttribute('aria-pressed'),
+    }));
+  expect(secretInfo).toEqual({ tag: 'BUTTON', role: null, pressed: 'false' });
+  await expect(
+    page.locator('#rail').getByRole('button', { name: /^Password or secret key/ })
+  ).toHaveCount(1);
   await expect(
     page.locator('[data-testid="rail-type"][data-type="EMAIL"] [data-testid="rail-example"]')
   ).toHaveText('[EMAIL_1]');
+  await page.getByTestId('type-filter-clear').click();
+  await page.evaluate(() => window.__pii.whenIdle());
 
   // (2) Original view
   await expect(page.locator('#grid tbody tr')).toHaveCount(24);

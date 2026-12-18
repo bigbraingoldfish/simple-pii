@@ -11,28 +11,50 @@ export async function ensureRailOpen(page) {
   }
 }
 
-export async function openRailEntry(page, type) {
+// Press "Show all rows" when a selected-type filter is showing, so the helper
+// never leaves the preview filtered behind it.
+export async function clearTypeFilter(page) {
+  const clear = page.locator('[data-testid="type-filter-clear"]');
+  if ((await clear.count()) > 0 && (await clear.first().isVisible())) {
+    await clear.first().click();
+    await page.evaluate(() => window.__pii.whenIdle());
+  }
+}
+
+async function segVisible(page, type) {
+  const seg = page.locator('[data-testid="treatment-seg"][data-type="' + type + '"]');
+  return (await seg.count()) > 0 && (await seg.first().isVisible());
+}
+
+// Select a rail row so its treatment control shows. Selecting a row also
+// filters the table, and below 1180 px it closes the rail sheet.
+async function revealRow(page, type) {
   await ensureRailOpen(page);
-  const seg = page.locator(
-    '[data-testid="treatment-seg"][data-type="' + type + '"]'
-  );
-  const visible = (await seg.count()) > 0 && (await seg.first().isVisible());
-  if (visible) return;
+  if (await segVisible(page, type)) return;
   const head = page.locator(
     '[data-testid="rail-type"][data-type="' + type + '"] [data-testid="rail-type-head"]'
   );
   if ((await head.count()) > 0) {
     await head.click();
-    return;
+  } else {
+    const chip = page.locator('[data-testid="rail-chip"][data-type="' + type + '"]');
+    if ((await chip.count()) > 0) await chip.click();
   }
-  const chip = page.locator(
-    '[data-testid="rail-chip"][data-type="' + type + '"]'
-  );
-  if ((await chip.count()) > 0) await chip.click();
+  if (!(await segVisible(page, type))) {
+    const summary = page.locator('[data-testid="rail-summary"]');
+    if ((await summary.count()) > 0 && (await summary.isVisible())) await summary.click();
+  }
+}
+
+export async function openRailEntry(page, type) {
+  await clearTypeFilter(page);
+  await revealRow(page, type);
+  await clearTypeFilter(page);
 }
 
 export async function chooseTreatment(page, type, treatment) {
-  await openRailEntry(page, type);
+  await clearTypeFilter(page);
+  await revealRow(page, type);
   await page
     .locator(
       '[data-testid="treatment-seg"][data-type="' +
@@ -43,6 +65,7 @@ export async function chooseTreatment(page, type, treatment) {
     )
     .click();
   await page.evaluate(() => window.__pii.whenIdle());
+  await clearTypeFilter(page);
 }
 
 export async function openColumnsSheet(page) {
