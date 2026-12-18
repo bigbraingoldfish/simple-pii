@@ -1608,7 +1608,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e36-home.spec.js`, expect exit code 0; the test checks the demo card's styles, spacing and wrapping, and the trust line.
   - **If this fails, the user sees:** An example that looks different from the real screen.
 
-- [ ] `INT-E6` | HIGH | Polish round check: home from every screen, one meaning per colour everywhere, rail finding for every type, no broken chips or headers, outputs unchanged, zero network requests (branch: `phase/int-e6`)
+- [x] `INT-E6` | HIGH | Polish round check: home from every screen, one meaning per colour everywhere, rail finding for every type, no broken chips or headers, outputs unchanged, zero network requests (branch: `phase/int-e6`)
 
   > Test: Run the polish round check and confirm every sample passes the colour, navigation, rail and reading checks in both themes, and the screenshot set is saved.
 
