@@ -59,6 +59,8 @@ async function demoSnapshot(page) {
         decoStyle: cs.textDecorationStyle,
         decoThickness: cs.textDecorationThickness,
         decoColor: cs.textDecorationColor,
+        borderBottomStyle: cs.borderBottomStyle,
+        borderRadius: cs.borderRadius,
         whiteSpace: cs.whiteSpace,
         rectCount: rects.length,
         width: box.width,
@@ -116,10 +118,8 @@ async function assertDemoCard(page, tok) {
   }
 
   for (const item of snap.hlsInfo) {
-    expect(item.decoLine).toContain('underline');
-    expect(item.decoStyle).toBe('solid');
-    expect(item.decoThickness).toBe('2px');
-    expect(item.decoColor).toBe(tok.color);
+    expect(item.decoLine, item.text + ' underline').toBe('none');
+    expect(item.borderBottomStyle, item.text + ' bottom border').toBe('none');
   }
 
   for (const g of snap.gaps) {
