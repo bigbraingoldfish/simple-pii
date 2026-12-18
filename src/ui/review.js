@@ -849,30 +849,7 @@ function tableColumnInfo(entry) {
     if (n > 0 && total / n > 40) freeCols.push(col);
   }
   const hasHidden = baseVisible.length < width;
-  const firstColInFindings = findingSet.has(0);
-  let noteText;
-  if (!hasHidden || showAllColumns) {
-    noteText = 'Showing all ' + width + ' columns.';
-  } else if (firstColInFindings) {
-    const n = findingCols.length;
-    noteText =
-      'Showing the ' + n + ' ' + (n === 1 ? 'column' : 'columns') + ' with personal details.';
-  } else {
-    const n = findingCols.length;
-    const name = shape.names[0] || 'Column 1';
-    noteText =
-      'Showing the ' +
-      n +
-      ' ' +
-      (n === 1 ? 'column' : 'columns') +
-      ' with personal details, plus ' +
-      name +
-      '.';
-  }
-  const toggleText = showAllColumns
-    ? 'Show only columns with personal details'
-    : 'Show all ' + width + ' columns';
-  return { width, findingCols, visible, freeCols, hasHidden, noteText, toggleText };
+  return { width, findingCols, visible, freeCols, hasHidden };
 }
 
 function rowChips(table, rowNo) {
@@ -1961,50 +1938,70 @@ export function renderReviewStep(entry, refresh) {
     },
     ['Skip to table']
   );
-  const previewNote = h('div', { id: 'preview-note', 'data-testid': 'preview-note' }, [
-    skipToTable,
-    renderColorLegend(),
-    filterSeg,
-  ]);
-  if (isTable) {
-    const info = tableColumnInfo(entry);
-    previewNote.appendChild(
-      h('span', {
-        id: 'column-line',
-        'data-testid': 'column-line',
-        text: info.noteText,
-      })
-    );
-    if (info.hasHidden) {
-      previewNote.appendChild(
+  const info = isTable ? tableColumnInfo(entry) : null;
+  let columnSeg = null;
+  if (isTable && info.hasHidden) {
+    columnSeg = h(
+      'div',
+      {
+        id: 'column-filter',
+        'data-testid': 'column-filter',
+        class: 'seg',
+        role: 'group',
+        'aria-label': 'Columns',
+      },
+      [
+        h(
+          'button',
+          {
+            id: 'cols-personal',
+            'data-testid': 'cols-personal',
+            type: 'button',
+            class: 'btn btn-sm',
+            'aria-pressed': showAllColumns ? 'false' : 'true',
+            onclick: () => {
+              if (!showAllColumns) return;
+              showAllColumns = false;
+              pendingFocus = 'cols-personal';
+              refreshHook();
+            },
+          },
+          ['Columns with personal details']
+        ),
         h(
           'button',
           {
             id: 'show-all-columns',
             'data-testid': 'show-all-columns',
             type: 'button',
-            class: 'btn btn-quiet',
+            class: 'btn btn-sm',
             'aria-pressed': showAllColumns ? 'true' : 'false',
             onclick: () => {
-              showAllColumns = !showAllColumns;
+              if (showAllColumns) return;
+              showAllColumns = true;
               pendingFocus = 'show-all-columns';
               refreshHook();
             },
           },
-          [info.toggleText]
-        )
-      );
-    }
+          ['All ' + info.width + ' columns']
+        ),
+      ]
+    );
   }
+  const leftGroup = h(
+    'div',
+    { id: 'preview-note-left', 'data-testid': 'preview-note-left', class: 'preview-note-left' },
+    [skipToTable, renderColorLegend()]
+  );
   if (state.typeFilter) {
-    previewNote.appendChild(
+    leftGroup.appendChild(
       h('span', {
         id: 'type-filter',
         'data-testid': 'type-filter',
         text: typeFilterText(entry, state.typeFilter),
       })
     );
-    previewNote.appendChild(
+    leftGroup.appendChild(
       h('button', {
         id: 'type-filter-clear',
         'data-testid': 'type-filter-clear',
@@ -2019,7 +2016,7 @@ export function renderReviewStep(entry, refresh) {
       })
     );
   }
-  previewNote.appendChild(
+  leftGroup.appendChild(
     h('a', {
       id: 'coverage-link',
       'data-testid': 'coverage-link',
@@ -2032,6 +2029,15 @@ export function renderReviewStep(entry, refresh) {
       },
     })
   );
+  const viewFilters = h(
+    'div',
+    { id: 'view-filters', 'data-testid': 'view-filters', class: 'view-filters' },
+    [filterSeg, columnSeg].filter(Boolean)
+  );
+  const previewNote = h('div', { id: 'preview-note', 'data-testid': 'preview-note' }, [
+    leftGroup,
+    viewFilters,
+  ]);
   previewChildren.push(previewNote);
   if (isTable) previewChildren.push(renderTable(entry, onOpen));
   else previewChildren.push(renderDocument(entry, onOpen));

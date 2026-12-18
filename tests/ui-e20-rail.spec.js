@@ -297,9 +297,11 @@ test.describe('UI-E20 findings rail', () => {
 
     await page.getByTestId('view-clean').click();
     await page.evaluate(() => window.__pii.whenIdle());
+    await expect(page.getByTestId('column-filter')).toBeVisible();
     if ((await page.locator('#grid th[data-col="3"]').count()) === 0) {
       await page.getByTestId('show-all-columns').click();
     }
+    await expect(page.getByTestId('show-all-columns')).toHaveAttribute('aria-pressed', 'true');
     const cells = await page
       .locator('#grid td[data-col="3"]')
       .evaluateAll((els) => els.map((el) => el.textContent));

@@ -1869,7 +1869,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e44-card-optional.spec.js`, expect exit code 0; the test checks where the note lives before and after deciding, its text, the bordered buttons in both themes and the optional walk.
   - **If this fails, the user sees:** "2 more could be personal details" lost in the row of switches.
 
-- [ ] `UI-E45` | MEDIUM | Two matching view switches: rows and columns as side-by-side switches on the right under the card, the legend on the left, and the round's screenshots (branch: `phase/ui-e45`)
+- [x] `UI-E45` | MEDIUM | Two matching view switches: rows and columns as side-by-side switches on the right under the card, the legend on the left, and the round's screenshots (branch: `phase/ui-e45`)
 
   > Test: Load the customer list and confirm the legend sits on the left and two switches sit on the right under the card: All rows / Rows with personal details, and Columns with personal details / All 14 columns.
 

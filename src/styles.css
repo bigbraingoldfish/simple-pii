@@ -1935,3 +1935,19 @@ button.rail-chip { grid-template-columns: minmax(0, 1fr) auto; align-items: star
 .key-panel-actions #key-unlock { margin-top: 0; }
 .key-panel #key-status { margin: 0; color: var(--ink-2); font-size: 13px; }
 .key-panel #key-status.is-attn { color: var(--attn); }
+
+/* ---------- UI-E45: two matching view switches ---------- */
+#preview-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; box-sizing: border-box; min-height: 32px; margin: 0 0 8px; }
+#preview-note-left { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; row-gap: 2px; min-width: 0; }
+#view-filters { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; margin-left: auto; flex: 0 0 auto; }
+#view-filters .seg { flex: 0 0 auto; }
+@media (max-width: 1024px) {
+  #view-filters { flex: 0 0 100%; width: 100%; justify-content: flex-end; margin-left: 0; }
+}
+@media (max-width: 759.98px) {
+  #preview-note { flex-direction: column; align-items: stretch; gap: 8px 12px; }
+  #preview-note-left { width: 100%; }
+  #view-filters { flex-direction: column; align-items: stretch; width: 100%; gap: 12px; }
+  #view-filters .seg { display: flex; width: 100%; }
+  #view-filters .seg > button { flex: 1 1 0; justify-content: center; }
+}

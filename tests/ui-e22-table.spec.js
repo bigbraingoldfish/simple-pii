@@ -97,11 +97,14 @@ test('tickets show the finding columns and free text room at 1280 and 1440', asy
     'Description',
     'Agent',
   ]);
-  await expect(page.getByTestId('preview-note')).toContainText(
-    'Showing the 5 columns with personal details, plus Ticket ID.'
-  );
+  const columnFilter = page.getByTestId('column-filter');
+  await expect(columnFilter).toBeVisible();
+  await expect(columnFilter).toHaveAttribute('role', 'group');
+  await expect(columnFilter).toHaveAttribute('aria-label', 'Columns');
+  await expect(page.getByTestId('cols-personal')).toHaveText('Columns with personal details');
+  await expect(page.getByTestId('cols-personal')).toHaveAttribute('aria-pressed', 'true');
   const toggle = page.getByTestId('show-all-columns');
-  await expect(toggle).toHaveText('Show all 11 columns');
+  await expect(toggle).toHaveText('All 11 columns');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
   await toggle.click();
@@ -110,10 +113,9 @@ test('tickets show the finding columns and free text room at 1280 and 1440', asy
   for (const name of ['Created', 'Status', 'Subject', 'Order ID', 'Refund']) {
     expect(allHeaders.map((s) => s.trim())).toContain(name);
   }
-  await expect(page.getByTestId('show-all-columns')).toHaveText(
-    'Show only columns with personal details'
-  );
-  await page.getByTestId('show-all-columns').click();
+  await expect(page.getByTestId('show-all-columns')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('cols-personal')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('cols-personal').click();
   await expect(page.locator('#grid thead th')).toHaveCount(6);
 
   m = await tableGeometry(page);
@@ -150,13 +152,12 @@ test('customers show the finding columns and free text room at 1280 and 1440', a
     'date_of_birth',
     'notes',
   ]);
-  await expect(page.getByTestId('preview-note')).toContainText(
-    'Showing the 9 columns with personal details.'
-  );
+  await expect(page.getByTestId('column-filter')).toBeVisible();
   const toggle = page.getByTestId('show-all-columns');
-  await expect(toggle).toHaveText('Show all 14 columns');
+  await expect(toggle).toHaveText('All 14 columns');
   await toggle.click();
   await expect(page.locator('#grid thead th')).toHaveCount(14);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
   m = await tableGeometry(page);
   expect(m.wrapScrollWidth).toBeGreaterThan(m.wrapClientWidth);
@@ -181,11 +182,12 @@ test('one Tab stop, arrow rows, row detail and the chip roving path', async ({ b
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
   await loadSample(page, 'tickets');
 
-  await page.getByTestId('show-all-columns').focus();
+  await page.getByTestId('coverage-link').focus();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe(
-    'coverage-link'
+    'rows-all'
   );
+  await page.getByTestId('show-all-columns').focus();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe(
     'grid'
