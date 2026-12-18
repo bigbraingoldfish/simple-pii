@@ -1867,3 +1867,11 @@ html, body { max-width: 100%; }
   .restore-source { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #restore-key-link { margin-left: auto; }
 }
+
+/* ---------- UI-E37: wordmark header link, one-line rail rows ---------- */
+#app-name, #app-name:link, #app-name:visited, #app-name:hover, #app-name:active { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; text-decoration: none; }
+#app-name svg { flex: 0 0 auto; color: var(--tok); }
+#app-name:focus-visible { outline: 2px solid var(--tok); outline-offset: 2px; }
+button.rail-chip { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.rail-chip .rail-label { min-width: 0; white-space: normal; }
+.rail-chip .rail-meta { white-space: nowrap; color: var(--muted); text-align: right; }

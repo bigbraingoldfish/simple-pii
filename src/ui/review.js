@@ -342,18 +342,20 @@ function renderRailNumbers(entry, groups) {
       },
       [
         h('span', { class: 'rail-label', text: cat.label }),
-        ' ',
-        h('span', {
-          class: 'rail-count',
-          'data-testid': 'rail-count',
-          text: railCountText(dets, treatment),
-        }),
-        ', ',
-        h('span', {
-          class: 'rail-rule',
-          'data-testid': 'rail-rule',
-          text: RAIL_WORD[treatment] || treatment,
-        }),
+        h('span', { class: 'rail-meta' }, [
+          ' ',
+          h('span', {
+            class: 'rail-count',
+            'data-testid': 'rail-count',
+            text: railCountText(dets, treatment),
+          }),
+          ', ',
+          h('span', {
+            class: 'rail-rule',
+            'data-testid': 'rail-rule',
+            text: RAIL_WORD[treatment] || treatment,
+          }),
+        ]),
       ]
     );
     const children = [chip];
