@@ -69,6 +69,7 @@ test('Restore explains itself and the empty file list is honest', async ({ brows
     'Clean a file in this tab, or use a saved restore key.'
   );
   await expect(page.getByTestId('restore-source')).toBeHidden();
+  await expect(page.getByTestId('restore-key-link')).toBeVisible();
   await expect(page.getByTestId('restore-pick')).toBeVisible();
   expect(await page.locator('#screen-restore .btn-primary:visible').count()).toBe(1);
 
@@ -114,6 +115,7 @@ test('two files: Review names the active file', async ({ browser }) => {
   await page.getByTestId('nav-restore').click();
   await expect(page.getByTestId('restore-heading')).toHaveText('Put real values back');
   await expect(page.getByTestId('restore-source')).toContainText('placeholders from');
+  await expect(page.locator('#restore-source-bar #restore-key-link')).toBeVisible();
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();

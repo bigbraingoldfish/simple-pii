@@ -116,6 +116,8 @@ test('(a) a fresh tab says there is nowhere to restore from', async ({ browser }
     'Clean a file in this tab, or use a saved restore key.'
   );
   await expect(page.getByTestId('restore-source')).toBeHidden();
+  await expect(page.getByTestId('restore-key-link')).toBeVisible();
+  await expect(page.getByTestId('restore-results')).toBeHidden();
   await expect(page.getByTestId('restore-source-select')).toBeHidden();
   expect(await page.getByTestId('restore-run').count()).toBe(0);
   expect(await page.getByTestId('map-session').count()).toBe(0);
@@ -187,6 +189,9 @@ test('(b) a reply fills what it can and names what it cannot', async ({ browser 
   await expect(page.getByTestId('restore-mismatch')).toContainText(
     "Some placeholders don't belong to support-tickets.csv."
   );
+  const items = page.locator('[data-testid="restore-results"] > li');
+  await expect(items).toHaveCount(3);
+  await expect(items.first()).toHaveAttribute('data-testid', 'restore-mismatch');
   fs.mkdirSync(path.join(root, '.autodev/pipeline/visual-smoke'), { recursive: true });
   await page.screenshot({
     path: '.autodev/pipeline/visual-smoke/UI-E25-restore-loaded.png',

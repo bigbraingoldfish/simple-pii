@@ -196,6 +196,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   );
   expect(await page2.evaluate(async () => window.__pii.sources()[0].selected)).toBe(false);
   await expect(page2.getByTestId('restore-source')).toBeHidden();
+  await expect(page2.getByTestId('restore-key-link')).toBeVisible();
   await expect(page2.getByTestId('key-use')).toBeEnabled();
   await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
 
