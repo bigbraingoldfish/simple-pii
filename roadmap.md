@@ -1710,3 +1710,108 @@
   - **User-observable:** Emails and other long values wrap at natural points, so nothing in the table is split mid-word.
   - **How we'll check:** run `npx playwright test tests/ui-e39-word-breaks.spec.js`, expect exit code 0; the test measures every highlighted value in two samples at three widths for breaks inside a segment and saves the screenshot set.
   - **If this fails, the user sees:** `maria.gonzalez@ex` on one line and `ample.com` on the next.
+
+- [ ] `UI-E40` | CRITICAL | Key picker in place: the saved-key panel inside the source card on Put values back, one-step Unlock and use, clear states, never shown on other screens (branch: `phase/ui-e40`)
+
+  > Test: Save a restore key for the tickets sample, open Put values back in a new tab, open Use a saved restore key, choose the key, type the passphrase, press Unlock and use, and confirm the source line names the key and the panel closes.
+
+  **Entry Criteria:**
+  `UI-E39` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 6, Put values back: the key picker in place, states. The unlock panel and its backdrop are no longer children of `document.body`; the panel is inside the source card under `restore-source-bar`, keeps `data-testid="key-unlock-dialog"`, exists only inside `screen-restore`, and `restore-key-link` toggles it. It holds the sensitivity sentence, `key-choose` "Choose key file" with `key-file-name` (`No file chosen` until a file is picked), the hidden `key-file` input, `key-pass` with its label above it, `key-unlock` "Unlock and use" (enabled only with a file and a non-empty passphrase) and `key-panel-cancel` "Cancel" in one row, and `key-status`. `key-use` is removed. Pressing `key-unlock` or Enter in `key-pass` shows `Unlocking…`, then on success selects the key as the source, closes the panel, clears `key-pass`, focuses the answer box, and `restore-source` reads `Using restore key <file name>: <n> placeholders, saved <date>.`; on failure `key-status` shows the PRD's message in `--attn`, the file stays chosen, and for a wrong passphrase `key-pass` is cleared and focused. Leaving `#/restore`, `key-panel-cancel` and Escape in the panel close it and clear the passphrase. No part of the panel is wider than the source card at any width. `key-dialog` (save) shows the sensitivity sentence under its heading and `At least 12 characters.` under `key-pass-1` from the start. `tests/helpers/ui.js` gains `unlockKey(page, filePath, passphrase)`, and every earlier spec that clicks `key-use` or expects the panel outside `screen-restore` (including `tests/auth-e1-key.spec.js`, `tests/core-e11-roundtrip.spec.js`, `tests/core-e12-reading.spec.js`, `tests/core-e14-restore-sources.spec.js`, `tests/core-e9-reserve.spec.js`, `tests/ui-e25-restore.spec.js` and `tests/ui-e26-settings.spec.js`) uses it, with every assertion about decrypted entries, restored text and error codes kept. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e40-key-panel.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900 with downloads accepted, waits for `window.__pii.ready`, and fails on any console error. Loads customers, downloads the cleaned file, saves a restore key with passphrase `correct horse battery` and keeps the downloaded key path. In a fresh context opens `#/restore`, presses `restore-key-link`, and asserts `key-unlock-dialog` is visible, is a descendant of `screen-restore`, lies inside the source card's bounding box, and that `key-unlock` is disabled. Chooses the key file, asserts `key-file-name` shows its name, types a wrong passphrase, presses Enter, and asserts `key-status` reads `That passphrase doesn't unlock this key.` in `--attn` and `key-pass` is empty and focused. Types the right passphrase, presses `key-unlock`, and asserts the panel is hidden, `restore-source` reads `Using restore key <name>: 75 placeholders, saved <date>.` (customers has 75 placeholders), and the answer box is focused. Reopens the panel, goes to `#/files` then back to `#/restore`, and asserts the panel is closed and `key-pass` empty. Asserts no element with `data-testid="key-unlock-dialog"` exists on `#/` or `#/about`. Chooses a non-key JSON file and asserts `This isn't a restore key we can read.` Opens the save dialog and asserts the sensitivity sentence and `At least 12 characters.` Repeats the layout checks at 390x844 and in dark.
+
+  **Done Criteria:**
+  - [ ] Key panel inside the source card, only on Put values back
+  - [ ] One-step Unlock and use with clear success and failure states
+  - [ ] Sensitivity sentence in both key panels
+  - [ ] Earlier key specs updated through the shared helper
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Opening a saved key happens right in the card at the top of Put values back, in one step, and the card then says which key is in use.
+  - **How we'll check:** run `npx playwright test tests/ui-e40-key-panel.spec.js`, expect exit code 0; the test saves a key, unlocks it in a new tab with a wrong then right passphrase, checks placement, states, focus and that the panel never follows you to other screens.
+  - **If this fails, the user sees:** An unstyled panel stuck under the footer on every screen.
+
+- [ ] `UI-E41` | HIGH | Put values back always says what happened: a status line for no source, an empty box, text with no placeholders, and how many were put back (branch: `phase/ui-e41`)
+
+  > Test: Open Put values back with nothing cleaned and confirm it says to clean a file or use a key first; then clean a sample, paste text with no placeholders, and confirm it says none were found.
+
+  **Entry Criteria:**
+  `UI-E40` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 6, Put values back: always say what happened, states. `restore-stats` sits directly under the two panes, above `restore-results`, and is visible on `#/restore` in every state, with the four texts in the PRD table (the no-placeholders text and the `not recognised` part in `--attn`). `<found>` is the number of placeholder matches in the pasted text and `<filled>` the number put back, using the same counts the restore engine returns today. The copy toast on Put values back reads `Copied. This text holds real personal details.` Every earlier spec that asserts `restore-stats` is hidden or empty, or asserts the old `<n> filled` wording (including `tests/core-e13-restore-engine.spec.js`, `tests/core-e9-reserve.spec.js`, `tests/int-e2-e2e.spec.js`, `tests/int-e5-round.spec.js`, `tests/int-e6-polish.spec.js`, `tests/ui-e25-restore.spec.js` and `tests/ui-e6-restore.spec.js`), is updated with the same numbers, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e41-restore-status.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. On a fresh tab opens `#/restore` and asserts `restore-stats` is visible with the no-source text. Cleans tickets, opens `#/restore`, and asserts the empty-box text. Types `Thanks, all sorted.` and asserts the no-placeholders text in `--attn`. Types `Hi [NAME_1] and [NAME_2]` and asserts `2 of 2 placeholders put back.`; types `Hi [NAME_1] and [NAME_40]` and asserts `1 of 2 placeholders put back. 1 not recognised.` with the second sentence in `--attn`. Clicks `restore-copy` and asserts the toast text. Repeats the no-placeholders check at 390x844 and in dark.
+
+  **Done Criteria:**
+  - [ ] Status line visible in every state with the PRD texts
+  - [ ] Counts match the restore engine
+  - [ ] Copy toast names the risk
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Whatever is pasted, Put values back says right away whether it worked, how many values came back, or what to do first.
+  - **How we'll check:** run `npx playwright test tests/ui-e41-restore-status.spec.js`, expect exit code 0; the test walks through no source, an empty box, text without placeholders, a full and a partial restore, and the copy toast.
+  - **If this fails, the user sees:** A blank right pane and no idea whether anything happened.
+
+- [ ] `UI-E42` | HIGH | Kept means risk: values kept as written marked in red in the table, flagged in the rail without showing real values, counted beside Download, and named when copying (branch: `phase/ui-e42`)
+
+  > Test: Load the customer list, set Street address to Keep, and confirm the addresses get a red dotted underline, the rail row shows a kept-as-written badge without overflowing, and the bar above the data reads 12 kept as written.
+
+  **Entry Criteria:**
+  `UI-E41` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 6, Kept means risk, states. Every `hl` with `data-status` `ignored` or `kept` has `text-decoration: underline dotted 2px var(--attn)` and `title` `<type label>, kept as written`, in tables and documents, in both views; applied and pending styles are unchanged; the legend's third item reads `Kept as written` with a matching swatch. A People and contact details row under Keep shows `rail-kept` (`--attn`, warning icon, `kept as written`) in place of `rail-example` and never shows a real value; the kept part of its `rail-count` uses `--attn`; a Numbers and secrets row under Keep shows `rail-rule` `kept` in `--attn`; no rail row's bounding box extends beyond the rail and none wraps its count or badge (the label truncates with an ellipsis). A type kept because of remembered settings shows `kept as written (saved setting)` until a treatment is chosen for it in this tab. When `summarize().keptByYou` > 0, `kept-summary` (`btn-quiet`, `--attn`, `<k> kept as written`) follows `status-ready` in the status line, `status-ready` keeps its text, and pressing `kept-summary` selects the kept type, or opens `kept-list` with one `<type label> (<k>)` button per kept type when there are several. The Copy text toast reads `Cleaned text copied. Paste it into your AI tool.` with the detail `<k> details are kept as written.` when k > 0; the Saved panel's `were kept by you` part uses `--attn`. Every earlier spec that asserts the muted dotted underline for kept values, the old legend label or `rail-example` on a kept row (including `tests/ui-e30-colours.spec.js`, `tests/int-e6-polish.spec.js`, `tests/ui-e38-no-underline.spec.js` and `tests/ui-e20-rail.spec.js`) is updated, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e42-kept-risk.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error. Loads customers, calls `window.__pii.setTreatment('ADDRESS', 'keep')`, and in both views asserts every ADDRESS `hl` has a dotted 2 px underline in the resolved `--attn` and the `kept as written` title; asserts the Street address row shows `rail-kept`, has no `rail-example`, contains no address text from the file, and its bounding box lies within the rail at 1440, 1280 and 1024 (rail sheet); asserts `kept-summary` reads `12 kept as written` while `status-ready` still reads `Ready. <n> details changed.`; presses it and asserts the Street address type is selected. Marks one Person name value Not sensitive and asserts `kept-summary` reads `13 kept as written` and opens `kept-list` with two buttons. Clicks `copy-clean` and asserts the toast text and detail. Reloads with `localStorage['simple-pii:choices:v1']` remembering ADDRESS as keep and `remember` on, loads customers, and asserts the badge reads `kept as written (saved setting)`; chooses Placeholder then Keep in the rail and asserts the note is gone. Repeats the table-style checks in dark.
+
+  **Done Criteria:**
+  - [ ] Kept values marked in red in every view
+  - [ ] Rail flags kept types without real values or overflow, including saved settings
+  - [ ] Kept count beside Download, with a way to find them
+  - [ ] Copy toast and Saved panel name what's kept
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Anything going to the AI as written stands out in red, is counted next to Download, and can be found in one click.
+  - **How we'll check:** run `npx playwright test tests/ui-e42-kept-risk.spec.js`, expect exit code 0; the test keeps a type and a single value, checks the table, rail, status line, kept list, copy toast and the saved-setting note in both themes.
+  - **If this fails, the user sees:** Kept addresses that look as safe as everything else, and a rail row that spills out of its column.
+
+- [ ] `INT-E7` | HIGH | Ready to post: licence, release file with checksum, README screenshots, clean repository, and a final check of the whole round (branch: `phase/int-e7`)
+
+  > Test: Run npm run release and confirm release/simple-pii.html matches the built page and its SHA-256 is listed, the README's screenshots exist, and the whole test suite passes.
+
+  **Entry Criteria:**
+  `UI-E42` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 6, Ready to post, states. `LICENSE` holds the MIT licence with `Copyright (c) 2026 Simple PII contributors`. `package.json` has `release` and `screenshots` scripts; `npm run release` writes `release/simple-pii.html` byte-identical to `dist/index.html` and `release/SHA256SUMS.txt` with its SHA-256 and file name; `.gitignore` lists `release/`. `npm run screenshots` writes `docs/screenshots/workspace.png`, `docs/screenshots/put-values-back.png` and `docs/screenshots/home.png` as the PRD describes, and the three PNGs are committed. The probe scripts and `scripts/smoke-ui-e11.mjs` are removed when nothing references them. `README.md` is not reworded; every command, file and screenshot it names exists and every label it quotes (`Copy text`, `Download cleaned file`, `Put values back`, `About and safety`, `Try to send a test request`, `Remember my settings`, `Export team rules`) appears in the page. For every sample, in light and dark at 1440x900: Put values back with a saved key unlocks in one step and restores the text; kept values show the red dotted underline and `kept-summary`; the page makes no request other than the document and logs no console error. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/int-e7-ship.spec.js`: Runs `npm run release` with `child_process.execSync`, then asserts `release/simple-pii.html` equals `dist/index.html` byte for byte and `release/SHA256SUMS.txt` holds `<sha256 of the file>  simple-pii.html`. Asserts `LICENSE` contains `MIT License` and `Simple PII contributors`, the three screenshot files exist and are PNGs at least 1000 px wide, `package.json` has the two scripts, and `.gitignore` lists `release/`. Parses `README.md` and asserts each relative link and image path exists and each quoted label above is found in the built page's text. Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in fresh browser contexts, records every request and console message, fails on any request other than the page or any console error, and has one `test()` per sample and theme running the Exit Criteria flows so no test exceeds the configured timeout.
+
+  **Done Criteria:**
+  - [ ] MIT licence added
+  - [ ] Release file and checksum produced by one command
+  - [ ] README screenshots generated and committed
+  - [ ] Stray scripts removed
+  - [ ] README promises all true
+  - [ ] Round flows checked for every sample and theme, zero network requests
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Someone can download one file, check its fingerprint, double-click it, and get the tool the README describes.
+  - **How we'll check:** run `npx playwright test tests/int-e7-ship.spec.js`, expect exit code 0; the test builds the release, checks the checksum, licence, screenshots and README claims, and runs the round's flows on every sample in both themes.
+  - **If this fails, the user sees:** A README that promises a file, a licence or screenshots that aren't there.

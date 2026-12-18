@@ -1,87 +1,83 @@
 # Simple PII
 
-Simple PII is one self-contained offline HTML page that finds and replaces personal information in CSV, TSV, JSON, JSON Lines, and text files. It runs entirely in the browser tab and uploads nothing: there is no server code that receives data, no account, and no storage of your files.
+**Make a file safe to give to AI.** Simple PII finds names, emails, phone numbers, card numbers and other personal details in a file and swaps them for placeholders like `[NAME_1]`, right in your browser. You give the AI the cleaned copy, then paste its answer back in and the real values return.
 
-## Run
+It is one HTML file. There's nothing to install, no account, and it cannot connect to the internet.
 
-```
-npm install
-npm start
-```
+![Simple PII showing a support-ticket file with names and emails swapped for placeholders](docs/screenshots/workspace.png)
 
-`npm start` builds `dist/index.html` and serves it at http://localhost:4111/.
+## Use it
 
-The built `dist/index.html` can also be opened directly from disk (`file://`): all JavaScript, CSS, rules, the name lexicon, and the samples are inlined, and the page makes no network requests.
+1. Download `simple-pii.html` from the latest release.
+2. Double-click it. It opens in your browser (Chrome, Edge, Firefox or Safari) and works offline.
+3. Drop in a file, or try one of the four samples.
 
-## Clean a file
+That's all. No command line, no admin rights, and no browser extension, so it works on locked-down work laptops too.
 
-1. Open http://localhost:4111/ and drop in a file, paste text, or choose one of the four samples.
-2. Review the findings; choose how each type is changed.
-3. The bar above your data says whether anything needs a decision. If it does, press **Go to it** to open **Check these** and decide the uncertain findings.
-4. Press **Download cleaned file** in the bar to save the cleaned file. The Saved panel that follows also offers **Copy text**, JSON and Markdown report downloads, and **Save a restore key**.
+## How it works
 
-## Screens
+1. **Clean.** Drop in a CSV, TSV, JSON, JSON Lines or text file (up to 25 MB). Every personal detail it finds is already handled with a safe default. Anything it isn't sure about is shown in yellow for you to decide.
+2. **Give it to the AI.** Press **Copy text** to paste the cleaned version into your AI tool, or **Download cleaned file** to upload it. The same person gets the same placeholder everywhere in the file, so the AI can still follow who is who.
+3. **Put values back.** Paste the AI's answer into **Put values back** and each `[NAME_1]` turns back into the real name, in the same tab. To do this later or on another day, save an encrypted **restore key** after you download.
 
-- **Home (Start)**: the first screen, with a drop zone, Paste text, and four sample chips (Support tickets, Customer list, Email thread, Chat log) so a first-time visitor can try a realistic file in one click. When files are loaded, Home also shows a **Your files** section listing each loaded file with its kind, rows and status (`1 item needs you` or `Ready`), plus Open and Remove. The shield and **Simple PII** name in the header always return Home.
-- **Your files** (the **Review** workspace): the findings rail, the needs-you card for uncertain findings, decisions in context, the file switcher, and a Cleaned / Original / Side by side view switch above the data.
-- **Settings**: the cog opens the dialog with Appearance (Light, Dark and **Match my computer**; the choice is saved in `simple-pii:theme` only when you press an option, and never any data), Your settings, Team rules and Saved data.
-- **Saved**: the download panel after you download the cleaned file, with the report downloads, Copy text, and the restore key option.
-- **Put values back**: the restore screen with two live panes that swap placeholders for the real values, from the tab or from an encrypted restore key.
-- **About & safety**: what the tool checks and does not check, the work-use notice, and the offline check.
-- **Phone layout**: below these widths the workspace stacks into row cards, and the action bar sits at the bottom of the screen.
+| Colour | Meaning |
+|---|---|
+| Blue | Simple PII changed this |
+| Yellow | Needs a look from you |
+| Red dotted underline | Kept as written. It goes to the AI as it is |
 
-## Colours
+![Put values back, with the AI's answer on the left and the real values filled in on the right](docs/screenshots/put-values-back.png)
 
-One meaning per colour, in both themes:
+## What it finds
 
-- **Changed** (blue): Simple PII changed this value — the replacement chip in the Cleaned view and the original value in the Original view.
-- **Needs a look** (yellow): an undecided or optional value, shown with a dashed underline and a `?` after it.
-- **Kept as is** (plain text with a dotted underline): a value you marked not sensitive or under a Keep treatment.
-- A dashed outline around a value means it could not be filled back in (an unknown placeholder on Put values back).
+- **People and contact details:** names, email addresses, phone numbers, street addresses, ZIP and postcodes, dates of birth, IP addresses, personal web links, customer and account IDs, and any word you add yourself. These become placeholders.
+- **Numbers and secrets:** card numbers, card security codes and expiry dates, gift card numbers, PINs, IBANs, bank account, routing and sort code numbers, US Social Security and UK National Insurance numbers, and passwords or secret keys. These are masked (`**** 1111`) or removed, never swapped for placeholders.
+
+**What it doesn't check:** other national ID numbers (passports, driver's licences), health information, biometric data, anything inside images, PDFs or spreadsheet files (save them as CSV first), names and addresses in languages other than English, and details that identify someone only in combination, such as a job title, employer and city together. Finding nothing doesn't prove there's nothing sensitive. Always look before you share.
+
+## Privacy and security
+
+- **Nothing leaves the tab.** The page's Content Security Policy blocks every connection (`connect-src 'none'`, `default-src 'none'`). To check it yourself, open **About and safety** and press **Try to send a test request**: the browser refuses it. Or open your browser's Network tab and reload the page: only the page itself loads.
+- **Your data is never stored.** Files, findings and the list of swaps live only in the open tab and are gone when you close it. The page saves only your settings on this computer: the theme, and, unless you turn off "Remember my settings", how each type is treated and which columns you show.
+- **The restore key is encrypted** with AES-256-GCM, using a key derived from your passphrase with PBKDF2-SHA-256 (600,000 rounds). The passphrase must be at least 12 characters and is never saved. If you forget it, the key can't be opened.
+- **Know what's sensitive:**
+  - **Cleaned file:** safe to share, apart from anything marked kept as written.
+  - **Restore key:** holds the real values. Store it as carefully as the original file.
+  - **Restored text:** contains the real data again. Text you copy stays on your clipboard until you copy something else.
+- **No dependencies at runtime.** The page is plain JavaScript with fonts and samples built in. You can read every line of it.
 
 ## Before you use it at work
 
-### Before you start
+Simple PII lowers risk, but it can't promise to find everything. Check with your company's privacy, legal or security team before you share company or customer data with any AI tool, even after cleaning it. Simple PII is not legal advice.
 
-Simple PII helps you find and replace personal information before you share data with an AI tool. It lowers risk, but it cannot promise to find everything. Always check the result before you share it.
+To share how your team treats each type (for example, always remove dates of birth), use **Settings → Team rules → Export team rules** and send the file to your colleagues.
 
-Using it for work? Check with your company’s legal, privacy, or information security team before you share company or customer data with any AI tool, even after cleaning it. They can confirm that this tool, the way you use it, and the AI tool you plan to use meet your company’s policies and any contracts or laws that apply.
+## Check your download
 
-Simple PII is not legal advice and does not replace your company’s approval process.
-
-You will see this notice on your first visit and in every report. When it appears, choose "I understand" to continue.
-
-## What it does not check
-
-Simple PII lowers risk; it cannot promise to find everything. Finding nothing does not prove that nothing sensitive is there. It does not check:
-
-- Passport, driver’s license, and national ID numbers (other than US Social Security and UK National Insurance numbers)
-- Health and medical information
-- Biometric data
-- Anything inside images, scanned documents, PDFs, or spreadsheet files (save spreadsheets as CSV first)
-- Names and addresses written in languages other than English
-- Names written in lowercase or all capitals in free text, and uncommon names that appear without a greeting, title, or signature
-- Web links that point to a person without a profile path or the person’s name in the link, and email addresses disguised in other ways than “name at example dot com”
-- Details that identify someone only in combination, such as a job title, employer, and city together
-
-## Fonts
-
-The page uses **IBM Plex Sans** (weights 400, 500, and 600) for text and **IBM Plex Mono** (weights 400 and 500) for data, placeholders, and code. The font files live under `src/fonts/` (`ibm-plex-sans-latin-400-normal.woff2`, `ibm-plex-sans-latin-500-normal.woff2`, `ibm-plex-sans-latin-600-normal.woff2`, `ibm-plex-mono-latin-400-normal.woff2`, `ibm-plex-mono-latin-500-normal.woff2`). They are licensed under the **SIL Open Font License** (`OFL`); the full licence text ships as `src/fonts/OFL.txt`. The build inlines them as data URLs, so the page stays offline and makes no font requests.
-
-## Confirm it stays offline
-
-Open the **About & safety** page (`#/about`), find the **Check it yourself** section, and press **Try to send a test request**: the page deliberately tries a request that its Content Security Policy (`connect-src 'none'`) refuses, and the browser reports the block. You can also open your browser developer tools, switch to the Network tab, and reload the page: only the document itself is requested. Nothing is uploaded because the browser refuses every other connection.
-
-## Run the tests
+Each release lists the SHA-256 of `simple-pii.html`. Compare it with yours:
 
 ```
-npm test
-npx playwright test tests/int-e2-e2e.spec.js
-npx playwright test tests/int-e3-round.spec.js
-npx playwright test tests/int-e5-round.spec.js
-npx playwright test tests/int-e6-polish.spec.js
+Windows:  Get-FileHash simple-pii.html
+macOS:    shasum -a 256 simple-pii.html
+Linux:    sha256sum simple-pii.html
 ```
 
-The suite uses `@playwright/test` and expects the Chromium build it installs. Tests run against the local server started by `npm start`.
+## For developers
 
-Do not edit anything under `fixtures/` in a build phase — it ships with the project, and the owner updates it as one versioned change (rules 2026.12.2).
+```
+npm install
+npm start            # builds dist/index.html and serves it at http://localhost:4111/
+npm test             # the Playwright suite
+npm run release      # release/simple-pii.html and release/SHA256SUMS.txt
+npm run screenshots  # regenerates docs/screenshots/
+```
+
+The source is in `src/`: `engine/` finds and treats details, `ui/` draws the page. `scripts/build.mjs` inlines everything into one file and pins the page's script by hash in its Content Security Policy. Detection rules, the name list and the samples live in `fixtures/`.
+
+## How it was built
+
+Simple PII was built phase by phase by [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), an open-source multi-agent pipeline that plans, builds and reviews each phase against written tests, running on DeepSeek V4.1 Flash. Its spec, roadmap and reviews are in this repository (`prd.md`, `roadmap.md`, `audits/`).
+
+## Licence
+
+MIT, see `LICENSE`. The IBM Plex fonts are under the SIL Open Font License (`src/fonts/OFL.txt`).

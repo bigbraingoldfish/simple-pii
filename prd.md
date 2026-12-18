@@ -921,6 +921,70 @@ Where this section disagrees with an earlier section, this section wins; in part
 | RD5-2 | Changed values filled, never underlined | UI-E38 |
 | RD5-3 | No breaks inside a word in table cells, and the Round 5 screenshot set | UI-E39 |
 
+## Ship Round 6: keys in place, answers that talk back, kept means risk, ready to post
+
+Added 2026-12-18 after the owner used the Round 5 build to clean files and put values back, and after a code check of the restore key and of what it takes to publish.
+
+1. **The key picker is broken.** "Use a saved restore key instead" opens a panel that has no styles: it sits full width under the footer, its buttons are out of line, and it stays on every screen after you leave Put values back. Unlocking takes two buttons (Unlock, then Use this key), and nothing on the page says whether a key is loaded.
+2. **Put values back goes quiet.** When the pasted text holds no placeholders, or no file or key is loaded, nothing on the page says so.
+3. **Kept values look safe.** A type set to Keep, or a value marked Not sensitive, goes to the AI as written but looks almost like plain text. The rail row of a kept type shows the real value as its example and overflows the rail. Nothing near Copy or Download says how many details are being sent as written.
+4. **Not ready to post.** The README is written for the build, not for a person who wants to use the tool. There is no licence, no release file, no screenshots, and a few stray probe scripts at the top of the repository.
+
+Code check, for the record: the restore key uses AES-256-GCM with a 256-bit key from PBKDF2-SHA-256 at 600,000 rounds, a random 16-byte salt and 12-byte IV per key, the round count pinned on read, a 12-character minimum passphrase with a confirm field, and nothing about the key stored. The page's Content Security Policy is `default-src 'none'` with the script pinned by hash and `connect-src 'none'`, and only settings are kept in `localStorage`. These stay as they are. This round makes the key's sensitivity clear on screen instead.
+
+Where this section disagrees with an earlier section, this section wins. Cleaned output, reports, restore results, key file format, storage keys and network behaviour do not change.
+
+### Put values back: the key picker in place
+
+- The floating unlock panel and its backdrop are removed from `document.body`. The key picker is a panel inside the source card, under `restore-source-bar`, and exists only in `screen-restore`. It keeps `data-testid="key-unlock-dialog"` and `restore-key-link` opens and closes it.
+- The panel holds, in order: the sentence `A restore key holds the real values. Keep it as safe as the original file.`; `key-choose` "Choose key file" (`btn-secondary`; opens the hidden `key-file` input) with `key-file-name` beside it showing the chosen file name or `No file chosen`; the `key-pass` field with its label "Passphrase" above it; a row with `key-unlock` "Unlock and use" (`btn-primary`, enabled once a file is chosen and the passphrase is not empty) and `key-panel-cancel` "Cancel" (`btn-quiet`); and `key-status`.
+- Pressing `key-unlock` (or Enter in `key-pass`) shows `Unlocking…` in `key-status`, decrypts, and on success selects the key as the source, closes the panel, clears the passphrase field and moves focus to the answer box. `restore-source` then reads `Using restore key <file name>: <n> placeholders, saved <date>.` `key-use` is removed.
+- Failures stay in the panel, in `--attn`, and keep the file chosen: `That passphrase doesn't unlock this key.` (the passphrase field is cleared and focused), `This isn't a restore key we can read.` and `That file couldn't be read.`
+- Leaving `#/restore`, `key-panel-cancel` or Escape inside the panel closes it and clears the passphrase. The panel is laid out on the page grid: labels above fields, buttons in one row, nothing wider than the source card.
+- The save dialog (`key-dialog`) gains the same sensitivity sentence under its heading, and the hint `At least 12 characters.` under `key-pass-1` before anything is typed.
+
+### Put values back: always say what happened
+
+`restore-stats` sits directly under the two panes and is always visible on `#/restore`:
+
+| Situation | `restore-stats` reads |
+|---|---|
+| No file cleaned in this tab and no key | `Clean a file in this tab or use a saved restore key first. Then paste the AI's answer.` |
+| Source ready, answer box empty | `Paste the AI's answer. Placeholders like [NAME_1] turn back into real values.` |
+| Text pasted, no placeholders in it | `No placeholders found in this text. Paste the AI's answer that still has [NAME_1]-style placeholders.` in `--attn` |
+| Placeholders found | `<filled> of <found> placeholders put back.`, plus ` <k> not recognised.` in `--attn` when k > 0 |
+
+`restore-results` (normalised, unknown, mismatch) stays as Round 4 set it, under `restore-stats`. The copy toast on Put values back reads `Copied. This text holds real personal details.`
+
+### Kept means risk
+
+- A value kept as written (`data-status="ignored"`, or `data-status="kept"` under a Keep treatment) has `text-decoration: underline dotted 2px var(--attn)` and `title` `<type label>, kept as written`. Applied and pending styles do not change. The legend's third item reads `Kept as written` with a matching swatch.
+- A People and contact details row whose type is under Keep shows `rail-kept` (a small `--attn` badge with a warning icon reading `kept as written`) in place of `rail-example`, and never shows a real value in the rail. Its `rail-count` (`<n> found, <k> kept`) uses `--attn` for the kept part. A Numbers and secrets row under Keep shows `rail-rule` `kept` in `--attn`. No rail row grows wider than the rail: the label truncates with an ellipsis and the count and badge never wrap.
+- When a type is under Keep because of remembered settings (not chosen in this tab), its badge reads `kept as written (saved setting)`. Choosing a treatment for that type in this tab removes the note.
+- When `summarize().keptByYou` is above 0, `status-ready` keeps its text (`Ready. <changed> details changed.`) and is followed, as its sibling in the status line, by `kept-summary`, a `btn-quiet` button in `--attn` reading `<k> kept as written`. Pressing it selects that type in the rail when one type holds kept values; otherwise it opens `kept-list`, a small menu listing each type with kept values as `<type label> (<k>)` buttons that select that type.
+- The Copy text toast reads `Cleaned text copied. Paste it into your AI tool.` and, when kept values exist, has the detail `<k> details are kept as written.`. On the Saved panel the `were kept by you` part of the summary uses `--attn`.
+
+### Ready to post
+
+- `README.md` is the owner's text, committed with this round. Phases do not reword it; they only make what it promises true (the commands, screenshot files and licence it names).
+- `LICENSE` is the MIT licence, `Copyright (c) 2026 Simple PII contributors`.
+- `npm run release` builds and writes `release/simple-pii.html` (byte-identical to `dist/index.html`) and `release/SHA256SUMS.txt` (`<sha256>  simple-pii.html`). `release/` is ignored by git.
+- `npm run screenshots` uses `@playwright/test`'s Chromium to save, at 1440x900 in light: `docs/screenshots/workspace.png` (tickets sample, Cleaned view), `docs/screenshots/put-values-back.png` (tickets cleaned, then `Hi [NAME_1], thanks for your patience. We refunded the order and sent the receipt to [EMAIL_1].` pasted as the answer) and `docs/screenshots/home.png`. The PNGs are committed.
+- `probe-e31.mjs`, `probe2.mjs`, `probe3.mjs`, `probe4.mjs` and `scripts/smoke-ui-e11.mjs` are removed if nothing in `package.json`, `scripts/` or `tests/` uses them.
+
+### Rules for every phase in this round
+
+- Every change holds in light and dark, at 390, 1024, 1280 and 1440 px.
+- Specs from earlier rounds that click `key-use`, expect the unlock panel outside `screen-restore`, assert the old `restore-stats` silence, the kept underline colour or the old status text are updated in the phase that changes the behaviour, using `tests/helpers/ui.js` (add `unlockKey(page, filePath, passphrase)`). No assertion about detection, outputs, reports, restore results, key format, storage or network is weakened, and no spec is skipped or deleted.
+- No new runtime dependency and no new asset file in the page.
+
+| ID | Requirement | Phase |
+|---|---|---|
+| RD6-1 | Key picker in the source card, one-step unlock, clear states, never outside Put values back | UI-E40 |
+| RD6-2 | Put values back always says what happened | UI-E41 |
+| RD6-3 | Kept values marked as risk in the table, rail, status and copy | UI-E42 |
+| RD6-4 | Licence, release file with checksum, screenshots, clean repository, round check | INT-E7 |
+
 ## Revision History
 
 | Turn | Date | Change |
@@ -933,5 +997,6 @@ Where this section disagrees with an earlier section, this section wins; in part
 | 11 | 2026-12-15 | Redesign Round 3 added after three audits (first-time user, expert heuristics and accessibility, functional workflows) and a proofread: restore engine and sources, the language note, large-file actions, then fonts and tokens, controls, start screen, download from the workspace, layout, rail, decisions in context, table and document previews, Saved panel, Put values back, settings and dialogs, phone layout, and a round check against design references in `design/` (CORE-E13 to CORE-E16, UI-E15 to UI-E27, INT-E5) |
 | 12 | 2026-12-17 | Polish Round 4 added after the owner used the Round 3 build, a screen-by-screen check and a proofread against the code: Home and Your files, a proper settings cog with the theme moved into Settings, one meaning per colour, rail rows that find their type in tables and documents, readable tables, workspace leftovers, Put values back tidy-up, Home polish, and a round check (UI-E28 to UI-E36, INT-E6) |
 | 13 | 2026-12-18 | Polish Round 5 added after a check of the Round 4 build: the header link styled as the wordmark, one-line Numbers and secrets rows, changed values filled instead of underlined, and no breaks inside a word in table cells (UI-E37 to UI-E39) |
+| 14 | 2026-12-18 | Ship Round 6 added after the owner used Put values back and asked what it takes to post the tool: the key picker in place with one-step unlock, a restore status line that always speaks, kept values marked as risk, and a licence, release file, screenshots and owner-written README (UI-E40 to UI-E42, INT-E7) |
 
 > ✅ PRD CONVERSION-READY
