@@ -11,7 +11,7 @@ const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 const CHOICES_KEY = 'simple-pii:choices:v1';
 const NEW_TRUST =
-  'Your settings (never your data) are remembered on this computer. You can turn that off in Settings.';
+  'Runs in this browser tab. Nothing is uploaded. You check every change before you download.';
 
 async function openTestPage(browser, viewport = { width: 1440, height: 800 }) {
   const context = await browser.newContext({ viewport });
@@ -90,10 +90,15 @@ async function activeId(page) {
 test('remember off persists, blocks saving, and survives reload', async ({ browser }) => {
   const { context, page, expectClean } = await openTestPage(browser);
 
-  await expect(page.getByTestId('trust-strip').locator('li').nth(1)).toHaveText(NEW_TRUST);
+  await expect(page.getByTestId('trust-strip').locator('li')).toHaveCount(1);
+  await expect(page.getByTestId('trust-strip')).toHaveText(NEW_TRUST);
   await loadTickets(page);
 
   await page.getByTestId('settings-open').click();
+  await expect(page.getByTestId('settings-dialog')).toBeVisible();
+  await expect(page.getByTestId('settings-dialog')).toContainText(
+    'Your settings are remembered on this computer. Your data never is.'
+  );
   await expect(page.getByTestId('remember-toggle')).toBeChecked();
   await expect(page.locator('label[for="remember-toggle"]')).toHaveText(
     'Remember my settings on this computer'

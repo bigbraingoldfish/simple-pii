@@ -159,9 +159,7 @@ export function renderAddStep(handlersIn) {
     'ul',
     { id: 'trust-strip', 'data-testid': 'trust-strip' },
     [
-      h('li', { text: 'Runs in this browser tab. Nothing is uploaded.' }),
-      h('li', { text: 'Your settings (never your data) are remembered on this computer. You can turn that off in Settings.' }),
-      h('li', { text: 'You review every change before you export.' }),
+      h('li', { text: 'Runs in this browser tab. Nothing is uploaded. You check every change before you download.' }),
     ]
   );
 
@@ -313,20 +311,20 @@ function renderDemoCard() {
       h('div', { class: 'start-demo-card' }, [
         block('Your file', [
           'Hi, this is ',
-          h('mark', { text: 'Maria Gonzalez' }),
+          h('mark', { class: 'hl', 'data-status': 'applied' }, ['Maria Gonzalez']),
           '. Call me on ',
-          h('mark', { text: '(312) 555-0148' }),
-          ' about card ',
-          h('mark', { text: '4111 1111 1111 1111' }),
+          h('mark', { class: 'hl', 'data-status': 'applied' }, ['(312) 555-0148']),
+          ', about card ',
+          h('mark', { class: 'hl', 'data-status': 'applied' }, ['4111 1111 1111 1111']),
           '.',
         ]),
         block('What you give the AI', [
           'Hi, this is ',
-          h('code', { text: '[NAME_1]' }),
+          h('span', { class: 'out', 'data-status': 'applied' }, ['[NAME_1]']),
           '. Call me on ',
-          h('code', { text: '[PHONE_1]' }),
-          ' about card ',
-          h('code', { text: '**** 1111' }),
+          h('span', { class: 'out', 'data-status': 'applied' }, ['[PHONE_1]']),
+          ', about card ',
+          h('span', { class: 'out', 'data-status': 'applied' }, ['**** 1111']),
           '.',
         ]),
       ]),

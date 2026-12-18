@@ -310,6 +310,17 @@ body {
   font-size: 13px;
 }
 
+#trust-strip li {
+  margin: 0;
+}
+
+@media (min-width: 1280px) {
+  #trust-strip {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+
 #load-error,
 #load-note {
   margin: 8px 0 0;
@@ -1545,8 +1556,9 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--ink); }
 .start-demo-block + .start-demo-block { border-top: 1px solid var(--edge); }
 .start-demo-label { font-size: 13px; color: var(--muted); }
 .start-demo-text { font-size: 15px; }
-.start-demo-text mark { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); padding: 0 2px; border-radius: 3px; }
-.start-demo-text code, .start-demo-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+.start-demo-note code { font-family: var(--font-mono); font-size: 14px; }
+#demo-card .hl, #demo-card .out { white-space: nowrap; }
+#demo-card .out { font-size: 14px; }
 .start-demo-note { margin: 0; font-size: 14px; color: var(--ink-2); }
 .start-notice[hidden], .start-demo[hidden] { display: none; }
 @media (min-width: 1180px) {

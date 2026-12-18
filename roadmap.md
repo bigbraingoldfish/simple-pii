@@ -1584,7 +1584,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e35-restore-tidy.spec.js`, expect exit code 0; the test checks the key link on a fresh tab, the warning, the source line at two widths, and the results list.
   - **If this fails, the user sees:** The same warning twice and three red boxes for one answer.
 
-- [ ] `UI-E36` | MEDIUM | Home polish: the demo card in the new colours with clean spacing, and a one-line trust line (branch: `phase/ui-e36`)
+- [x] `UI-E36` | MEDIUM | Home polish: the demo card in the new colours with clean spacing, and a one-line trust line (branch: `phase/ui-e36`)
 
   > Test: Open Home and confirm the What you get back card shows blue-tinted values above and placeholder chips below, with no stray spaces before punctuation.
 
