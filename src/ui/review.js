@@ -241,57 +241,62 @@ function renderRailPeople(entry, groups) {
   section.appendChild(h('h3', { text: 'People and contact details' }));
   for (const cat of items) {
     const dets = groups.get(cat.type);
-    const open = openRailKey === cat.type;
+    const selected = state.typeFilter === cat.type;
+    const multi = cat.allowed.length > 1;
     const treatment = treatmentOf(cat.type, state.treatments, R);
     const example = dets.find((d) => d.status === 'applied') || dets[0];
-    const head = h(
-      'button',
-      {
-        type: 'button',
-        class: 'btn btn-quiet rail-type-head',
-        'data-testid': 'rail-type-head',
-        'aria-expanded': open ? 'true' : 'false',
-        'aria-controls': 'rail-type-body-' + cat.type,
-        onclick: () => {
-          openRailKey = openRailKey === cat.type ? null : cat.type;
-          refreshHook();
-        },
-      },
-      [
-        h('span', { class: 'rail-label', text: cat.label }),
-        h('span', { class: 'rail-count', 'data-testid': 'rail-count', text: railCountText(dets, treatment) }),
-        h('code', {
-          class: 'rail-example',
-          'data-testid': 'rail-example',
-          text: replacementFor(example, treatment, R),
-        }),
-      ]
-    );
-    const body = h(
-      'div',
-      {
-        'data-testid': 'rail-type-body',
-        id: 'rail-type-body-' + cat.type,
-        hidden: !open,
-      },
-      [
-        renderTreatmentSeg(cat.type, entry),
-        h('p', {
-          'data-testid': 'treatment-note',
-          class: 'treatment-note',
-          text: TREATMENT_NOTE[treatment],
-        }),
-      ]
-    );
+    const headAttrs = {
+      type: 'button',
+      class: 'btn btn-quiet rail-type-head',
+      'data-testid': 'rail-type-head',
+      'data-type': cat.type,
+      'aria-pressed': selected ? 'true' : 'false',
+      'aria-expanded': selected && multi ? 'true' : 'false',
+      onclick: () => selectRailType(cat.type),
+    };
+    if (multi) headAttrs['aria-controls'] = 'rail-type-body-' + cat.type;
+    const head = h('button', headAttrs, [
+      h('span', { class: 'rail-label', text: cat.label }),
+      h('span', {
+        class: 'rail-count',
+        'data-testid': 'rail-count',
+        text: railCountText(dets, treatment),
+      }),
+      h('code', {
+        class: 'rail-example',
+        'data-testid': 'rail-example',
+        text: replacementFor(example, treatment, R),
+      }),
+    ]);
+    const row = [head];
+    if (selected && multi) {
+      row.push(
+        h(
+          'div',
+          {
+            'data-testid': 'rail-type-body',
+            id: 'rail-type-body-' + cat.type,
+          },
+          [
+            renderTreatmentSeg(cat.type, entry),
+            h('p', {
+              'data-testid': 'treatment-note',
+              class: 'treatment-note',
+              text: TREATMENT_NOTE[treatment],
+            }),
+          ]
+        )
+      );
+    }
     section.appendChild(
       h(
         'div',
         {
           'data-testid': 'rail-type',
           'data-type': cat.type,
-          'data-open': open ? 'true' : 'false',
+          'data-open': selected ? 'true' : 'false',
         },
-        [head, body]
+        row
       )
     );
   }
@@ -317,52 +322,73 @@ function renderRailNumbers(entry, groups) {
   const list = h('div', { class: 'rail-number-list' });
   for (const cat of items) {
     const dets = groups.get(cat.type);
-    const open = openRailKey === cat.type;
+    const selected = state.typeFilter === cat.type;
     const treatment = treatmentOf(cat.type, state.treatments, R);
-    const chipContent = [
-      h('span', { class: 'rail-label', text: cat.label }),
-      ' ',
-      h('span', { class: 'rail-count', 'data-testid': 'rail-count', text: railCountText(dets, treatment) }),
-      ', ',
-      h('span', { class: 'rail-rule', 'data-testid': 'rail-rule', text: RAIL_WORD[treatment] || treatment }),
-    ];
-    const children = [];
-    if (cat.allowed.length > 1) {
-      children.push(
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn btn-quiet rail-chip',
-            'data-testid': 'rail-chip',
-            'data-type': cat.type,
-            'aria-expanded': open ? 'true' : 'false',
-            onclick: () => {
-              openRailKey = openRailKey === cat.type ? null : cat.type;
-              refreshHook();
-            },
-          },
-          chipContent
-        )
-      );
-      if (open) children.push(renderTreatmentSeg(cat.type, entry));
-    } else {
-      children.push(
-        h(
-          'span',
-          {
-            class: 'rail-chip is-static',
-            'data-testid': 'rail-chip',
-            'data-type': cat.type,
-          },
-          chipContent
-        )
-      );
+    const chip = h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn-quiet rail-chip',
+        'data-testid': 'rail-chip',
+        'data-type': cat.type,
+        'aria-pressed': selected ? 'true' : 'false',
+        onclick: () => selectRailType(cat.type),
+      },
+      [
+        h('span', { class: 'rail-label', text: cat.label }),
+        ' ',
+        h('span', {
+          class: 'rail-count',
+          'data-testid': 'rail-count',
+          text: railCountText(dets, treatment),
+        }),
+        ', ',
+        h('span', {
+          class: 'rail-rule',
+          'data-testid': 'rail-rule',
+          text: RAIL_WORD[treatment] || treatment,
+        }),
+      ]
+    );
+    const children = [chip];
+    if (selected && cat.allowed.length > 1) {
+      children.push(renderTreatmentSeg(cat.type, entry));
     }
     list.appendChild(h('div', { class: 'rail-number-item' }, children));
   }
   section.appendChild(list);
   return section;
+}
+
+function railIcon(kind) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('aria-hidden', 'true');
+  if (kind === 'columns') {
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('x', '3');
+    rect.setAttribute('y', '4');
+    rect.setAttribute('width', '18');
+    rect.setAttribute('height', '16');
+    rect.setAttribute('rx', '2');
+    svg.appendChild(rect);
+    for (const x of ['9', '15']) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', 'M' + x + ' 4v16');
+      svg.appendChild(path);
+    }
+  } else {
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M12 5v14M5 12h14');
+    svg.appendChild(path);
+  }
+  return svg;
 }
 
 function renderRailTools(entry) {
@@ -373,10 +399,10 @@ function renderRailTools(entry) {
         id: 'term-open',
         'data-testid': 'term-open',
         type: 'button',
-        class: 'btn btn-quiet',
+        class: 'btn btn-secondary btn-sm',
         onclick: () => openTermDialog(''),
       },
-      ['Add a word to always remove']
+      [railIcon('plus'), 'Add a word to always remove']
     ),
     h('p', {
       class: 'rail-hint',
@@ -391,12 +417,12 @@ function renderRailTools(entry) {
           id: 'columns-open',
           'data-testid': 'columns-open',
           type: 'button',
-          class: 'btn btn-quiet',
+          class: 'btn btn-secondary btn-sm',
           onclick: () => {
             openColumnsSheet();
           },
         },
-        ['Column settings']
+        [railIcon('columns'), 'Column settings']
       )
     );
   }
@@ -603,7 +629,7 @@ function appendSegments(td, value, dets, clean, onOpen = null, { table = false }
       const treatment = treatmentOf(d.type, state.treatments, R);
       if (treatment !== 'keep') {
         const chipAttrs = {
-          class: 'out',
+          class: 'out' + (state.typeFilter === d.type ? ' type-hit' : ''),
           'data-testid': 'out',
           'data-type': d.type,
           'data-status': 'applied',
@@ -633,13 +659,13 @@ function appendSegments(td, value, dets, clean, onOpen = null, { table = false }
       }
     }
     if (d.start >= d.end) continue;
-    td.appendChild(
-      makeMark(d, {
-        text: text.slice(d.start, d.end),
-        onOpen: onOpen || openHandler,
-        tabbable: !table,
-      })
-    );
+    const markEl = makeMark(d, {
+      text: text.slice(d.start, d.end),
+      onOpen: onOpen || openHandler,
+      tabbable: !table,
+    });
+    if (state.typeFilter === d.type) markEl.classList.add('type-hit');
+    td.appendChild(markEl);
     cursor = Math.max(cursor, d.end);
   }
   if (cursor < text.length) td.appendChild(document.createTextNode(text.slice(cursor)));
@@ -680,9 +706,32 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true } = 
 
 // ---------- Table preview (CSV / TSV) ----------
 
+// Rows holding a detection of one type (all statuses), memoised per detection
+// list so repeated renders on a large file stay cheap.
+function typeRows(entry, type) {
+  const dets = entry.detections || [];
+  if (!entry._typeRowsCache || entry._typeRowsCache.dets !== dets) {
+    entry._typeRowsCache = { dets, map: new Map() };
+  }
+  const cache = entry._typeRowsCache;
+  let rows = cache.map.get(type);
+  if (!rows) {
+    rows = new Set();
+    for (const d of dets) {
+      if (d.type === type && typeof d.row === 'number') rows.add(d.row);
+    }
+    cache.map.set(type, rows);
+  }
+  return rows;
+}
+
 function visibleRowNumbers(entry) {
   const shape = tableShape(entry.ds);
-  const numbers = shape.rows.map((_, i) => i + 1);
+  let numbers = shape.rows.map((_, i) => i + 1);
+  if (state.typeFilter) {
+    const allowed = typeRows(entry, state.typeFilter);
+    numbers = numbers.filter((n) => allowed.has(n));
+  }
   if (!state.filterChanged) return numbers;
   return numbers.filter((n) => entry.changedRows && entry.changedRows.has(n));
 }
@@ -1289,13 +1338,26 @@ function detIdNumber(det) {
 }
 
 let railOpen = false;
-let openRailKey = null;
+let pendingScrollToType = false;
+let closeRailIfSheet = null;
 let columnsSheetOpen = false;
 let lastRailFileId = null;
 let railEscapeHandler = null;
 let railOpener = null;
 let railMedia = null;
 let railMediaHandler = null;
+
+function selectRailType(type) {
+  if (state.typeFilter === type) {
+    state.typeFilter = null;
+  } else {
+    state.typeFilter = type;
+    state.page = 1;
+    pendingScrollToType = true;
+  }
+  if (closeRailIfSheet) closeRailIfSheet();
+  refreshHook();
+}
 
 function firstFocusable(container) {
   const els = container.querySelectorAll(
@@ -1317,7 +1379,7 @@ export function renderReviewStep(entry, refresh) {
   if (lastRailFileId !== entry.ds.id) {
     lastRailFileId = entry.ds.id;
     railOpen = false;
-    openRailKey = null;
+    state.typeFilter = null;
     columnsSheetOpen = false;
     optionalWalk = false;
     optionalSkippedFor = null;
@@ -1412,6 +1474,9 @@ export function renderReviewStep(entry, refresh) {
     else openRail();
   });
   railBackdrop.addEventListener('click', () => closeRail({ focusSummary: true }));
+  closeRailIfSheet = () => {
+    if (railOpen && railMedia && railMedia.matches) closeRail();
+  };
 
   if (railEscapeHandler) document.removeEventListener('keydown', railEscapeHandler);
   railEscapeHandler = (event) => {
@@ -1421,10 +1486,33 @@ export function renderReviewStep(entry, refresh) {
       return;
     }
     if (event.key !== 'Escape') return;
+    if (event.defaultPrevented) return;
     if (railOpen) {
       event.preventDefault();
       closeRail({ focusSummary: true });
+      return;
     }
+    const overlayOpen = Array.from(
+      document.querySelectorAll(
+        '[data-testid="det-popover"], #row-detail, #term-dialog, #paste-dialog, #columns-sheet, #check-panel, .overlay'
+      )
+    ).some(
+      (el) =>
+        !el.hidden &&
+        el.getClientRects().length > 0 &&
+        getComputedStyle(el).visibility !== 'hidden'
+    );
+    if (overlayOpen) return;
+    if (!state.typeFilter) return;
+    const active = document.activeElement;
+    const preview = document.getElementById('preview');
+    const inRail = Boolean(active && rail.contains(active));
+    const inPreview = Boolean(active && preview && preview.contains(active));
+    if (!inRail && !inPreview) return;
+    event.preventDefault();
+    state.typeFilter = null;
+    state.page = 1;
+    refreshHook();
   };
   document.addEventListener('keydown', railEscapeHandler);
 
@@ -1660,6 +1748,36 @@ export function renderReviewStep(entry, refresh) {
       );
     }
   }
+  if (isTable && state.typeFilter) {
+    const rowCount = typeRows(entry, state.typeFilter).size;
+    previewNote.appendChild(
+      h('span', {
+        id: 'type-filter',
+        'data-testid': 'type-filter',
+        text:
+          'Showing ' +
+          fmt(rowCount) +
+          ' ' +
+          (rowCount === 1 ? 'row' : 'rows') +
+          ' with ' +
+          typeLabel(state.typeFilter),
+      })
+    );
+    previewNote.appendChild(
+      h('button', {
+        id: 'type-filter-clear',
+        'data-testid': 'type-filter-clear',
+        type: 'button',
+        class: 'btn btn-quiet',
+        text: 'Show all rows',
+        onclick: () => {
+          state.typeFilter = null;
+          state.page = 1;
+          refreshHook();
+        },
+      })
+    );
+  }
   previewChildren.push(previewNote);
   if (isTable) previewChildren.push(renderTable(entry, onOpen));
   else previewChildren.push(renderDocument(entry, onOpen));
@@ -1684,6 +1802,13 @@ export function renderReviewStep(entry, refresh) {
   // on return, so the deferred callback runs against the connected DOM before
   // the next task (and before a user's next keypress can be lost to <body>).
   queueMicrotask(() => {
+    if (pendingScrollToType) {
+      pendingScrollToType = false;
+      if (state.typeFilter) {
+        const firstHit = document.querySelector('#grid .type-hit, #row-cards .type-hit');
+        if (firstHit) firstHit.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
+    }
     if (pendingFocus) {
       const token = pendingFocus;
       pendingFocus = null;

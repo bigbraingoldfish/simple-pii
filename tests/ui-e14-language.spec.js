@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openRailEntry } from './helpers/rail.js';
+import { openRailEntry, clearTypeFilter } from './helpers/rail.js';
 import { setTheme } from './helpers/ui.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -126,22 +126,30 @@ test('the kept line and summary labels read as sentences', async ({ browser }) =
   const effective = {};
   for (const row of report.types) {
     await openRailEntry(page, row.type);
-    const seg = page.locator('[data-testid="treatment-seg"][data-type="' + row.type + '"]');
-    if ((await seg.count()) > 0 && (await seg.isVisible())) {
-      effective[row.type] = await seg
-        .locator('[data-testid="treatment-opt"][aria-pressed="true"]')
-        .getAttribute('data-value');
-    } else {
-      const chipText = await page
-        .locator('[data-testid="rail-chip"][data-type="' + row.type + '"]')
-        .textContent();
+    await clearTypeFilter(page);
+    const chip = page.locator('[data-testid="rail-chip"][data-type="' + row.type + '"]');
+    if ((await chip.count()) > 0) {
+      // Numbers and secrets: the row text carries the treatment word.
+      const chipText = await chip.textContent();
       const word = chipText.split(',').pop().trim();
       effective[row.type] =
         { masked: 'mask', removed: 'remove', kept: 'keep', placeholder: 'placeholder' }[word] ||
         word;
+    } else {
+      // People and contact details: open the row and read the pressed option.
+      const head = page.locator(
+        '[data-testid="rail-type-head"][data-type="' + row.type + '"]'
+      );
+      if ((await head.count()) > 0) await head.click();
+      const seg = page.locator('[data-testid="treatment-seg"][data-type="' + row.type + '"]');
+      effective[row.type] = await seg
+        .locator('[data-testid="treatment-opt"][aria-pressed="true"]')
+        .getAttribute('data-value');
+      await clearTypeFilter(page);
     }
   }
   for (const row of report.types) expect(effective[row.type]).toBe(row.treatment);
+  await expect(page.getByTestId('type-filter')).toHaveCount(0);
 
   await shot(page, 'ui-e14-review-light.png');
 

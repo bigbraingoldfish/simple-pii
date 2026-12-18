@@ -1454,7 +1454,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e30-colours.spec.js`, expect exit code 0; the test reads every highlighted value's style against its status in both views and themes, uses Not sensitive anywhere and Keep, checks counts and Undo, and checks the restore colours.
   - **If this fails, the user sees:** A page that stays yellow after they answer it, and no way to tell what needs them.
 
-- [ ] `UI-E31` | HIGH | Find what you click in tables: rail rows that select and filter their type, the same row style for both groups, and real buttons for the rail tools (branch: `phase/ui-e31`)
+- [x] `UI-E31` | HIGH | Find what you click in tables: rail rows that select and filter their type, the same row style for both groups, and real buttons for the rail tools (branch: `phase/ui-e31`)
 
   > Test: Load the tickets sample, click Card number in the rail, and confirm only the rows with a card number show, each card value has a dark outline, and Show all rows brings the rest back.
 

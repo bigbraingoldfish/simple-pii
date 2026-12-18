@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { clearTypeFilter } from './helpers/rail.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const reference = JSON.parse(
@@ -127,7 +128,7 @@ test.describe('UI-E20 findings rail', () => {
     ).toBeVisible();
     await expect(
       page.locator('[data-testid="rail-type"][data-type="NAME"] [data-testid="rail-type-body"]')
-    ).not.toHaveAttribute('hidden', /.*/);
+    ).toHaveCount(1);
 
     await page
       .locator('[data-testid="rail-type"][data-type="EMAIL"] [data-testid="rail-type-head"]')
@@ -135,7 +136,11 @@ test.describe('UI-E20 findings rail', () => {
     await expect(page.locator('[data-testid="treatment-seg"]:visible')).toHaveCount(1);
     await expect(
       page.locator('[data-testid="rail-type"][data-type="NAME"] [data-testid="rail-type-body"]')
-    ).toHaveAttribute('hidden', /.*/);
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="rail-type-head"][data-type="NAME"]')
+    ).toHaveAttribute('aria-expanded', 'false');
+    await clearTypeFilter(page);
     problems();
     await context.close();
   });
@@ -175,6 +180,7 @@ test.describe('UI-E20 findings rail', () => {
       page.locator('[data-testid="rail-type"][data-type="NAME"] [data-testid="rail-example"]')
     ).toHaveText('M. G.');
 
+    await clearTypeFilter(page);
     const col3 = await page
       .locator('#grid td[data-col="3"]')
       .evaluateAll((els) => els.map((el) => el.textContent));
@@ -203,9 +209,7 @@ test.describe('UI-E20 findings rail', () => {
     await context.close();
   });
 
-  test('locked chips: SECRET is a static span, Card number offers Mask and Remove', async ({
-    browser,
-  }) => {
+  test('every Numbers and secrets row is a selectable button', async ({ browser }) => {
     const { context, page, problems } = await openPage(browser);
     await loadSample(page, 'tickets');
     const secret = page.locator('[data-testid="rail-chip"][data-type="SECRET"]');
@@ -213,18 +217,50 @@ test.describe('UI-E20 findings rail', () => {
     const secretInfo = await secret.evaluate((el) => ({
       tag: el.tagName,
       role: el.getAttribute('role'),
-      tabindex: el.getAttribute('tabindex'),
+      pressed: el.getAttribute('aria-pressed'),
+      staticClass: el.classList.contains('is-static'),
+      typeWrapper: Boolean(el.closest('[data-testid="rail-type"]')),
+      headId: Boolean(el.closest('#rail-type-head')),
+      label: el.querySelector('.rail-label') ? el.querySelector('.rail-label').textContent : null,
+      count: el.querySelector('[data-testid="rail-count"]')
+        ? el.querySelector('[data-testid="rail-count"]').textContent
+        : null,
+      rule: el.querySelector('[data-testid="rail-rule"]')
+        ? el.querySelector('[data-testid="rail-rule"]').textContent
+        : null,
     }));
-    expect(secretInfo).toEqual({ tag: 'SPAN', role: null, tabindex: null });
+    expect(secretInfo).toEqual({
+      tag: 'BUTTON',
+      role: null,
+      pressed: 'false',
+      staticClass: false,
+      typeWrapper: false,
+      headId: false,
+      label: 'Password or secret key',
+      count: '3 found',
+      rule: 'removed',
+    });
+
+    await secret.click();
+    await expect(secret).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('type-filter')).toHaveText(
+      'Showing 3 rows with Password or secret key'
+    );
+    await expect(page.locator('#grid tbody tr')).toHaveCount(3);
     await expect(
-      page.locator('#rail').getByRole('button', { name: /^Password or secret key/ })
+      page.locator('#rail [data-testid="treatment-seg"][data-type="SECRET"]')
     ).toHaveCount(0);
+    await page.getByTestId('type-filter-clear').click();
+    await page.evaluate(() => window.__pii.whenIdle());
+    await expect(page.locator('#grid tbody tr')).toHaveCount(24);
+    await expect(secret).toHaveAttribute('aria-pressed', 'false');
 
     const card = page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]');
     await expect(card).toHaveJSProperty('tagName', 'BUTTON');
-    await expect(card).toHaveAttribute('aria-expanded', 'false');
+    await expect(card).toHaveAttribute('aria-pressed', 'false');
     await card.click();
-    const cardSeg = page.locator('[data-testid="treatment-seg"][data-type="CARD_NUMBER"]');
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+    const cardSeg = page.locator('#rail [data-testid="treatment-seg"][data-type="CARD_NUMBER"]');
     await expect(cardSeg.locator('[data-testid="treatment-opt"]')).toHaveText([
       'Mask',
       'Remove',
@@ -239,6 +275,7 @@ test.describe('UI-E20 findings rail', () => {
     await expect(page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]')).toHaveText(
       'Card number 2 found, masked'
     );
+    await clearTypeFilter(page);
     problems();
     await context.close();
   });

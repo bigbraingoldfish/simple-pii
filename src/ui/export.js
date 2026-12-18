@@ -437,6 +437,29 @@ export function renderActionBar(
           type: 'button',
           class: 'btn btn-quiet',
           onclick: () => {
+            if (state.typeFilter) {
+              const visible = new Set();
+              for (const d of entry.detections || []) {
+                if (d.type === state.typeFilter && typeof d.row === 'number') visible.add(d.row);
+              }
+              if (state.filterChanged && entry.changedRows) {
+                for (const row of Array.from(visible)) {
+                  if (!entry.changedRows.has(row)) visible.delete(row);
+                }
+              }
+              const target = (entry.detections || []).find(
+                (d) =>
+                  d.status === 'pending' &&
+                  R.byType.get(d.type) &&
+                  R.byType.get(d.type).restricted === true
+              );
+              if (target && !(typeof target.row === 'number' && visible.has(target.row))) {
+                state.typeFilter = null;
+                state.page = 1;
+                if (typeof refresh === 'function') refresh();
+                else if (typeof currentBarRefresh === 'function') currentBarRefresh();
+              }
+            }
             const card = document.querySelector('[data-testid="needs-you"]');
             if (card) card.focus();
           },

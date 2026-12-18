@@ -800,6 +800,11 @@ body {
   font-family: var(--font-mono);
 }
 
+#grid .hl.type-hit, #grid .out.type-hit, #row-cards .hl.type-hit, #row-cards .out.type-hit {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 .doc .hl, .doc .out {
   white-space: nowrap;
 }
@@ -1641,21 +1646,18 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--ink); }
 .rail-group h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; color: var(--ink); }
 .rail-caption, .rail-hint { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 .rail-type { margin: 0 0 4px; }
-button.rail-type-head { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; width: 100%; height: auto; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
-button.rail-type-head:hover { background: var(--raised); }
-.rail-type[data-open="true"] { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 8px; }
-.rail-type[data-open="true"] button.rail-type-head { border: 0; background: transparent; }
+button.rail-type-head, button.rail-chip { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; width: 100%; height: auto; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+button.rail-type-head:hover, button.rail-chip:hover { background: var(--raised); }
+button.rail-type-head[aria-pressed="true"], button.rail-chip[aria-pressed="true"] { background: var(--raised); border-color: var(--edge); }
 .rail-label { font-weight: 500; }
 .rail-count { font-size: 13px; color: var(--muted); }
 .rail-example { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--tok-bg); color: var(--tok); white-space: nowrap; }
 .treatment-seg { display: inline-flex; margin: 8px 0 0; }
 .treatment-seg > button { height: 32px; padding: 0 10px; font-size: 13px; }
 .treatment-note { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
-.rail-number-list { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.rail-chip { display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
-button.rail-chip:hover { background: var(--raised); border-color: var(--edge); }
-button.rail-chip[aria-expanded="true"] { background: var(--raised); border-color: var(--edge); }
-.rail-chip.is-static { cursor: default; }
+.rail-number-list { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.rail-number-item { display: flex; flex-direction: column; }
+.rail-chip { font-size: 13px; }
 .rail-tools { margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 #columns-sheet.overlay { align-items: stretch; justify-content: flex-end; z-index: 70; }
 .sheet { position: relative; width: min(420px, 92vw); height: 100%; overflow: auto; background: var(--surface); border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 8px; }

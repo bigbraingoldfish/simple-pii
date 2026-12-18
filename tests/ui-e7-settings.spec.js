@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import {
   chooseTreatment,
   openRailEntry,
+  clearTypeFilter,
   openColumnsSheet,
   setColumnMode,
   closeColumnsSheet,
@@ -117,11 +118,13 @@ test('treatments and column modes survive a reload without storing any values', 
   ).toHaveValue('SKIP');
   await closeColumnsSheet(page);
   await openRailEntry(page, 'EMAIL');
+  await page.locator('[data-testid="rail-type-head"][data-type="EMAIL"]').click();
   await expect(
     page.locator(
       '[data-testid="treatment-seg"][data-type="EMAIL"] [data-testid="treatment-opt"][data-value="mask"][aria-pressed="true"]'
     )
   ).toHaveCount(1);
+  await clearTypeFilter(page);
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();
