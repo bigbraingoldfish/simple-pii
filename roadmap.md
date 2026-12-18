@@ -1762,7 +1762,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e41-restore-status.spec.js`, expect exit code 0; the test walks through no source, an empty box, text without placeholders, a full and a partial restore, and the copy toast.
   - **If this fails, the user sees:** A blank right pane and no idea whether anything happened.
 
-- [ ] `UI-E42` | HIGH | Kept means risk: values kept as written marked in red in the table, flagged in the rail without showing real values, counted beside Download, and named when copying (branch: `phase/ui-e42`)
+- [x] `UI-E42` | HIGH | Kept means risk: values kept as written marked in red in the table, flagged in the rail without showing real values, counted beside Download, and named when copying (branch: `phase/ui-e42`)
 
   > Test: Load the customer list, set Street address to Keep, and confirm the addresses get a red dotted underline, the rail row shows a kept-as-written badge without overflowing, and the bar above the data reads 12 kept as written.
 

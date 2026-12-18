@@ -1,6 +1,6 @@
 // Export step: summary of what will change, what stays, the before-you-share
 // box, the work reminder, the cleaned-file and report actions, and the toast.
-import { h, clear, trapFocusTab } from './dom.js';
+import { h, clear, trapFocusTab, fmt } from './dom.js';
 import { navigate } from './router.js';
 import {
   R,
@@ -20,6 +20,7 @@ import {
   selectSource,
   placeholderReminder,
   saveKeyNameFor,
+  selectType,
 } from './store.js';
 import { withUpdate } from './update.js';
 import { encryptKey } from '../engine/keyfile.js';
@@ -31,6 +32,7 @@ import {
   cleanName,
 } from '../engine/report.js';
 import { mimeFor, downloadBytes } from './download.js';
+import { treatmentOf } from '../engine/treat.js';
 import { mountToast, showToast, hideToast } from './toast.js';
 
 export { mimeFor, downloadBytes };
@@ -83,6 +85,7 @@ let menuOpen = false;
 let menuOpener = null;
 let detailsOpen = false;
 let docListenersInstalled = false;
+let keptListOpen = false;
 let currentBarRefresh = null;
 let currentPlace = null;
 const narrowQuery =
@@ -120,6 +123,41 @@ function closeMenu({ focusSwitcher = false } = {}) {
   }
 }
 
+function closeKeptList({ focusSummary = false } = {}) {
+  if (!keptListOpen) return;
+  keptListOpen = false;
+  const list = document.getElementById('kept-list');
+  const summary = document.getElementById('kept-summary');
+  if (list) list.hidden = true;
+  if (summary) {
+    summary.setAttribute('aria-expanded', 'false');
+    if (focusSummary) summary.focus();
+  }
+}
+
+function keptTypeCounts(entry) {
+  const counts = new Map();
+  for (const d of entry.detections || []) {
+    const kept =
+      d.status === 'ignored' ||
+      (d.status === 'applied' && treatmentOf(d.type, state.treatments, R) === 'keep');
+    if (kept) counts.set(d.type, (counts.get(d.type) || 0) + 1);
+  }
+  const out = [];
+  for (const cat of R.catalog) {
+    const count = counts.get(cat.type);
+    if (count) {
+      out.push({ type: cat.type, label: cat.label, count });
+      counts.delete(cat.type);
+    }
+  }
+  for (const [type, count] of counts) {
+    const cat = R.byType.get(type);
+    out.push({ type, label: (cat && cat.label) || type, count });
+  }
+  return out;
+}
+
 function installDocListeners() {
   if (docListenersInstalled) return;
   docListenersInstalled = true;
@@ -132,11 +170,24 @@ function installDocListeners() {
     if (event.key === 'Escape' && menuOpen) {
       event.preventDefault();
       closeMenu({ focusSwitcher: true });
+      return;
+    }
+    if (event.key === 'Escape' && keptListOpen) {
+      event.preventDefault();
+      closeKeptList({ focusSummary: true });
     }
   });
   document.addEventListener('pointerdown', (event) => {
-    if (!menuOpen) return;
     const target = event.target;
+    if (keptListOpen) {
+      if (
+        !(target instanceof Element) ||
+        (!target.closest('#kept-list') && !target.closest('#kept-summary'))
+      ) {
+        closeKeptList();
+      }
+    }
+    if (!menuOpen) return;
     if (target instanceof Element) {
       if (target.closest('#file-menu') || target.closest('#file-switcher')) return;
     }
@@ -158,6 +209,7 @@ export function renderActionBar(
   const gate = canExport(entry.detections, R);
   const summary = summarize(entry.detections, state.treatments, R);
   const n = gate.mustDecide;
+  keptListOpen = false;
   if (typeof refresh === 'function') currentBarRefresh = refresh;
   installDocListeners();
 
@@ -476,6 +528,66 @@ export function renderActionBar(
         text: 'Ready. ' + String(summary.changed) + ' details changed.',
       })
     );
+    if (summary.keptByYou > 0) {
+      const keptEntries = keptTypeCounts(entry);
+      const toggleKeptList = () => {
+        keptListOpen = !keptListOpen;
+        const list = document.getElementById('kept-list');
+        if (list) list.hidden = !keptListOpen;
+        const btn = document.getElementById('kept-summary');
+        if (btn) btn.setAttribute('aria-expanded', String(keptListOpen));
+      };
+      const keptSummaryAttrs = {
+        id: 'kept-summary',
+        'data-testid': 'kept-summary',
+        type: 'button',
+        class: 'btn btn-quiet kept-summary',
+        text: fmt(summary.keptByYou) + ' kept as written',
+        onclick: () => {
+          if (keptEntries.length === 1) {
+            selectType(keptEntries[0].type);
+            if (typeof currentBarRefresh === 'function') currentBarRefresh();
+          } else {
+            toggleKeptList();
+          }
+        },
+      };
+      if (keptEntries.length > 1) {
+        keptSummaryAttrs['aria-haspopup'] = 'menu';
+        keptSummaryAttrs['aria-expanded'] = 'false';
+        keptSummaryAttrs['aria-controls'] = 'kept-list';
+      }
+      statusLine.appendChild(h('button', keptSummaryAttrs));
+      if (keptEntries.length > 1) {
+        statusLine.appendChild(
+          h(
+            'div',
+            {
+              id: 'kept-list',
+              'data-testid': 'kept-list',
+              class: 'kept-list',
+              role: 'menu',
+              hidden: true,
+            },
+            keptEntries.map((keptEntry) =>
+              h('button', {
+                type: 'button',
+                class: 'btn btn-quiet kept-list-item',
+                'data-testid': 'kept-list-item',
+                'data-type': keptEntry.type,
+                role: 'menuitem',
+                text: keptEntry.label + ' (' + fmt(keptEntry.count) + ')',
+                onclick: () => {
+                  closeKeptList();
+                  selectType(keptEntry.type);
+                  if (typeof currentBarRefresh === 'function') currentBarRefresh();
+                },
+              })
+            )
+          )
+        );
+      }
+    }
   }
 
   downloadClean.addEventListener('click', () =>
@@ -497,9 +609,14 @@ export function renderActionBar(
     withGate(entry, async () => {
       const out = await exportCleaned();
       await copyText(out.text);
+      const kept = summarize(entry.detections, state.treatments, R).keptByYou || 0;
       const rem = copyToastShown ? null : placeholderReminder(entry);
       copyToastShown = true;
-      showToast('Cleaned text copied.', rem ? { detail: rem.sentence } : {});
+      const detail = kept > 0 ? kept + ' details are kept as written.' : rem ? rem.sentence : null;
+      showToast(
+        'Cleaned text copied. Paste it into your AI tool.',
+        detail ? { detail } : {}
+      );
     });
   });
 
@@ -603,10 +720,15 @@ export function renderDonePanel(entry, { onBack } = {}) {
     ' personal ' +
     (changed === 1 ? 'detail was' : 'details were') +
     ' changed';
-  if (left > 0) summaryText += ' and ' + left + (left === 1 ? ' was left as it was' : ' were left as they were');
-  if (kept > 0) summaryText += ' and ' + kept + (kept === 1 ? ' was kept by you' : ' were kept by you');
-  summaryText +=
+  let leftText = null;
+  if (left > 0) {
+    leftText = ' and ' + left + (left === 1 ? ' was left as it was' : ' were left as they were');
+  }
+  const suffixText =
     ". It's in your Downloads folder, ready to give to your AI tool.";
+  summaryText += (leftText || '') +
+    (kept > 0 ? ' and ' + kept + (kept === 1 ? ' was kept by you' : ' were kept by you') : '') +
+    suffixText;
 
   const reminder = placeholderReminder(entry);
 
@@ -808,11 +930,32 @@ export function renderDonePanel(entry, { onBack } = {}) {
         'data-testid': 'done-title',
         text: 'Saved ' + cleanName(entry.ds.name),
       }),
-      h('p', {
-        id: 'done-summary',
-        'data-testid': 'done-summary',
-        text: summaryText,
-      }),
+      (() => {
+        const p = h('p', {
+          id: 'done-summary',
+          'data-testid': 'done-summary',
+        });
+        p.appendChild(
+          document.createTextNode(
+            changed +
+              ' personal ' +
+              (changed === 1 ? 'detail was' : 'details were') +
+              ' changed'
+          )
+        );
+        if (leftText) p.appendChild(document.createTextNode(leftText));
+        if (kept > 0) {
+          p.appendChild(
+            h('span', {
+              class: 'done-summary-kept',
+              'data-testid': 'done-summary-kept',
+              text: ' and ' + kept + (kept === 1 ? ' was kept by you' : ' were kept by you'),
+            })
+          );
+        }
+        p.appendChild(document.createTextNode(suffixText));
+        return p;
+      })(),
       doneCheck,
       doneKey,
       h('div', { class: 'done-report-row' }, [

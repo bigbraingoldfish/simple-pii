@@ -111,6 +111,7 @@ export const state = {
   remember: true,
   chosenTreatments: {},
   savedColumns: {},
+  savedTreatmentTypes: new Set(),
   datasets: [],
   activeId: null,
   decisions: {},
@@ -123,6 +124,8 @@ export const state = {
   filterChanged: false,
   typeFilter: null,
   page: 1,
+  scrollToType: false,
+  openRailIfNarrow: false,
   headerOverride: {},
   restoreKeySaved: false,
   restoreSources: [],
@@ -142,6 +145,11 @@ function applyStoredChoices() {
   for (const [type, treatment] of Object.entries(stored.treatments)) {
     state.treatments[type] = treatment;
   }
+  state.savedTreatmentTypes = new Set(Object.keys(stored.treatments));
+}
+
+export function isSavedTreatment(type) {
+  return state.savedTreatmentTypes.has(type);
 }
 
 // Apply the choices stored on this computer before the first render.
@@ -505,6 +513,7 @@ export function setTreatment(type, treatment, opts = {}) {
   return runMutation(() => {
     state.treatments[type] = treatment;
     state.chosenTreatments[type] = treatment;
+    state.savedTreatmentTypes.delete(type);
     persistChoices();
     return 'all';
   }, opts).then((res) =>
@@ -585,6 +594,7 @@ export function captureSnapshot() {
     treatments: { ...state.treatments },
     chosenTreatments: { ...state.chosenTreatments },
     savedColumns: { ...state.savedColumns },
+    savedTreatmentTypes: new Set(state.savedTreatmentTypes),
     remember: state.remember,
     modes: copyModes(state.modes),
     decisions: { ...state.decisions },
@@ -631,6 +641,7 @@ export function restoreSnapshot(snap) {
   state.treatments = { ...snap.treatments };
   state.chosenTreatments = { ...snap.chosenTreatments };
   state.savedColumns = { ...snap.savedColumns };
+  state.savedTreatmentTypes = new Set(snap.savedTreatmentTypes || []);
   state.remember = snap.remember;
   state.modes = copyModes(snap.modes);
   state.decisions = { ...snap.decisions };
@@ -983,6 +994,7 @@ export function clearSavedData(opts = {}) {
     state.treatments = defaultTreatments();
     state.chosenTreatments = {};
     state.savedColumns = {};
+    state.savedTreatmentTypes = new Set();
     state.remember = false;
     state.modes = {};
     for (const entry of state.datasets) {
@@ -1263,6 +1275,14 @@ export async function buildReportFor(entry) {
   return { report, text: out.text, bytes: out.bytes };
 }
 
+export function selectType(type) {
+  state.typeFilter = type;
+  state.page = 1;
+  state.scrollToType = true;
+  state.openRailIfNarrow = true;
+  return type;
+}
+
 export function resetAll() {
   generation += 1;
   clearUndo();
@@ -1280,6 +1300,8 @@ export function resetAll() {
   state.filterChanged = false;
   state.typeFilter = null;
   state.page = 1;
+  state.scrollToType = false;
+  state.openRailIfNarrow = false;
   state.headerOverride = {};
   state.restoreKeySaved = false;
   state.restoreSources = [];

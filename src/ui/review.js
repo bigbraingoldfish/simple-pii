@@ -8,6 +8,7 @@ import {
   decideOn,
   undoInfo,
   undoLastChange,
+  isSavedTreatment,
 } from './store.js';
 import { canExport } from '../engine/report.js';
 import { tableShape, cellKey } from '../engine/scan.js';
@@ -212,10 +213,19 @@ async function changeTreatment(type, choice, entry) {
   );
 }
 
-function railCountText(dets, treatment) {
+function railCountNode(dets, treatment) {
   const n = dets.length;
   const k = treatment === 'keep' ? n : dets.filter((d) => d.status === 'ignored').length;
-  return fmt(n) + ' found' + (k > 0 ? ', ' + fmt(k) + ' kept' : '');
+  return h('span', { class: 'rail-count', 'data-testid': 'rail-count' }, [
+    fmt(n) + ' found',
+    k > 0
+      ? h('span', {
+          class: 'rail-count-kept',
+          'data-testid': 'rail-count-kept',
+          text: ', ' + fmt(k) + ' kept',
+        })
+      : null,
+  ]);
 }
 
 function renderColorLegend() {
@@ -230,7 +240,7 @@ function renderColorLegend() {
     ]),
     h('span', { class: 'legend-item' }, [
       h('span', { class: 'legend-swatch legend-kept', 'aria-hidden': 'true' }),
-      'Kept as is',
+      'Kept as written',
     ]),
   ]);
 }
@@ -263,16 +273,20 @@ function renderRailPeople(entry, groups) {
     if (multi) headAttrs['aria-controls'] = 'rail-type-body-' + cat.type;
     const head = h('button', headAttrs, [
       h('span', { class: 'rail-label', text: cat.label }),
-      h('span', {
-        class: 'rail-count',
-        'data-testid': 'rail-count',
-        text: railCountText(dets, treatment),
-      }),
-      h('code', {
-        class: 'rail-example',
-        'data-testid': 'rail-example',
-        text: replacementFor(example, treatment, R),
-      }),
+      railCountNode(dets, treatment),
+      treatment === 'keep'
+        ? h('span', { class: 'rail-kept', 'data-testid': 'rail-kept' }, [
+            railIcon('warning'),
+            h('span', {
+              class: 'rail-kept-text',
+              text: 'kept as written' + (isSavedTreatment(cat.type) ? ' (saved setting)' : ''),
+            }),
+          ])
+        : h('code', {
+            class: 'rail-example',
+            'data-testid': 'rail-example',
+            text: replacementFor(example, treatment, R),
+          }),
     ]);
     const row = [head];
     if (selected && multi) {
@@ -344,14 +358,10 @@ function renderRailNumbers(entry, groups) {
         h('span', { class: 'rail-label', text: cat.label }),
         h('span', { class: 'rail-meta' }, [
           ' ',
-          h('span', {
-            class: 'rail-count',
-            'data-testid': 'rail-count',
-            text: railCountText(dets, treatment),
-          }),
+          railCountNode(dets, treatment),
           ', ',
           h('span', {
-            class: 'rail-rule',
+            class: 'rail-rule' + (treatment === 'keep' ? ' is-kept' : ''),
             'data-testid': 'rail-rule',
             text: RAIL_WORD[treatment] || treatment,
           }),
@@ -371,13 +381,22 @@ function renderRailNumbers(entry, groups) {
 function railIcon(kind) {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('width', '16');
-  svg.setAttribute('height', '16');
+  svg.setAttribute('width', kind === 'warning' ? '14' : '16');
+  svg.setAttribute('height', kind === 'warning' ? '14' : '16');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
   svg.setAttribute('stroke-width', '1.75');
   svg.setAttribute('aria-hidden', 'true');
+  if (kind === 'warning') {
+    svg.setAttribute('class', 'rail-kept-icon');
+    for (const d of ['M12 3 22 20H2Z', 'M12 9v5', 'M12 17h.01']) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
   if (kind === 'columns') {
     const rect = document.createElementNS(NS, 'rect');
     rect.setAttribute('x', '3');
@@ -704,6 +723,7 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true, wbr
   const body = text == null ? String(det.value == null ? '' : det.value) : String(text);
   const status =
     treatmentOf(det.type, state.treatments, R) === 'keep' ? 'kept' : det.status;
+  const kept = status === 'ignored' || status === 'kept';
   let children = [body];
   if (wbr) {
     children = [];
@@ -731,7 +751,9 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true, wbr
       tabindex: tabbable ? '0' : '-1',
       role: 'button',
       'aria-label': typeLabel(det.type) + ', ' + confidenceLabel(det.confidence) + ' confidence',
-      title: (det.label || typeLabel(det.type)) + ' \u00b7 ' + det.confidence + ' confidence',
+      title: kept
+        ? typeLabel(det.type) + ', kept as written'
+        : (det.label || typeLabel(det.type)) + ' \u00b7 ' + det.confidence + ' confidence',
     },
     children
   );
@@ -1590,6 +1612,16 @@ export function renderReviewStep(entry, refresh) {
     gridRow = null;
     closeRowDetail({ focusGrid: false });
   }
+  if (state.scrollToType) {
+    state.scrollToType = false;
+    pendingScrollToType = true;
+  }
+  if (state.openRailIfNarrow) {
+    state.openRailIfNarrow = false;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1179.98px)').matches) {
+      railOpen = true;
+    }
+  }
 
   const body = h('div', { class: 'review-body' });
 
@@ -1614,7 +1646,7 @@ export function renderReviewStep(entry, refresh) {
       type: 'button',
       class: 'rail-summary',
       'aria-controls': 'rail',
-      'aria-expanded': 'false',
+      'aria-expanded': railOpen ? 'true' : 'false',
     },
     [
       fmt(total) +
