@@ -1685,7 +1685,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e38-no-underline.spec.js`, expect exit code 0; the test reads the computed style of every changed and restored value in both themes and confirms the other statuses are unchanged.
   - **If this fails, the user sees:** A table full of what look like blue links.
 
-- [ ] `UI-E39` | MEDIUM | No breaks inside a word in table cells: values break only after @, ., / or _ or at spaces, columns sized for it, and the Round 5 screenshot set (branch: `phase/ui-e39`)
+- [x] `UI-E39` | MEDIUM | No breaks inside a word in table cells: values break only after @, ., / or _ or at spaces, columns sized for it, and the Round 5 screenshot set (branch: `phase/ui-e39`)
 
   > Test: Load the tickets sample at 1280 wide, switch to Original, and confirm the requester emails break after the @ or a dot, never in the middle of a word.
 
