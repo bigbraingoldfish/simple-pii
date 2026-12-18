@@ -1,6 +1,6 @@
 // UI-E38 — changed values are filled, never underlined: applied highlights and
-// restored values use the same blue fill with no underline anywhere, while the
-// other statuses keep their round 4 styles.
+// restored values use the same blue fill with no underline anywhere; kept
+// values now use the --attn 2px dotted underline.
 import { test, expect } from '@playwright/test';
 import { setTheme } from './helpers/ui.js';
 
@@ -172,6 +172,7 @@ test('tickets grid: applied values filled with no underline, other statuses unch
           background: cs.backgroundColor,
           borderBottomStyle: cs.borderBottomStyle,
           borderBottomWidth: cs.borderBottomWidth,
+          borderBottomColor: cs.borderBottomColor,
           decoLine: cs.textDecorationLine,
         };
       };
@@ -189,6 +190,8 @@ test('tickets grid: applied values filled with no underline, other statuses unch
     expect(legend.attn.borderBottomStyle).toBe('dashed');
     expect(legend.kept.background).toBe('rgba(0, 0, 0, 0)');
     expect(legend.kept.borderBottomStyle).toBe('dotted');
+    expect(legend.kept.borderBottomWidth).toBe('2px');
+    expect(legend.kept.borderBottomColor).toBe(vars.attn);
   }
 
   // Mark a value not sensitive through the real UI and check the ignored style.
@@ -209,6 +212,7 @@ test('tickets grid: applied values filled with no underline, other statuses unch
           decoLine: cs.textDecorationLine,
           decoStyle: cs.textDecorationStyle,
           decoThickness: cs.textDecorationThickness,
+          decoColor: cs.textDecorationColor,
           borderBottomWidth: cs.borderBottomWidth,
         };
       }
@@ -219,7 +223,8 @@ test('tickets grid: applied values filled with no underline, other statuses unch
     expect(it.background).toBe('rgba(0, 0, 0, 0)');
     expect(it.decoLine).toBe('underline');
     expect(it.decoStyle).toBe('dotted');
-    expect(it.decoThickness).toBe('1px');
+    expect(it.decoThickness).toBe('2px');
+    expect(it.decoColor).toBe(vars.attn);
     expect(it.borderBottomWidth).toBe('0px');
   }
 

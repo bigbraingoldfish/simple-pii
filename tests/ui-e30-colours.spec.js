@@ -83,6 +83,7 @@ async function collectStyles(page, rootSelector) {
             decorationLine: cs.textDecorationLine,
             decorationStyle: cs.textDecorationStyle,
             decorationThickness: cs.textDecorationThickness,
+            decorationColor: cs.textDecorationColor,
             borderBottomStyle: cs.borderBottomStyle,
             borderBottomWidth: cs.borderBottomWidth,
             before: before.content,
@@ -128,7 +129,9 @@ function assertStyles({ tokens, items }, theme) {
       expect(it.color, `${it.status} ${it.id} colour`).toBe(it.parentColor);
       expect(it.decorationLine).toBe('underline');
       expect(it.decorationStyle).toBe('dotted');
-      expect(it.decorationThickness).toBe('1px');
+      expect(it.decorationThickness).toBe('2px');
+      expect(it.decorationColor, `${it.status} ${it.id} decoration colour`).toBe(tokens.attn);
+      expect(it.title.endsWith(', kept as written'), `${it.status} ${it.id} title`).toBe(true);
       expect(it.borderBottomWidth).toBe('0px');
       expect(it.after).toMatch(/^(none|normal)$/);
     }
@@ -177,7 +180,7 @@ test('colour encodes status in both views and themes, with a legend and no tags'
       (el) => el.textContent.trim()
     )
   );
-  expect(legend).toEqual(['Changed', 'Needs a look', 'Kept as is']);
+  expect(legend).toEqual(['Changed', 'Needs a look', 'Kept as written']);
 
   problems();
   await context.close();

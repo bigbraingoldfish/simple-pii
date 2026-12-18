@@ -188,6 +188,7 @@ async function collectStyles(page, rootSelector) {
             decorationLine: cs.textDecorationLine,
             decorationStyle: cs.textDecorationStyle,
             decorationThickness: cs.textDecorationThickness,
+            decorationColor: cs.textDecorationColor,
             borderBottomStyle: cs.borderBottomStyle,
             borderBottomWidth: cs.borderBottomWidth,
             borderBottomColor: cs.borderBottomColor,
@@ -237,7 +238,8 @@ function assertColourTable({ tokens, items }, theme) {
       expect(it.color, `${it.status} ${it.id} colour`).toBe(it.parentColor);
       expect(it.decorationLine).toBe('underline');
       expect(it.decorationStyle).toBe('dotted');
-      expect(it.decorationThickness).toBe('1px');
+      expect(it.decorationThickness).toBe('2px');
+      expect(it.decorationColor, `${it.status} ${it.id} decoration colour`).toBe(tokens.attn);
       expect(it.borderBottomWidth).toBe('0px');
       expect(it.after).toMatch(/^(none|normal)$/);
     }
@@ -457,7 +459,7 @@ for (const [key, fileName, unit] of SAMPLES) {
           const legend = page.getByTestId('color-legend');
           await expect(legend).toBeVisible();
           const legendText = await legend.textContent();
-          for (const word of ['Changed', 'Needs a look', 'Kept as is']) {
+          for (const word of ['Changed', 'Needs a look', 'Kept as written']) {
             expect(legendText, `${key} legend ${word}`).toContain(word);
           }
           await showView(page, 'original');

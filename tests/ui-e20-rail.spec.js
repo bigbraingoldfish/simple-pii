@@ -350,4 +350,37 @@ test.describe('UI-E20 findings rail', () => {
     problems();
     await context.close();
   });
+
+  test('a kept type shows the kept badge, not an example', async ({ browser }) => {
+    const { context, page, problems } = await openPage(browser);
+    await loadSample(page, 'tickets');
+    await page.evaluate(async () => {
+      await window.__pii.setTreatment('NAME', 'keep');
+      await window.__pii.whenIdle();
+    });
+    const row = page.locator('[data-testid="rail-type"][data-type="NAME"]');
+    await expect(row.locator('[data-testid="rail-kept"]')).toBeVisible();
+    await expect(row.locator('[data-testid="rail-kept"]')).toHaveText('kept as written');
+    await expect(row.locator('[data-testid="rail-example"]')).toHaveCount(0);
+    await expect(row.locator('[data-testid="rail-count"]')).toHaveText('62 found, 62 kept');
+    const keptColor = await row.evaluate((el) => {
+      const probe = document.createElement('span');
+      document.body.appendChild(probe);
+      probe.style.color = 'var(--attn)';
+      const attn = getComputedStyle(probe).color;
+      probe.remove();
+      const kept = el.querySelector('.rail-count-kept');
+      return { attn, kept: kept ? getComputedStyle(kept).color : null };
+    });
+    expect(keptColor.kept).toBe(keptColor.attn);
+
+    await page.evaluate(async () => {
+      await window.__pii.setTreatment('NAME', 'placeholder');
+      await window.__pii.whenIdle();
+    });
+    await expect(row.locator('[data-testid="rail-kept"]')).toHaveCount(0);
+    await expect(row.locator('[data-testid="rail-example"]')).toHaveText('[NAME_1]');
+    problems();
+    await context.close();
+  });
 });
