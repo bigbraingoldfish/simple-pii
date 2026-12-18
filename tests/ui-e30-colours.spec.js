@@ -113,9 +113,8 @@ function assertStyles({ tokens, items }, theme) {
     if (it.status === 'applied') {
       expect(it.background, `applied ${it.id} bg`).toBe(tokens.tokBg);
       expect(it.color, `applied ${it.id} colour`).toBe(tokens.tok);
-      expect(it.decorationLine).toBe('underline');
-      expect(it.decorationStyle).toBe('solid');
-      expect(it.decorationThickness).toBe('2px');
+      expect(it.decorationLine, 'applied ' + it.id + ' has no underline').toBe('none');
+      expect(it.borderBottomStyle, 'applied ' + it.id + ' bottom border').toBe('none');
       expect(it.after).toMatch(/^(none|normal)$/);
     } else if (it.status === 'pending') {
       expect(it.background, `pending ${it.id} bg`).toBe(tokens.mark);
@@ -259,7 +258,7 @@ test('Not sensitive anywhere, Keep, and kept counts in the rail', async ({ brows
   expect(appliedNames.length).toBeGreaterThan(0);
   for (const it of appliedNames) {
     expect(it.background).toBe(restored.tokens.tokBg);
-    expect(it.decorationStyle).toBe('solid');
+    expect(it.decorationLine).toBe('none');
   }
   expect(nameApplied.every((it) => it.status === 'applied' || it.status === 'pending')).toBe(true);
 

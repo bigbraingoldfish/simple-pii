@@ -221,9 +221,8 @@ function assertColourTable({ tokens, items }, theme) {
       expect(it.background, `applied ${it.id} bg`).toBe(tokens.tokBg);
       expect(it.color, `applied ${it.id} colour`).toBe(tokens.tok);
       expect(it.ariaLabel, `applied ${it.id} aria-label`).toContain(label);
-      expect(it.decorationLine).toBe('underline');
-      expect(it.decorationStyle).toBe('solid');
-      expect(it.decorationThickness).toBe('2px');
+      expect(it.decorationLine, 'applied ' + it.id + ' has no underline').toBe('none');
+      expect(it.borderBottomStyle, 'applied ' + it.id + ' bottom border').toBe('none');
       expect(it.after).toMatch(/^(none|normal)$/);
     } else if (it.status === 'pending') {
       expect(it.background, `pending ${it.id} bg`).toBe(tokens.mark);
@@ -605,9 +604,7 @@ for (const viewport of [
               background: cs.backgroundColor,
               color: cs.color,
               decorationLine: cs.textDecorationLine,
-              decorationStyle: cs.textDecorationStyle,
-              decorationThickness: cs.textDecorationThickness,
-              decorationColor: cs.textDecorationColor,
+              borderBottomStyle: cs.borderBottomStyle,
             };
           });
           const left = Array.from(output.querySelectorAll('.restore-left-as-is')).map((el) => {
@@ -628,10 +625,8 @@ for (const viewport of [
         for (const mark of restoreStyles.marks) {
           expect(mark.background).toBe(restoreStyles.tokens.tokBg);
           expect(mark.color).toBe(restoreStyles.tokens.tok);
-          expect(mark.decorationLine).toBe('underline');
-          expect(mark.decorationStyle).toBe('solid');
-          expect(mark.decorationThickness).toBe('2px');
-          expect(mark.decorationColor).toBe(restoreStyles.tokens.tok);
+          expect(mark.decorationLine).toBe('none');
+          expect(mark.borderBottomStyle).toBe('none');
         }
         expect(restoreStyles.marked, 'no --mark fill in restore output').toEqual([]);
         expect(restoreStyles.left.length).toBeGreaterThan(0);

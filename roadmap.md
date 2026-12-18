@@ -1659,7 +1659,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e37-wordmark-rows.spec.js`, expect exit code 0; the test checks the wordmark's style in both themes and the structure and line alignment of every Numbers and secrets row at three widths.
   - **If this fails, the user sees:** A blue underlined logo and rows that end in a stray comma.
 
-- [ ] `UI-E38` | HIGH | Changed values filled, never underlined: applied and restored values use a blue fill with no underline everywhere (branch: `phase/ui-e38`)
+- [x] `UI-E38` | HIGH | Changed values filled, never underlined: applied and restored values use a blue fill with no underline everywhere (branch: `phase/ui-e38`)
 
   > Test: Load the tickets sample, switch to Original, and confirm changed values show a light blue fill with no underline, so none of them look like links.
 
