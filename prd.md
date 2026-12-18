@@ -985,6 +985,53 @@ Where this section disagrees with an earlier section, this section wins. Cleaned
 | RD6-3 | Kept values marked as risk in the table, rail, status and copy | UI-E42 |
 | RD6-4 | Licence, release file with checksum, screenshots, clean repository, round check | INT-E7 |
 
+## Polish Round 7: confirm before sending real values, one place for what needs a look, two matching view switches
+
+Added 2026-12-18 after the owner used the Round 6 build.
+
+1. **Kept values can leave without a pause.** Round 6 counts kept values beside Download, but Download and Copy text go ahead without asking. The owner wants a confirm step that names what is going to the AI as written.
+2. **The optional items sit in the wrong place.** "2 more could be personal details, like Dallas. Check 2 like this" sits in the row of switches under the needs-you card, so it reads as part of the toolbar and is easy to miss once the card says "All decided". It belongs in the card. The card's Undo also has no border in light mode.
+3. **Two switches that work differently.** Rows use a two-option switch ("All rows" / "Rows with personal details"); columns use a sentence plus a text button ("Showing the 9 columns with personal details. Show all 14 columns"). Both should be switches, side by side, on the right under the card. The colour legend stays on the left.
+
+Where this section disagrees with an earlier section, this section wins. Cleaned output, reports, restore results, storage keys and network behaviour do not change.
+
+### Confirm before sending real values
+
+- When `summarize().keptByYou` is above 0 and the person presses `download-clean` or `copy-clean` (in the action bar or `mobile-bar`), the export waits and `kept-confirm` opens: an `overlay` with `role="dialog"`, `aria-modal="true"` and `aria-labelledby` on its heading, styled like `key-dialog`.
+- Heading `kept-confirm-title`: `Send <k> details as written?` (`Send 1 detail as written?` when k is 1). Under it: `These go to the AI exactly as they are in your file.` Then `kept-confirm-list`, one item per type with kept values, in rail order: `<type label> (<k>)`, then up to three of that type's kept values in the order they appear in the file, separated by commas, and `and <m> more` when there are more. Values are shown in full; nothing leaves the page.
+- Buttons in one row: `kept-confirm-go` (`btn-primary`) reading `Download anyway` or `Copy anyway`, `kept-confirm-review` "Review kept details" (`btn-secondary`), and `kept-confirm-cancel` "Cancel" (`btn-quiet`). Focus starts on `kept-confirm-cancel`. Escape or a click on the backdrop cancels. Focus stays inside the dialog while it is open and returns to the pressed button when it closes.
+- `kept-confirm-go` runs the export exactly as before (same file, same toast). `kept-confirm-review` closes the dialog and does what `kept-summary` does. Cancel exports nothing.
+- The dialog asks once per kept set: after the person confirms for a file, it does not open again for that file in this tab until the set of kept values changes (a value or type is kept or un-kept). With no kept values it never opens.
+- Must-decide items still block the export first, as today; the dialog opens only when the export is otherwise allowed.
+
+### Optional items in the needs-you card
+
+- `optional-note` and `check-optional` move from `preview-note` into the `needs-you` card. They no longer appear in `preview-note`.
+- While must-decide items remain, the card ends with `optional-note` in `--muted`: `Also: <n> more could be personal details, like <value>. You can check them after this.` with no button.
+- When every must-decide item is decided, the card shows `needs-you-done` "All decided. Your file is ready." and under it `optional-note` in `--ink` with an info icon: `<n> more could be personal details, like <value>. They're left as they are unless you check them.` Its action row holds `check-optional` "Check <n> like this" (`btn-secondary btn-sm`) and, when available, `decide-undo`.
+- When a file never had must-decide items but has optional ones, the card appears with `needs-you-done` reading `Nothing needs you. Your file is ready.` and the same note and button.
+- `check-optional` starts the optional walk as today. When the optional items are all checked or skipped, the note and button go.
+- `decide-undo` becomes `btn-secondary btn-sm`: a full border in light and dark.
+
+### Two matching view switches
+
+- `preview-note` has two groups. Left: `skip-to-table`, `color-legend`, then `type-filter` and `type-filter-clear` when a type is selected, then `coverage-link`. Right: `view-filters`, right-aligned so its right edge lines up with the right edge of the `needs-you` card (and of `preview`), holding the row switch then the column switch with 12 px between them.
+- The row switch is `filter-changed` as today.
+- The column switch is `column-filter`, a `seg` with `role="group"` and `aria-label="Columns"`, shown only for tables with columns that hold no personal details: `cols-personal` "Columns with personal details" (pressed by default) and `show-all-columns` "All <n> columns" (`aria-pressed` true when every column shows). Pressing the option that is already pressed does nothing. `column-line` and the old text button are removed.
+- Below 1024 px `view-filters` wraps under the legend and stays right-aligned; below 760 px both switches go full width, stacked.
+
+### Rules for every phase in this round
+
+- Every change holds in light and dark, at 390, 1024, 1280 and 1440 px.
+- Specs from earlier rounds that download or copy with kept values, look for `optional-note` or `check-optional` in `preview-note`, assert the Undo style, or use the old column text button are updated in the phase that changes the behaviour, using `tests/helpers/ui.js` (add `confirmKept(page)`, which presses `kept-confirm-go` if the dialog is open). No assertion about detection, outputs, reports, restore results, storage or network is weakened, and no spec is skipped or deleted.
+- No new dependency and no new asset file.
+
+| ID | Requirement | Phase |
+|---|---|---|
+| RD7-1 | Confirm dialog naming kept values before Download or Copy, once per kept set | UI-E43 |
+| RD7-2 | Optional items and their button in the needs-you card; bordered Undo | UI-E44 |
+| RD7-3 | Row and column switches side by side on the right, legend on the left, and the round's screenshots | UI-E45 |
+
 ## Revision History
 
 | Turn | Date | Change |
@@ -998,5 +1045,6 @@ Where this section disagrees with an earlier section, this section wins. Cleaned
 | 12 | 2026-12-17 | Polish Round 4 added after the owner used the Round 3 build, a screen-by-screen check and a proofread against the code: Home and Your files, a proper settings cog with the theme moved into Settings, one meaning per colour, rail rows that find their type in tables and documents, readable tables, workspace leftovers, Put values back tidy-up, Home polish, and a round check (UI-E28 to UI-E36, INT-E6) |
 | 13 | 2026-12-18 | Polish Round 5 added after a check of the Round 4 build: the header link styled as the wordmark, one-line Numbers and secrets rows, changed values filled instead of underlined, and no breaks inside a word in table cells (UI-E37 to UI-E39) |
 | 14 | 2026-12-18 | Ship Round 6 added after the owner used Put values back and asked what it takes to post the tool: the key picker in place with one-step unlock, a restore status line that always speaks, kept values marked as risk, and a licence, release file, screenshots and owner-written README (UI-E40 to UI-E42, INT-E7) |
+| 15 | 2026-12-18 | Polish Round 7 added after the owner used the Round 6 build: a confirm dialog naming kept values before Download or Copy, optional items moved into the needs-you card with a bordered Undo, and matching row and column switches (UI-E43 to UI-E45) |
 
 > ✅ PRD CONVERSION-READY

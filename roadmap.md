@@ -1815,3 +1815,82 @@
   - **User-observable:** Someone can download one file, check its fingerprint, double-click it, and get the tool the README describes.
   - **How we'll check:** run `npx playwright test tests/int-e7-ship.spec.js`, expect exit code 0; the test builds the release, checks the checksum, licence, screenshots and README claims, and runs the round's flows on every sample in both themes.
   - **If this fails, the user sees:** A README that promises a file, a licence or screenshots that aren't there.
+
+- [ ] `UI-E43` | CRITICAL | Confirm before sending real values: a dialog that names every kept value before Download or Copy goes ahead, asked once per kept set (branch: `phase/ui-e43`)
+
+  > Test: Load the customer list, set Street address to Keep, press Download cleaned file, and confirm a dialog asks "Send 12 details as written?", lists three addresses and 9 more, and downloads only after Download anyway.
+
+  **Entry Criteria:**
+  `INT-E7` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 7, Confirm before sending real values, states. With `summarize().keptByYou` > 0, pressing `download-clean` or `copy-clean` (action bar or `mobile-bar`) opens `kept-confirm` (`overlay`, `role="dialog"`, `aria-modal="true"`, labelled by `kept-confirm-title`) instead of exporting. The heading reads `Send <k> details as written?` (singular for 1); `kept-confirm-list` has one item per type with kept values in rail order reading `<type label> (<k>)` followed by up to three kept values in file order and `and <m> more` when more remain. `kept-confirm-go` reads `Download anyway` or `Copy anyway` and runs the same export and toast as before; `kept-confirm-review` closes the dialog and acts like `kept-summary`; `kept-confirm-cancel`, Escape and a backdrop click export nothing. Focus starts on `kept-confirm-cancel`, is trapped while open and returns to the pressed button. After a confirm the dialog does not open again for that file in this tab until its set of kept values changes. With no kept values the dialog never opens, and must-decide items still block first. `tests/helpers/ui.js` gains `confirmKept(page)`, and every earlier spec that downloads or copies with kept values (including `tests/core-e11-roundtrip.spec.js`, `tests/int-e3-round.spec.js`, `tests/int-e4-leak.spec.js`, `tests/int-e7-ship.spec.js`, `tests/ui-e14-language.spec.js`, `tests/ui-e21-decisions.spec.js`, `tests/ui-e24-saved.spec.js`, `tests/ui-e26-settings.spec.js`, `tests/ui-e27-phone.spec.js`, `tests/ui-e34-leftovers.spec.js`, `tests/ui-e42-kept-risk.spec.js` and `tests/ui-e5-export.spec.js`) calls it after the click, with every assertion about the exported bytes, file names and toasts kept. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e43-kept-confirm.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900 with downloads accepted, waits for `window.__pii.ready`, and fails on any console error. Loads customers with nothing kept, presses `download-clean`, and asserts a download starts and no `kept-confirm` appears. Calls `window.__pii.setTreatment('ADDRESS', 'keep')`, presses `download-clean`, and asserts no download within 1 s, `kept-confirm` visible with `Send 12 details as written?`, one list item starting `Street address (12)` that contains `12 Lake Shore Drive` and ends `and 9 more`, and focus on `kept-confirm-cancel`. Presses Escape and asserts no download. Presses `download-clean` again, then `kept-confirm-go`, and asserts the download's bytes equal `window.__pii.output().text`. Presses `download-clean` a third time and asserts it downloads with no dialog. Marks one Person name Not sensitive, presses `copy-clean`, and asserts the dialog reads `Send 13 details as written?`, lists Street address and Person name, and its go button reads `Copy anyway`; presses `kept-confirm-review` and asserts the dialog closes and `kept-list` opens. Loads tickets and asserts the must-decide block still comes first. At 390x844 presses the download button in `mobile-bar` and asserts the dialog fits the viewport. Repeats the dialog checks in dark.
+
+  **Done Criteria:**
+  - [ ] Dialog before Download and Copy whenever values are kept
+  - [ ] Lists each kept type with real examples and a count
+  - [ ] Go, Review and Cancel behave as specified, focus handled
+  - [ ] Asked once per kept set
+  - [ ] Earlier export specs updated through the helper
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Before anything goes to the AI as written, the person sees exactly which real values are included and has to say yes.
+  - **How we'll check:** run `npx playwright test tests/ui-e43-kept-confirm.spec.js`, expect exit code 0; the test exports with and without kept values, checks the dialog's text, buttons, focus and once-per-set rule, and checks the phone bar and dark theme.
+  - **If this fails, the user sees:** Real addresses downloaded without a second look.
+
+- [ ] `UI-E44` | HIGH | Optional items in the needs-you card: the "could be personal details" note and its button live in the card, with a bordered Undo (branch: `phase/ui-e44`)
+
+  > Test: Load the tickets sample, decide the card number, and confirm the card says All decided with "2 more could be personal details, like Dallas" and a bordered Check 2 like this button inside it.
+
+  **Entry Criteria:**
+  `UI-E43` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 7, Optional items in the needs-you card, states. `optional-note` and `check-optional` are descendants of `needs-you` and never of `preview-note`. While must-decide items remain, the card ends with the muted `Also: <n> more could be personal details, like <value>. You can check them after this.` and no `check-optional`. When all are decided, `needs-you-done` reads `All decided. Your file is ready.`, followed by `optional-note` (`--ink`, info icon) reading `<n> more could be personal details, like <value>. They're left as they are unless you check them.`, and an action row with `check-optional` "Check <n> like this" (`btn-secondary btn-sm`) and, when available, `decide-undo`. A file with optional items and no must-decide items shows the card with `Nothing needs you. Your file is ready.` and the same note and button. `check-optional` starts the optional walk as today, and the note goes once the optional items are checked or skipped. `decide-undo` is `btn-secondary btn-sm` with a visible full border in light and dark. Every earlier spec that finds `optional-note` or `check-optional` in `preview-note` or asserts the old note text or Undo style (including `tests/ui-e4-check.spec.js`, `tests/ui-e21-decisions.spec.js`, `tests/int-e2-e2e.spec.js`, `tests/int-e3-round.spec.js` and `tests/int-e5-round.spec.js`) is updated, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e44-card-optional.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error. Loads tickets and asserts `optional-note` is inside `needs-you`, reads `Also: 2 more could be personal details, like Dallas. You can check them after this.`, and no `check-optional` exists; asserts `preview-note` contains no `optional-note`. Presses `decide-change`, then asserts `needs-you-done`, the new note text, and `check-optional` reading `Check 2 like this` with a computed border width of at least 1 px and a border colour different from the card background, in light and dark; asserts `decide-undo` has a visible border in light and dark. Presses `check-optional` and asserts the optional walk starts on Dallas; decides both and asserts the note and button are gone. Calls `window.__pii.loadText('note.txt', 'Meet me in Dallas tomorrow.\n')` (one optional item, no must-decide items) and asserts the card shows `Nothing needs you. Your file is ready.`, the note `1 more could be personal details, like Dallas. They're left as they are unless you check them.` and `Check 1 like this`.
+
+  **Done Criteria:**
+  - [ ] Optional note and button inside the card, never in the toolbar
+  - [ ] Muted note while decisions remain, full note and button when done
+  - [ ] Card shown for optional-only files
+  - [ ] Bordered Undo and Check buttons in both themes
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Everything that needs or might need a look lives in one card at the top, softer once the must-decide items are done.
+  - **How we'll check:** run `npx playwright test tests/ui-e44-card-optional.spec.js`, expect exit code 0; the test checks where the note lives before and after deciding, its text, the bordered buttons in both themes and the optional walk.
+  - **If this fails, the user sees:** "2 more could be personal details" lost in the row of switches.
+
+- [ ] `UI-E45` | MEDIUM | Two matching view switches: rows and columns as side-by-side switches on the right under the card, the legend on the left, and the round's screenshots (branch: `phase/ui-e45`)
+
+  > Test: Load the customer list and confirm the legend sits on the left and two switches sit on the right under the card: All rows / Rows with personal details, and Columns with personal details / All 14 columns.
+
+  **Entry Criteria:**
+  `UI-E44` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 7, Two matching view switches, states. `preview-note` has a left group (`skip-to-table`, `color-legend`, the type filter when a type is selected, `coverage-link`) and a right group `view-filters` holding `filter-changed` then `column-filter` with 12 px between them; at 1280 px and wider the right edge of `view-filters` is within 2 px of the right edge of `needs-you` (when shown) and of `preview`. `column-filter` is a `seg` (`role="group"`, `aria-label="Columns"`), shown only for tables with columns that hold no personal details, with `cols-personal` "Columns with personal details" (pressed by default) and `show-all-columns` "All <n> columns" (`aria-pressed` true when every column shows); pressing the pressed option does nothing. `column-line` and the old text button are removed. Below 1024 px `view-filters` wraps under the legend, right-aligned; below 760 px both switches are full width and stacked. Every earlier spec that uses the old column text or toggles `show-all-columns` twice (including `tests/ui-e22-table.spec.js`, `tests/ui-e11-table.spec.js` and `tests/ui-e20-rail.spec.js`) is updated. Screenshots of the workspace for tickets (card with the optional note) and customers (both switches), and of `kept-confirm`, at 1440x900 in light and dark, are saved to `test-results/round7/`. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e45-switches.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. Loads customers at 1440x900 and asserts `color-legend` is in the left group, `filter-changed` and `column-filter` are in `view-filters` in that order with a 12 px gap (±2), and the right edge of `view-filters` is within 2 px of `preview`'s right edge; asserts `cols-personal` pressed and the grid shows 9 columns; presses `show-all-columns` and asserts 14 columns and `aria-pressed="true"`; presses it again and asserts still 14; presses `cols-personal` and asserts 9. Loads tickets, asserts the right edge of `view-filters` is within 2 px of `needs-you`'s right edge. At 1024x768 asserts `view-filters` sits below the legend and stays right-aligned; at 390x844 asserts both switches are full width and stacked with no sideways page scroll. Loads the email sample and asserts no `column-filter`. Saves the screenshot set in the Exit Criteria and asserts each file exists.
+
+  **Done Criteria:**
+  - [ ] Legend left, both switches right under the card
+  - [ ] Column view as a two-option switch matching the row switch
+  - [ ] Layout holds at 1024 and 390 px
+  - [ ] Round 7 screenshot set saved
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Rows and columns are filtered the same way, with two matching switches in one place.
+  - **How we'll check:** run `npx playwright test tests/ui-e45-switches.spec.js`, expect exit code 0; the test checks the layout and alignment at three widths, the column switch's behaviour, and saves the screenshot set.
+  - **If this fails, the user sees:** A switch for rows and a sentence with a link for columns, scattered across the row.
