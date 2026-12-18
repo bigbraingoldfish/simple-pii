@@ -96,12 +96,8 @@ test('Add step shows the drop zone, samples, and trust strip without network use
   }
 
   const trust = page.getByTestId('trust-strip').locator('li');
-  await expect(trust).toHaveCount(3);
-  expect(await trust.allTextContents()).toEqual([
-    'Runs in this browser tab. Nothing is uploaded.',
-    "Your settings (never your data) are remembered on this computer. You can turn that off in Settings.",
-    'You review every change before you export.',
-  ]);
+  await expect(trust).toHaveCount(1);
+  await expect(trust).toHaveText('Runs in this browser tab. Nothing is uploaded. You check every change before you download.');
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);

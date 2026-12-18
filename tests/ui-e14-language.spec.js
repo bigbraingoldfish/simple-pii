@@ -66,8 +66,8 @@ async function openPlainPage(browser, viewport = { width: 1440, height: 800 }) {
 test('the page uses plain language and no stale copy', async ({ browser }) => {
   const { context, page, consoleErrors, pageErrors } = await openTestPage(browser);
 
-  await expect(page.getByTestId('trust-strip')).toContainText(
-    "Your settings (never your data) are remembered on this computer. You can turn that off in Settings."
+  await expect(page.getByTestId('trust-strip')).toHaveText(
+    'Runs in this browser tab. Nothing is uploaded. You check every change before you download.'
   );
 
   await shot(page, 'ui-e14-add-light.png');

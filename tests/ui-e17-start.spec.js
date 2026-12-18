@@ -59,10 +59,9 @@ test('start screen layout on first visit at 1280x720', async ({ browser }) => {
   await expect(page.getByTestId('paste-open')).toHaveText('Paste text instead');
 
   const trust = page.getByTestId('trust-strip').locator('li');
+  await expect(trust).toHaveCount(1);
   expect(await trust.allTextContents()).toEqual([
-    'Runs in this browser tab. Nothing is uploaded.',
-    "Your settings (never your data) are remembered on this computer. You can turn that off in Settings.",
-    'You review every change before you export.',
+    'Runs in this browser tab. Nothing is uploaded. You check every change before you download.',
   ]);
 
   for (const sel of ['#start-headline', '#dropzone', ...CHIPS.map((c) => `[data-testid="${c}"]`)]) {
