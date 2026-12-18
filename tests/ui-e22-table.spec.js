@@ -184,6 +184,10 @@ test('one Tab stop, arrow rows, row detail and the chip roving path', async ({ b
   await page.getByTestId('show-all-columns').focus();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe(
+    'coverage-link'
+  );
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe(
     'grid'
   );
   const tabStops = await page.evaluate(() => ({

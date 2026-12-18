@@ -231,7 +231,9 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   await page.evaluate(async () =>
     window.__pii.loadText('f.csv', 'id,note\n1,hello\n2,call 312-555-0148\n3,fine\n')
   );
-  await page.getByTestId('filter-changed').check();
+  await page.getByTestId('rows-changed').click();
+  await expect(page.getByTestId('rows-changed')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('rows-all')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#grid tbody tr')).toHaveCount(1);
 
   // (6) Paging through 120 rows

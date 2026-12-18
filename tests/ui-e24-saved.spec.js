@@ -241,6 +241,16 @@ test('the first copy shows the key reminder', async ({ browser }) => {
   await expect(toast).toContainText(
     'This tab remembers what [NAME_1] stands for, and 69 more, until you close it.'
   );
+  {
+    const toastBox = await toast.boundingBox();
+    const barBox = await page.getByTestId('action-bar').boundingBox();
+    const overlaps =
+      toastBox.x < barBox.x + barBox.width &&
+      barBox.x < toastBox.x + toastBox.width &&
+      toastBox.y < barBox.y + barBox.height &&
+      barBox.y < toastBox.y + toastBox.height;
+    expect(overlaps).toBe(false);
+  }
 
   await page.getByTestId('copy-clean').click();
   await expect(toast).toContainText('Cleaned text copied.');

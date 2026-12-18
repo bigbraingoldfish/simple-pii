@@ -238,6 +238,15 @@ test('only the most recent change is undoable', async ({ browser }) => {
   await expect(page.getByTestId('status-blocked')).toBeVisible();
   expect(await page.evaluate(() => window.__pii.treatments().NAME)).toBe('mask');
 
+  await page.getByTestId('decide-keep').click();
+  await page.evaluate(() => window.__pii.whenIdle());
+  await expect(page.getByTestId('decide-undo')).toBeVisible();
+  await page.locator('[data-testid="hl"]').first().click();
+  await page.getByTestId('det-ignore').click();
+  await page.evaluate(() => window.__pii.whenIdle());
+  await expect(page.getByTestId('decide-undo')).toHaveCount(0);
+  await expect(page.getByTestId('toast-undo')).toBeVisible();
+
   expectClean(session);
   await session.context.close();
 });

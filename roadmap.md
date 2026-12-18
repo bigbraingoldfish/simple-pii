@@ -1532,7 +1532,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e33-reading.spec.js`, expect exit code 0; the test checks fonts, chip and header breaks at three widths, sideways scroll with a fixed first column, and the document fonts.
   - **If this fails, the user sees:** `[NAME_1` on one line and `]` on the next, and notes in a code font.
 
-- [ ] `UI-E34` | MEDIUM | Workspace leftovers: a hidden skip link, the disclosure replaced by a link, a row filter switch, Undo in the card only for its decisions, and toasts that stay out of the way (branch: `phase/ui-e34`)
+- [x] `UI-E34` | MEDIUM | Workspace leftovers: a hidden skip link, the disclosure replaced by a link, a row filter switch, Undo in the card only for its decisions, and toasts that stay out of the way (branch: `phase/ui-e34`)
 
   > Test: Load the tickets sample and confirm there is no visible Skip to table button, no What Simple PII doesn't check box above the data, and an All rows / Rows with personal details switch in its place.
 

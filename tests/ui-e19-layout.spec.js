@@ -214,16 +214,20 @@ test.describe('UI-E19 workspace layout', () => {
       const preview = document.getElementById('preview');
       const note = document.getElementById('preview-note');
       const grid = document.getElementById('grid');
-      const coverage = document.getElementById('coverage-note');
+      const coverageLink = document.querySelector('[data-testid="coverage-link"]');
       const follows = (a, b) =>
         Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return {
         noteInPreview: preview.contains(note),
         noteBeforeGrid: follows(note, grid),
         filterInNote: note.contains(document.getElementById('filter-changed')),
-        coverageInPreview: preview.contains(coverage),
+        coverageInPreview: preview.contains(coverageLink),
+        coverageIsLastInNote: note.lastElementChild === coverageLink,
         coverageBeforeGrid:
-          coverage.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top,
+          coverageLink.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top,
+        hasCoverageNote: document.querySelectorAll(
+          '#coverage-note, [data-testid="coverage-note"]'
+        ).length,
         parentIds: ['file-warnings', 'language-warning', 'saved-choices-note'].map((id) => {
           const el = document.getElementById(id);
           return el && el.parentElement ? el.parentElement.id : null;
@@ -234,7 +238,9 @@ test.describe('UI-E19 workspace layout', () => {
     expect(order.noteBeforeGrid).toBe(true);
     expect(order.filterInNote).toBe(true);
     expect(order.coverageInPreview).toBe(true);
+    expect(order.coverageIsLastInNote).toBe(true);
     expect(order.coverageBeforeGrid).toBe(true);
+    expect(order.hasCoverageNote).toBe(0);
     expect(order.parentIds).toEqual(['preview', 'preview', 'preview']);
 
     await page.evaluate(() => window.__pii.loadText('header.csv', 'a,b\n'));

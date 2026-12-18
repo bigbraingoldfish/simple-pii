@@ -329,11 +329,11 @@ test('large file actions settle within a second and undo restores the output', a
     return Math.min(50, rows.size);
   });
   const beforeRows = await page.locator('#grid tbody tr').count();
-  await measureClick(page, '[data-testid="filter-changed"]');
+  await measureClick(page, '[data-testid="rows-changed"]');
   const afterRows = await page.locator('#grid tbody tr').count();
   expect(afterRows).toBe(expectedChangedRows);
   expect(afterRows).toBeLessThanOrEqual(beforeRows);
-  await measureClick(page, '[data-testid="filter-changed"]');
+  await measureClick(page, '[data-testid="rows-all"]');
   expect(await sameAsRecorded(page)).toBe(true);
 
   // Change the NAME treatment to mask, then undo.

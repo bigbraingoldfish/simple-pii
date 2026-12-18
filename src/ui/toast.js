@@ -1,4 +1,4 @@
-// Bottom-centre toast. Imports the DOM helper and the single undo slot so the
+// Bottom-left toast. Imports the DOM helper and the single undo slot so the
 // Undo button always reverts the most recent change only.
 import { h, clear } from './dom.js';
 import { undoLastChange } from './store.js';
@@ -48,6 +48,14 @@ export function showToast(message, options = {}) {
     );
   }
   toast.hidden = false;
+  const mobileBar = document.getElementById('mobile-bar');
+  let bottom = 16;
+  if (mobileBar && !mobileBar.hidden) {
+    const style = window.getComputedStyle(mobileBar);
+    const rect = mobileBar.getBoundingClientRect();
+    if (style.display !== 'none' && rect.height > 0) bottom = rect.height + 16;
+  }
+  toast.style.bottom = bottom + 'px';
   if (timer) clearTimeout(timer);
   const duration =
     Number(options.duration) > 0 ? Number(options.duration) : undo ? UNDO_MS : DEFAULT_MS;
