@@ -879,6 +879,48 @@ Where this section disagrees with an earlier section, this section wins. Cleaned
 | RD4-9 | Home polish: demo card and trust line | UI-E36 |
 | RD4-10 | Round check | INT-E6 |
 
+## Polish Round 5: nothing that looks like a link unless it is one
+
+Added 2026-12-18 after a check of the Round 4 build in light and dark at 1440, 1280 and 390 px. Three things still look unfinished:
+
+1. **The logo looks like a web link.** `app-name` became a link in Round 4 but kept the browser's link style, so "Simple PII" shows blue and underlined in the header.
+2. **Numbers and secrets rows wrap badly.** Each row reads `3 found ,` on the first line and `removed` alone on the second, because the separator text sits in the row's grid as its own cell.
+3. **Changed values in the Original view look like links.** Round 4 gave applied values a blue fill and a 2 px blue underline; on a white table the underline dominates, so every changed value reads as a hyperlink. Long values such as emails also still break in the middle of a word in narrow columns (`maria.gonzalez@ex` / `ample.com`), because table cells allow a break anywhere.
+
+Where this section disagrees with an earlier section, this section wins; in particular it replaces Round 4's applied-value underline. Cleaned output, reports, restore results, storage and network behaviour do not change, and visible text and `data-testid`s stay as they are unless named here.
+
+### Header wordmark
+
+- `#app-name` is styled as the product's wordmark, not a link: `display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; text-decoration: none` at rest, on hover and when visited. The shield inside it stays `--tok`-coloured. Keyboard focus shows the standard `:focus-visible` ring. Below 760 px the name may truncate with an ellipsis as today.
+
+### Numbers and secrets rows
+
+- Each `rail-chip` holds two grid cells: `rail-label` on the left, and on the right one `<span class="rail-meta">` holding `rail-count`, the text `, ` and `rail-rule`. The row's grid is `minmax(0, 1fr) auto`, `rail-meta` has `white-space: nowrap` and `--muted` colour, and the row is one line whenever the label fits beside the meta. A label too long for the space wraps under itself; the meta stays on the first line (`align-items: start`).
+- The row's text content is unchanged (for example `Card number 2 found, masked`).
+
+### Changed values without underlines
+
+- An applied `hl` (Original view, text and JSON documents, the Home demo card) and a restored value (`mark.restore-hit` on Put values back) have `background: var(--tok-bg); color: var(--tok); text-decoration: none; border-radius: 3px; padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone`. Nothing else on the colour table changes: pending stays yellow with its dashed underline and `?`, kept stays plain with a dotted underline, unknown placeholders keep the dashed outline.
+- The legend's "Changed" swatch matches: a filled `--tok-bg` square with no underline.
+
+### No breaks inside a word in table cells
+
+- `#grid td` uses `overflow-wrap: break-word; word-break: normal` in place of `overflow-wrap: anywhere`.
+- Inside each `hl` in a table cell, a `<wbr>` follows every `@`, `.`, `/` and `_`, so an email or web address breaks only after one of those characters or at a space. `<wbr>` adds no text, so `textContent` and `innerText` of values are unchanged.
+- `columnMinimums` also counts each column's longest unbreakable segment of found values (the value's text split at spaces and after `@`, `.`, `/` and `_`), measured in IBM Plex Sans 13 px and capped at 200 px. The minimum stays the same in both views.
+
+### Rules for every phase in this round
+
+- Every change holds in light and dark, at 390, 1024, 1280 and 1440 px.
+- Specs from earlier rounds that assert the applied underline, the restored-value underline or `overflow-wrap: anywhere` on table cells are updated in the phase that changes the behaviour. No assertion about detection, outputs, reports, restore results, storage or network is weakened, and no spec is skipped or deleted.
+- No new dependency and no new asset file.
+
+| ID | Requirement | Phase |
+|---|---|---|
+| RD5-1 | Wordmark header link and one-line Numbers and secrets rows | UI-E37 |
+| RD5-2 | Changed values filled, never underlined | UI-E38 |
+| RD5-3 | No breaks inside a word in table cells, and the Round 5 screenshot set | UI-E39 |
+
 ## Revision History
 
 | Turn | Date | Change |
@@ -890,5 +932,6 @@ Where this section disagrees with an earlier section, this section wins. Cleaned
 | 10 | 2026-12-10 | Cleanup Round 2 added from the independent review: large files, placeholders already in the input, JSON field names, byte-identical restore, safer reading (CORE-E8 to CORE-E12, INT-E4) |
 | 11 | 2026-12-15 | Redesign Round 3 added after three audits (first-time user, expert heuristics and accessibility, functional workflows) and a proofread: restore engine and sources, the language note, large-file actions, then fonts and tokens, controls, start screen, download from the workspace, layout, rail, decisions in context, table and document previews, Saved panel, Put values back, settings and dialogs, phone layout, and a round check against design references in `design/` (CORE-E13 to CORE-E16, UI-E15 to UI-E27, INT-E5) |
 | 12 | 2026-12-17 | Polish Round 4 added after the owner used the Round 3 build, a screen-by-screen check and a proofread against the code: Home and Your files, a proper settings cog with the theme moved into Settings, one meaning per colour, rail rows that find their type in tables and documents, readable tables, workspace leftovers, Put values back tidy-up, Home polish, and a round check (UI-E28 to UI-E36, INT-E6) |
+| 13 | 2026-12-18 | Polish Round 5 added after a check of the Round 4 build: the header link styled as the wordmark, one-line Numbers and secrets rows, changed values filled instead of underlined, and no breaks inside a word in table cells (UI-E37 to UI-E39) |
 
 > ✅ PRD CONVERSION-READY

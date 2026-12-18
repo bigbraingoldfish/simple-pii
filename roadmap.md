@@ -1634,3 +1634,79 @@
   - **User-observable:** The whole tool reads as one finished product: easy to get home, colours that mean one thing, and a list that shows where things are.
   - **How we'll check:** run `npx playwright test tests/int-e6-polish.spec.js`, expect exit code 0; the test runs every sample through navigation, colour, rail and reading checks in both themes, checks narrow widths and storage, and saves the screenshot set.
   - **If this fails, the user sees:** One screen that still behaves like the old build.
+
+- [ ] `UI-E37` | HIGH | Wordmark and rail rows: the Simple PII header link styled as the product name, and Numbers and secrets rows on one line (branch: `phase/ui-e37`)
+
+  > Test: Load the tickets sample and confirm "Simple PII" at the top left is dark and not underlined, and each Numbers and secrets row shows its name, count and rule on one line.
+
+  **Entry Criteria:**
+  `INT-E6` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 5, Header wordmark and Numbers and secrets rows, state. `#app-name` computes `color` equal to `--ink`, `text-decoration-line: none` and `font-weight: 600` at rest and on hover, in light and dark; the shield inside it keeps `--tok`; `:focus-visible` shows the standard ring. Each `rail-chip` has exactly two element children, `rail-label` and `span.rail-meta` (holding `rail-count`, the text `, ` and `rail-rule`), and no text nodes as direct children; its grid is `minmax(0, 1fr) auto` with `align-items: start`; `rail-meta` has `white-space: nowrap`. Every `rail-chip`'s text content is unchanged (for example `Card number 2 found, masked`), so the text assertions in `tests/ui-e11-table.spec.js`, `tests/ui-e20-rail.spec.js` and `tests/ui-e30-colours.spec.js` keep passing, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e37-wordmark-rows.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error. In light and dark: asserts `#app-name` computed colour equals the resolved `--ink`, `text-decoration-line` is `none` at rest and while hovered, and the `svg` inside it computes `--tok`. Loads tickets and for every `rail-chip` asserts two element children (`rail-label`, `.rail-meta`), no direct non-whitespace text nodes, and that the bounding boxes of `rail-count` and `rail-rule` share a top within 2 px with each other and with `rail-label`'s first line (each chip's `rail-label` fits on one line at 1440); asserts `Card number`'s chip text is `Card number 2 found, masked`. Repeats the row checks at 1024x768 in the rail sheet and at 390x844.
+
+  **Done Criteria:**
+  - [ ] Header link styled as the wordmark in both themes
+  - [ ] Numbers and secrets rows on one line, text unchanged
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** "Simple PII" reads as the product name, and every row in Numbers and secrets reads on one line like the rows above it.
+  - **How we'll check:** run `npx playwright test tests/ui-e37-wordmark-rows.spec.js`, expect exit code 0; the test checks the wordmark's style in both themes and the structure and line alignment of every Numbers and secrets row at three widths.
+  - **If this fails, the user sees:** A blue underlined logo and rows that end in a stray comma.
+
+- [ ] `UI-E38` | HIGH | Changed values filled, never underlined: applied and restored values use a blue fill with no underline everywhere (branch: `phase/ui-e38`)
+
+  > Test: Load the tickets sample, switch to Original, and confirm changed values show a light blue fill with no underline, so none of them look like links.
+
+  **Entry Criteria:**
+  `UI-E37` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 5, Changed values without underlines, states. Every applied `hl` (table, text, JSON and JSON Lines documents, and `#demo-card`) and every `mark.restore-hit` computes `background-color` equal to `--tok-bg`, `color` equal to `--tok`, `text-decoration-line: none`, `border-bottom-style: none`, `border-radius: 3px` and `box-decoration-break: clone`, in light and dark. Pending, kept and ignored values and `.restore-left-as-is` keep their Round 4 styles. The `color-legend` "Changed" swatch is a filled `--tok-bg` square with no underline. The applied-underline and restored-underline assertions in `tests/ui-e30-colours.spec.js`, `tests/int-e6-polish.spec.js` and `tests/ui-e36-home.spec.js` are changed to assert `text-decoration-line: none` with the same background and colour checks, and `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e38-no-underline.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error. In light and dark: loads tickets, switches to Original, and asserts every `[data-testid="grid"] .hl[data-status="applied"]` has the computed styles in the Exit Criteria; asserts every pending `hl` still has `--mark` and a dashed bottom border, and a value marked Not sensitive still has a dotted underline. Loads the email sample and repeats the applied check in `doc`. On `#/` asserts the three `#demo-card .hl` values have the applied style. Cleans tickets, opens `#/restore`, types `Hi [NAME_1]`, and asserts the `mark.restore-hit` has the applied style. Asserts the legend's "Changed" swatch has `--tok-bg` and no underline.
+
+  **Done Criteria:**
+  - [ ] Applied and restored values filled, no underline, in every view and theme
+  - [ ] Other statuses unchanged
+  - [ ] Legend swatch matches
+  - [ ] Earlier colour specs updated
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Changed values look highlighted, not clickable, in the Original view, documents, the home example and Put values back.
+  - **How we'll check:** run `npx playwright test tests/ui-e38-no-underline.spec.js`, expect exit code 0; the test reads the computed style of every changed and restored value in both themes and confirms the other statuses are unchanged.
+  - **If this fails, the user sees:** A table full of what look like blue links.
+
+- [ ] `UI-E39` | MEDIUM | No breaks inside a word in table cells: values break only after @, ., / or _ or at spaces, columns sized for it, and the Round 5 screenshot set (branch: `phase/ui-e39`)
+
+  > Test: Load the tickets sample at 1280 wide, switch to Original, and confirm the requester emails break after the @ or a dot, never in the middle of a word.
+
+  **Entry Criteria:**
+  `UI-E38` complete
+
+  **Exit Criteria:**
+  As the PRD section Polish Round 5, No breaks inside a word in table cells, states. `#grid td` computes `overflow-wrap: break-word` and `word-break: normal`. Every `hl` inside a `#grid` cell has a `<wbr>` after each `@`, `.`, `/` and `_` in its text, and its `textContent` is unchanged. `columnMinimums` includes each column's longest unbreakable segment of found values (split at spaces and after `@`, `.`, `/`, `_`), measured in `400 13px "IBM Plex Sans"` and capped at 200 px, the same in both views. Spec assertions about cell text, outputs and the `UI-E33` column rules keep passing (including `tests/ui-e33-reading.spec.js`, `tests/ui-e22-table.spec.js` and `tests/ui-e11-table.spec.js`), and an earlier assertion of `overflow-wrap: anywhere` on table cells, if any, is updated. Screenshots of the workspace (Cleaned and Original), Home and the rail with a selected Numbers and secrets row at 1440x900 in light and dark, and the workspace at 390x844, are saved to `test-results/round5/`. `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e39-word-breaks.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error. For tickets and customers at 1024x768, 1280x720 and 1440x900, in the Original view: for every `[data-testid="grid"] td .hl`, asserts `textContent` has no `\u200b`; splits its text at spaces and after every `@`, `.`, `/` and `_` into segments, and for each segment asserts a `Range` over it yields client rects that all share one rounded `top` (no break inside a segment). Asserts the page's `scrollWidth` equals the viewport width. Saves the screenshot set in the Exit Criteria and asserts each file exists.
+
+  **Done Criteria:**
+  - [ ] Table cells break only at spaces or after @ . / _
+  - [ ] Column minimums account for the longest segment
+  - [ ] Values' text unchanged
+  - [ ] Round 5 screenshot set saved
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Emails and other long values wrap at natural points, so nothing in the table is split mid-word.
+  - **How we'll check:** run `npx playwright test tests/ui-e39-word-breaks.spec.js`, expect exit code 0; the test measures every highlighted value in two samples at three widths for breaks inside a segment and saves the screenshot set.
+  - **If this fails, the user sees:** `maria.gonzalez@ex` on one line and `ample.com` on the next.
