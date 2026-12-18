@@ -1481,7 +1481,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e31-rail-find.spec.js`, expect exit code 0; the test clicks every rail row, checks the filtered rows and outlines against the engine's findings, and checks clearing, Escape, the rail sheet and the tool buttons.
   - **If this fails, the user sees:** A list they can click that does nothing visible to their data.
 
-- [ ] `UI-E32` | MEDIUM | Find what you click in documents: selecting a type shows only the lines or records that hold it, and outlines values in a JSON document (branch: `phase/ui-e32`)
+- [x] `UI-E32` | MEDIUM | Find what you click in documents: selecting a type shows only the lines or records that hold it, and outlines values in a JSON document (branch: `phase/ui-e32`)
 
   > Test: Paste three lines where the first and third hold phone numbers, click Phone number in the rail, and confirm only those two lines show with their numbers outlined.
 

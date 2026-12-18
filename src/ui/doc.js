@@ -12,6 +12,70 @@ function catalogEntry(type) {
   return R.byType.get(type) || null;
 }
 
+// Split text into lines on \r\n, \n or \r, keeping 1-based line numbers and
+// character offsets (no terminator included in `text`).
+export function textLines(text) {
+  const s = String(text || '');
+  const lines = [];
+  let start = 0;
+  let line = 1;
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '\r' || ch === '\n') {
+      const end = i;
+      lines.push({ line, start, end, text: s.slice(start, end) });
+      if (ch === '\r' && s[i + 1] === '\n') i += 2;
+      else i += 1;
+      start = i;
+      line += 1;
+      continue;
+    }
+    i += 1;
+  }
+  if (start < s.length) {
+    lines.push({ line, start, end: s.length, text: s.slice(start, s.length) });
+  }
+  return lines;
+}
+
+// 1-based line numbers of a plain-text document that hold a detection of `type`.
+export function typeLines(entry, type) {
+  const lines = textLines((entry.ds && entry.ds.text) || '');
+  const dets = (entry.detections || []).filter(
+    (d) => d.type === type && Number.isFinite(d.start) && Number.isFinite(d.end)
+  );
+  const wanted = new Set();
+  if (dets.length === 0) return wanted;
+  for (const line of lines) {
+    for (const d of dets) {
+      if (d.start < line.end && d.end > line.start) {
+        wanted.add(line.line);
+        break;
+      }
+    }
+  }
+  return wanted;
+}
+
+// 1-based record numbers of a JSON Lines document that hold a detection of `type`.
+export function typeRecords(entry, type) {
+  const out = new Set();
+  for (const d of entry.detections || []) {
+    if (d.type === type && typeof d.row === 'number') out.add(d.row);
+  }
+  return out;
+}
+
+// Number of detections of `type` in a document (single-JSON outline count).
+export function typeValueCount(entry, type) {
+  let n = 0;
+  for (const d of entry.detections || []) {
+    if (d.type === type) n += 1;
+  }
+  return n;
+}
+
 // Map decoded string character index -> absolute text offset.
 export function literalOffsetMap(text, lit) {
   const raw = text.slice(lit.start, lit.end);
@@ -185,7 +249,10 @@ function makeOutChip(det, text, onOpen) {
   const chip = h(
     'span',
     {
-      class: 'out' + (text.length > 30 ? ' out-long' : ''),
+      class:
+        'out' +
+        (text.length > 30 ? ' out-long' : '') +
+        (state.typeFilter === det.type ? ' type-hit' : ''),
       'data-testid': 'out',
       'data-type': det.type,
       'data-id': det.id,
@@ -234,6 +301,7 @@ function renderSpans(parent, text, spans, { clean = false, onOpen = null } = {})
       parent.appendChild(makeOutChip(span.det, chipText, onOpen));
     } else {
       const mark = makeMark(span.det, { text: shown, onOpen, tabbable: false });
+      if (state.typeFilter === span.det.type) mark.classList.add('type-hit');
       if (shown.length > 30) mark.classList.add('hl-long');
       parent.appendChild(mark);
     }
@@ -417,9 +485,11 @@ export function renderDocPane(entry, { clean = false, testid = 'doc', onOpen = n
       'aria-label': ariaLabel,
     });
     const blocks = jsonlBlocks(entry, clean);
+    const wanted = state.typeFilter ? typeRecords(entry, state.typeFilter) : null;
     let total = 0;
     for (const block of blocks) {
       if (total > MAX_DOC_CHARS) break;
+      if (wanted && !wanted.has(block.record)) continue;
       const blockEl = h('pre', {
         class: 'doc-block',
         'data-testid': 'doc-block',
@@ -428,6 +498,43 @@ export function renderDocPane(entry, { clean = false, testid = 'doc', onOpen = n
       renderSpans(blockEl, block.text, block.spans, { clean, onOpen });
       box.appendChild(blockEl);
       total += block.text.length;
+    }
+    attachDocKeys(box, entry, onOpen);
+    return box;
+  }
+
+  // Plain text with a type selected: only the lines holding that type.
+  if (kind === 'text' && state.typeFilter) {
+    const full = entry.ds.text || '';
+    const lines = textLines(full);
+    const wanted = typeLines(entry, state.typeFilter);
+    const spans = docSpans(entry);
+    const box = h('div', {
+      id: testid,
+      'data-testid': testid,
+      class: 'doc doc--filtered',
+      tabindex: '0',
+      role: 'region',
+      'aria-label': ariaLabel,
+    });
+    for (const line of lines) {
+      if (!wanted.has(line.line)) continue;
+      const lineEl = h('div', {
+        class: 'doc-line',
+        'data-testid': 'doc-line',
+        'data-line': String(line.line),
+      });
+      const clipped = [];
+      for (const s of spans) {
+        if (!(s.start < line.end && s.end > line.start)) continue;
+        clipped.push({
+          start: Math.max(s.start, line.start) - line.start,
+          end: Math.min(s.end, line.end) - line.start,
+          det: s.det,
+        });
+      }
+      renderSpans(lineEl, line.text, clipped, { clean, onOpen });
+      box.appendChild(lineEl);
     }
     attachDocKeys(box, entry, onOpen);
     return box;
@@ -451,6 +558,7 @@ export function renderDocPane(entry, { clean = false, testid = 'doc', onOpen = n
 }
 
 export function docTruncated(entry) {
+  if (entry.ds.kind === 'text' && state.typeFilter) return null;
   const length = (entry.ds.text || '').length;
   if (length <= MAX_DOC_CHARS) return null;
   return (

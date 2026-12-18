@@ -14,7 +14,13 @@ import { tableShape, cellKey } from '../engine/scan.js';
 import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
 import { withUpdate } from './update.js';
-import { renderDocPane, docTruncated } from './doc.js';
+import {
+  renderDocPane,
+  docTruncated,
+  typeLines,
+  typeRecords,
+  typeValueCount,
+} from './doc.js';
 import { showToast, hideToast } from './toast.js';
 import { renderNeedsYou, renderOptionalOffer, isRestricted } from './needs.js';
 import { openTermDialog } from './terms.js';
@@ -723,6 +729,25 @@ function typeRows(entry, type) {
     cache.map.set(type, rows);
   }
   return rows;
+}
+
+function typeFilterText(entry, type) {
+  const label = typeLabel(type);
+  const kind = entry.ds.kind;
+  if (kind === 'json') {
+    const n = typeValueCount(entry, type);
+    return fmt(n) + ' ' + (n === 1 ? 'value' : 'values') + ' of ' + label + ' outlined';
+  }
+  if (kind === 'jsonl') {
+    const n = typeRecords(entry, type).size;
+    return 'Showing ' + fmt(n) + ' ' + (n === 1 ? 'record' : 'records') + ' with ' + label;
+  }
+  if (kind === 'text') {
+    const n = typeLines(entry, type).size;
+    return 'Showing ' + fmt(n) + ' ' + (n === 1 ? 'line' : 'lines') + ' with ' + label;
+  }
+  const n = typeRows(entry, type).size;
+  return 'Showing ' + fmt(n) + ' ' + (n === 1 ? 'row' : 'rows') + ' with ' + label;
 }
 
 function visibleRowNumbers(entry) {
@@ -1748,19 +1773,12 @@ export function renderReviewStep(entry, refresh) {
       );
     }
   }
-  if (isTable && state.typeFilter) {
-    const rowCount = typeRows(entry, state.typeFilter).size;
+  if (state.typeFilter) {
     previewNote.appendChild(
       h('span', {
         id: 'type-filter',
         'data-testid': 'type-filter',
-        text:
-          'Showing ' +
-          fmt(rowCount) +
-          ' ' +
-          (rowCount === 1 ? 'row' : 'rows') +
-          ' with ' +
-          typeLabel(state.typeFilter),
+        text: typeFilterText(entry, state.typeFilter),
       })
     );
     previewNote.appendChild(
@@ -1805,7 +1823,9 @@ export function renderReviewStep(entry, refresh) {
     if (pendingScrollToType) {
       pendingScrollToType = false;
       if (state.typeFilter) {
-        const firstHit = document.querySelector('#grid .type-hit, #row-cards .type-hit');
+        const firstHit = document.querySelector(
+          '#grid .type-hit, #row-cards .type-hit, [data-testid="doc"] .type-hit, [data-testid="doc-original"] .type-hit, [data-testid="doc-clean"] .type-hit'
+        );
         if (firstHit) firstHit.scrollIntoView({ block: 'center', inline: 'nearest' });
       }
     }
