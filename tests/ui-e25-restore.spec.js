@@ -178,7 +178,7 @@ test('(b) a reply fills what it can and names what it cannot', async ({ browser 
   expect(restoreColours.hitBackground).toBe(restoreColours.tokBg);
   expect(restoreColours.usingMark).toBe(false);
 
-  await expect(page.getByTestId('restore-stats')).toHaveText('1 filled, 1 not recognised');
+  await expect(page.getByTestId('restore-stats')).toHaveText('1 of 2 placeholders put back. 1 not recognised.');
   await expect(page.getByTestId('restore-normalized')).toBeVisible();
   await expect(page.getByTestId('restore-normalized')).toContainText('[Name_1]');
   await expect(page.getByTestId('restore-unknown')).toBeVisible();

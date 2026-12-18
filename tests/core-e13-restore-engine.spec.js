@@ -194,7 +194,7 @@ test('the page counts only cleaned-output placeholders and restores renamed ones
 
   await page.getByTestId('restore-input').fill('Hi [Name_1]');
   await expect(page.getByTestId('restore-output')).toHaveText('Hi Maria Gonzalez');
-  await expect(page.getByTestId('restore-stats')).toHaveText('1 filled');
+  await expect(page.getByTestId('restore-stats')).toHaveText('1 of 1 placeholders put back.');
   await expect(page.getByTestId('restore-unknown')).toBeHidden();
 
   expect(consoleErrors).toEqual([]);

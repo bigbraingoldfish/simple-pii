@@ -195,7 +195,7 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   await expect(page.getByTestId('screen-restore')).toBeVisible();
   await page.getByTestId('restore-input').fill(cleaned);
   await expect(page.getByTestId('restore-output')).toHaveText(ORIGINAL);
-  await expect(page.getByTestId('restore-stats')).toHaveText('2 filled');
+  await expect(page.getByTestId('restore-stats')).toHaveText('2 of 2 placeholders put back.');
   await expect(page.getByTestId('restore-unknown')).toBeHidden();
 
   const apiResult = await page.evaluate(async (t) => window.__pii.restore(t), cleaned);

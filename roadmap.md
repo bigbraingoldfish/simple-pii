@@ -1737,7 +1737,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e40-key-panel.spec.js`, expect exit code 0; the test saves a key, unlocks it in a new tab with a wrong then right passphrase, checks placement, states, focus and that the panel never follows you to other screens.
   - **If this fails, the user sees:** An unstyled panel stuck under the footer on every screen.
 
-- [ ] `UI-E41` | HIGH | Put values back always says what happened: a status line for no source, an empty box, text with no placeholders, and how many were put back (branch: `phase/ui-e41`)
+- [x] `UI-E41` | HIGH | Put values back always says what happened: a status line for no source, an empty box, text with no placeholders, and how many were put back (branch: `phase/ui-e41`)
 
   > Test: Open Put values back with nothing cleaned and confirm it says to clean a file or use a key first; then clean a sample, paste text with no placeholders, and confirm it says none were found.
 

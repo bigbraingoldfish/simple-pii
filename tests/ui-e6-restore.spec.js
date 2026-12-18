@@ -67,7 +67,7 @@ test('the Restore screen: pasted text, cleaned files, stats, and copy', async ({
   await expect(marks.nth(0)).toHaveText('Priya');
   await expect(marks.nth(1)).toHaveText('+44 7700 900123');
   await expect(page.getByTestId('restore-output')).toHaveText(outputText);
-  await expect(page.getByTestId('restore-stats')).toHaveText('2 filled, 1 not recognised');
+  await expect(page.getByTestId('restore-stats')).toHaveText('2 of 3 placeholders put back. 1 not recognised.');
 
   const restoreColours = await page.evaluate(() => {
     const cs = getComputedStyle(document.documentElement);

@@ -303,7 +303,7 @@ test('the eleven reference screenshots', async ({ browser }) => {
         await page.getByTestId('nav-restore').click();
         await expect(page.getByTestId('screen-restore')).toBeVisible();
         await page.getByTestId('restore-input').fill(RESTORE_TEXT);
-        await expect(page.getByTestId('restore-stats')).toHaveText('6 filled, 1 not recognised');
+        await expect(page.getByTestId('restore-stats')).toHaveText('6 of 7 placeholders put back. 1 not recognised.');
       },
     },
     {
