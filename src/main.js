@@ -68,6 +68,23 @@ const TEST_MODE = new URLSearchParams(location.search).get('test') === '1';
 initTheme();
 if (TEST_MODE) document.documentElement.dataset.testMode = '1';
 
+// Start loading the inlined faces early so table measurements use the real fonts.
+if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
+  for (const face of [
+    '400 13px "IBM Plex Sans"',
+    '500 13px "IBM Plex Sans"',
+    '600 13px "IBM Plex Sans"',
+    '400 13px "IBM Plex Mono"',
+    '500 13px "IBM Plex Mono"',
+  ]) {
+    try {
+      document.fonts.load(face);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 const SHIELD_PATH = 'M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z';
 
 const GEAR_SVG =

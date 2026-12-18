@@ -33,7 +33,27 @@ async function loadSample(page, key) {
   await expect(page.getByTestId('grid')).toBeVisible();
 }
 
-async function tableGeometry(page) {
+async function sideScrollMetrics(page) {
+  return page.evaluate(() => {
+    const wrap = document.querySelector('.grid-wrap--table');
+    wrap.scrollLeft = 0;
+    const wrapLeft = wrap.getBoundingClientRect().left;
+    wrap.scrollLeft = 200;
+    const first = document.querySelector('#grid tbody .grid-first');
+    const doc = document.documentElement;
+    const out = {
+      scrollLeft: wrap.scrollLeft,
+      firstLeft: first.getBoundingClientRect().left,
+      wrapLeft,
+      docScrollWidth: doc.scrollWidth,
+      docClientWidth: doc.clientWidth,
+    };
+    wrap.scrollLeft = 0;
+    return out;
+  });
+}
+
+function tableGeometry(page) {
   return page.evaluate(() => {
     const wrap = document.querySelector('.grid-wrap--table');
     const grid = document.getElementById('grid');
@@ -139,13 +159,19 @@ test('customers show the finding columns and free text room at 1280 and 1440', a
   await expect(page.locator('#grid thead th')).toHaveCount(14);
 
   m = await tableGeometry(page);
-  expect(m.wrapScrollWidth).toBe(m.wrapClientWidth);
+  expect(m.wrapScrollWidth).toBeGreaterThan(m.wrapClientWidth);
   expect(m.freeRatio).toBeGreaterThanOrEqual(0.3);
+  let side = await sideScrollMetrics(page);
+  expect(Math.abs(side.firstLeft - side.wrapLeft)).toBeLessThanOrEqual(1);
+  expect(side.docScrollWidth).toBeLessThanOrEqual(side.docClientWidth);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   m = await tableGeometry(page);
-  expect(m.wrapScrollWidth).toBe(m.wrapClientWidth);
+  expect(m.wrapScrollWidth).toBeGreaterThan(m.wrapClientWidth);
   expect(m.freeRatio).toBeGreaterThanOrEqual(0.3);
+  side = await sideScrollMetrics(page);
+  expect(Math.abs(side.firstLeft - side.wrapLeft)).toBeLessThanOrEqual(1);
+  expect(side.docScrollWidth).toBeLessThanOrEqual(side.docClientWidth);
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();

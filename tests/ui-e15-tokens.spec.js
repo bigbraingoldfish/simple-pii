@@ -369,6 +369,12 @@ test('found values use the mark, placeholders use the mono chip, and catalog col
       expect(toHex(out.background), `${theme} out background`).toBe(expected['--tok-bg']);
       expect(toHex(out.color), `${theme} out colour`).toBe(expected['--tok']);
 
+      const cellFont = await page
+        .locator('#grid td[data-col]')
+        .first()
+        .evaluate((el) => getComputedStyle(el).fontFamily);
+      expect(cellFont, `${theme} table cell font`).toContain('IBM Plex Sans');
+
       await page.screenshot({
         path: path.join(outDir, `ui-e15-${theme}.png`),
         fullPage: false,
