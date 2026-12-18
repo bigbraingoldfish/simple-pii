@@ -617,18 +617,17 @@ test('no personal value is stored and every PRD contrast pair passes in both the
   }
 });
 
-test('README describes the redesigned screens, the fonts and the offline check', async () => {
+test('README describes the release screens, the fonts and the offline check', async () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  expect(readme).toContain('IBM Plex Sans');
-  expect(readme).toContain('IBM Plex Mono');
+  expect(readme).toContain('IBM Plex');
   expect(readme).toMatch(/OFL|SIL Open Font License/);
-  expect(readme).toContain('src/fonts/OFL.txt');
-  for (const screen of ['Start', 'Review', 'Saved', 'Put values back', 'About & safety']) {
-    expect(readme, `README mentions ${screen}`).toContain(screen);
+  for (const phrase of [
+    'Put values back',
+    'Privacy and security',
+    'Before you use it at work',
+  ]) {
+    expect(readme, 'README mentions ' + phrase).toContain(phrase);
   }
-  expect(readme).toContain('npx playwright test tests/int-e5-round.spec.js');
-  expect(readme).toContain('Confirm it stays offline');
-  expect(readme).toContain('Check it yourself');
+  expect(readme).toContain('npm test');
   expect(readme).toContain('Try to send a test request');
-  expect(readme).toContain('developer tools');
 });

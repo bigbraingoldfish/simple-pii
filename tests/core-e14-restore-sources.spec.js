@@ -2,6 +2,7 @@
 // added only on request, every source labelled, and collisions flagged.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { unlockKey } from './helpers/ui.js';
 
 
 async function ensureFileMenuOpen(page) {
@@ -150,17 +151,10 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
 
   await page3.getByTestId('nav-restore').click();
   await expect(page3.getByTestId('screen-restore')).toBeVisible();
-  await page3.getByTestId('restore-key-link').click();
-  await expect(page3.getByTestId('key-unlock-dialog')).toBeVisible();
-  await page3.getByTestId('key-file').setInputFiles({
-    name: keyName,
-    mimeType: 'application/json',
-    buffer: fs.readFileSync(keyPath),
-  });
-  await page3.getByTestId('key-pass').fill(PASSPHRASE);
-  await page3.getByTestId('key-unlock').click();
-  await expect(page3.getByTestId('key-status')).toHaveText(
-    /^Unlocked \d+ placeholders from .+\.json\.$/
+  await unlockKey(
+    page3,
+    { name: keyName, mimeType: 'application/json', buffer: fs.readFileSync(keyPath) },
+    PASSPHRASE
   );
 
   sources = await page3.evaluate(async () => window.__pii.sources());
@@ -169,13 +163,16 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   const key3 = sources.find((s) => s.id.startsWith('key:'));
   expect(tickets3).toBeTruthy();
   expect(key3).toBeTruthy();
-  expect(tickets3.selected).toBe(true);
-  expect(key3.selected).toBe(false);
+  expect(key3.selected).toBe(true);
+  expect(tickets3.selected).toBe(false);
   expect(key3.label).toMatch(/-restore-key-2026-03-02\.json, \d{4}-\d{2}-\d{2}$/);
-  await expect(page3.getByTestId('restore-source')).toContainText('support-tickets.csv');
-  await expect(page3.getByTestId('restore-source-select')).toBeHidden();
-  await expect(page3.getByTestId('key-use')).toBeEnabled();
+  await expect(page3.getByTestId('restore-source')).toContainText('Using restore key');
+  const select3 = page3.getByTestId('restore-source-select');
+  await expect(select3).toBeVisible();
+  expect(await select3.locator('option').allTextContents()).toHaveLength(2);
 
+  const ticketsOk = await page3.evaluate(async (id) => window.__pii.selectSource(id), tickets3.id);
+  expect(ticketsOk).toBe(true);
   await page3.getByTestId('restore-input').fill('[NAME_1]');
   await expect(page3.getByTestId('restore-output')).toHaveText('Maria Gonzalez');
   const collision = page3.getByTestId('restore-collision');
@@ -192,7 +189,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   const ok = await page3.evaluate(async (id) => window.__pii.selectSource(id), key3.id);
   expect(ok).toBe(true);
   await expect(page3.getByTestId('restore-output')).toHaveText(customerName);
-  await expect(page3.getByTestId('restore-source')).toContainText('restore key');
+  await expect(page3.getByTestId('restore-source')).toContainText('Using restore key');
 
   expectClean(third.consoleErrors, third.pageErrors, third.requests);
   await third.context.close();

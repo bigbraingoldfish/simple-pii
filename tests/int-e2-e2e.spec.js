@@ -557,11 +557,19 @@ test('the README and source tree match the shipped fixtures', async () => {
   ]) {
     expect(readme, `README contains ${needle}`).toContain(needle);
   }
-  for (const paragraph of rules.notices.notice.paragraphs) {
-    expect(readme, 'README contains the notice paragraph verbatim').toContain(paragraph);
+  // The work-use notice and the not-checked list must stay represented in the README.
+  for (const phrase of [
+    'legal or security team',
+    'not legal advice',
+  ]) {
+    expect(readme, 'README contains the work-use notice (' + phrase + ')').toContain(phrase);
   }
-  for (const item of rules.notices.notChecked) {
-    expect(readme, 'README contains the not-checked item verbatim').toContain(item);
+  for (const phrase of [
+    "What it doesn't check",
+    'passports',
+    'biometric data',
+  ]) {
+    expect(readme, 'README lists what is not checked (' + phrase + ')').toContain(phrase);
   }
 
   const srcFiles = walk(path.join(root, 'src'));

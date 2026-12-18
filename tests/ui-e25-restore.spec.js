@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { unlockKey } from './helpers/ui.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -201,7 +202,7 @@ test('(b) a reply fills what it can and names what it cannot', async ({ browser 
   await context.close();
 });
 
-test('(c) a key from another file is used only on request', async ({ browser }) => {
+test('(c) a key from another file is used only on request and can be switched', async ({ browser }) => {
   const keyBuffer = await saveKeyFromCustomers(browser);
   const { context, page, problems } = await openTestPage(browser);
   await loadTickets(page);
@@ -211,23 +212,20 @@ test('(c) a key from another file is used only on request', async ({ browser }) 
 
   await page.getByTestId('restore-key-link').click();
   await expect(page.getByTestId('key-unlock-dialog')).toBeVisible();
-  await expect(page.getByTestId('key-use')).toBeDisabled();
-  await page.getByTestId('key-file').setInputFiles({
-    name: 'support-tickets-restore-key-2026-03-02.json',
-    mimeType: 'application/json',
-    buffer: keyBuffer,
-  });
-  await page.getByTestId('key-pass').fill('correct horse battery');
-  await page.getByTestId('key-unlock').click();
-  await expect(page.getByTestId('key-status')).toContainText('Unlocked');
-  await expect(page.getByTestId('key-status')).toContainText(
-    'support-tickets-restore-key-2026-03-02.json'
-  );
-  await expect(page.getByTestId('restore-source')).toContainText('support-tickets.csv');
-  await expect(page.getByTestId('restore-source-select')).toBeHidden();
+  await expect(page.getByTestId('key-unlock')).toBeDisabled();
+  await page.getByTestId('key-panel-cancel').click();
+  await expect(page.getByTestId('key-unlock-dialog')).toHaveCount(0);
 
-  await page.getByTestId('key-use').click();
-  await expect(page.getByTestId('key-unlock-dialog')).toBeHidden();
+  await unlockKey(
+    page,
+    {
+      name: 'support-tickets-restore-key-2026-03-02.json',
+      mimeType: 'application/json',
+      buffer: keyBuffer,
+    },
+    'correct horse battery'
+  );
+  await expect(page.getByTestId('restore-source')).toContainText('Using restore key');
   const select = page.getByTestId('restore-source-select');
   await expect(select).toBeVisible();
   const options = await select.locator('option').allTextContents();

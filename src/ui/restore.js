@@ -1,6 +1,6 @@
 // Restore screen: put original values back in place of placeholders, from pasted
 // text or from a file Simple PII cleaned earlier. Purely local.
-import { h, clear, trapFocusTab } from './dom.js';
+import { h, clear } from './dom.js';
 import {
   R,
   state,
@@ -29,9 +29,219 @@ let lastRestoreText = null;
 let keyEntries = null;
 let keyEntryCount = 0;
 let keyLabel = 'none';
-let pendingKeySourceId = null;
 
 let ui = null;
+
+// ---------- Saved-key panel (UI-E40) ----------
+// The panel lives inside the source card on Put values back, never on body.
+let keyPanel = null;
+let panelSourceCard = null;
+let panelKeyLink = null;
+let panelTextarea = null;
+
+function setKeyStatus(panel, text, attn) {
+  panel.keyStatus.textContent = text || '';
+  panel.keyStatus.classList.toggle('is-attn', Boolean(attn));
+}
+
+function refreshKeyUnlock(panel) {
+  const hasFile = Boolean(panel.keyFile.files && panel.keyFile.files[0]);
+  panel.keyUnlock.disabled = panel.busy || !(hasFile && panel.keyPass.value.length > 0);
+}
+
+function closeKeyPanel({ focusLink = false } = {}) {
+  if (!keyPanel) {
+    if (focusLink && panelKeyLink && panelKeyLink.focus) panelKeyLink.focus();
+    return;
+  }
+  const panel = keyPanel;
+  keyPanel = null;
+  document.removeEventListener('keydown', panel.onDocKeydown, true);
+  if (panel.el.parentNode) panel.el.parentNode.removeChild(panel.el);
+  if (panelKeyLink) panelKeyLink.setAttribute('aria-expanded', 'false');
+  if (focusLink && panelKeyLink && panelKeyLink.focus) panelKeyLink.focus();
+}
+
+function openKeyPanel() {
+  if (keyPanel || !panelSourceCard) return;
+
+  const keyFile = h('input', {
+    id: 'key-file',
+    'data-testid': 'key-file',
+    type: 'file',
+    accept: '.json,application/json',
+    hidden: true,
+  });
+  const keyFileName = h('span', {
+    id: 'key-file-name',
+    'data-testid': 'key-file-name',
+    text: 'No file chosen',
+  });
+  const keyChoose = h(
+    'button',
+    {
+      id: 'key-choose',
+      'data-testid': 'key-choose',
+      type: 'button',
+      class: 'btn btn-secondary',
+      onclick: () => keyFile.click(),
+    },
+    ['Choose key file']
+  );
+  const keyPass = h('input', {
+    id: 'key-pass',
+    'data-testid': 'key-pass',
+    type: 'password',
+    autocomplete: 'current-password',
+  });
+  const keyUnlock = h(
+    'button',
+    {
+      id: 'key-unlock',
+      'data-testid': 'key-unlock',
+      type: 'button',
+      class: 'btn btn-primary',
+      disabled: true,
+    },
+    ['Unlock and use']
+  );
+  const keyCancel = h(
+    'button',
+    {
+      id: 'key-panel-cancel',
+      'data-testid': 'key-panel-cancel',
+      type: 'button',
+      class: 'btn btn-quiet',
+    },
+    ['Cancel']
+  );
+  const keyStatus = h('p', {
+    id: 'key-status',
+    'data-testid': 'key-status',
+    class: 'key-status',
+    role: 'status',
+  });
+
+  const el = h(
+    'div',
+    {
+      id: 'key-unlock-dialog',
+      'data-testid': 'key-unlock-dialog',
+      class: 'key-panel',
+      role: 'group',
+      'aria-label': 'Use a saved restore key',
+    },
+    [
+      h('p', {
+        class: 'key-panel-note',
+        text: 'A restore key holds the real values. Keep it as safe as the original file.',
+      }),
+      h('div', { class: 'key-file-row' }, [keyChoose, keyFile, keyFileName]),
+      h('div', { class: 'key-panel-field' }, [
+        h('label', { for: 'key-pass', text: 'Passphrase' }),
+        keyPass,
+      ]),
+      h('div', { class: 'key-panel-actions' }, [keyUnlock, keyCancel]),
+      keyStatus,
+    ]
+  );
+
+  const panel = {
+    el,
+    keyFile,
+    keyFileName,
+    keyPass,
+    keyUnlock,
+    keyStatus,
+    busy: false,
+    onDocKeydown: null,
+  };
+
+  keyPass.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!keyUnlock.disabled && !panel.busy) keyUnlock.click();
+  });
+
+  keyFile.addEventListener('change', () => {
+    const file = keyFile.files && keyFile.files[0];
+    keyFileName.textContent = file ? file.name : 'No file chosen';
+    refreshKeyUnlock(panel);
+  });
+  keyPass.addEventListener('input', () => refreshKeyUnlock(panel));
+  keyCancel.addEventListener('click', () => closeKeyPanel({ focusLink: true }));
+
+  keyUnlock.addEventListener('click', async () => {
+    const file = keyFile.files && keyFile.files[0];
+    if (!file || panel.busy) return;
+    panel.busy = true;
+    refreshKeyUnlock(panel);
+    keyStatus.classList.remove('is-attn');
+    keyStatus.textContent = 'Unlocking\u2026';
+    try {
+      let text;
+      try {
+        text = await file.text();
+      } catch {
+        setKeyStatus(panel, "That file couldn't be read.", true);
+        return;
+      }
+      let entries;
+      try {
+        entries = await decryptKey(text, keyPass.value);
+      } catch (err) {
+        if (err && err.code === 'NOT_A_KEY') {
+          setKeyStatus(panel, "This isn't a restore key we can read.", true);
+        } else {
+          setKeyStatus(panel, "That passphrase doesn't unlock this key.", true);
+          keyPass.value = '';
+          keyPass.focus();
+        }
+        return;
+      }
+      let createdAt = NOW;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed.createdAt === 'string' && parsed.createdAt) {
+          createdAt = parsed.createdAt;
+        }
+      } catch {
+        /* fall back to the page's report time */
+      }
+      keyEntryCount = new Set(entries.map((e) => String(e[0]))).size;
+      keyEntries = restoreMapFromEntries(entries);
+      keyLabel = file.name;
+      const id = addKeySource(file.name, entries, createdAt);
+      selectSource(id);
+      keyPass.value = '';
+      document.removeEventListener('keydown', panel.onDocKeydown, true);
+      closeKeyPanel({ focusLink: false });
+      refreshRestore();
+      if (panelTextarea && panelTextarea.focus) panelTextarea.focus();
+    } finally {
+      panel.busy = false;
+      if (keyPanel === panel) refreshKeyUnlock(panel);
+    }
+  });
+
+  el.hidden = false;
+  panelSourceCard.appendChild(el);
+  keyPanel = panel;
+  if (panelKeyLink) panelKeyLink.setAttribute('aria-expanded', 'true');
+  panel.onDocKeydown = (event) => {
+    if (!keyPanel || keyPanel !== panel) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeKeyPanel({ focusLink: true });
+    }
+  };
+  document.addEventListener('keydown', panel.onDocKeydown, true);
+  keyPass.focus();
+}
+
+export function closeRestoreKeyPanel() {
+  if (keyPanel) closeKeyPanel({ focusLink: false });
+}
 
 function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
@@ -141,6 +351,7 @@ export function mountRestoreScreen(root) {
       'data-testid': 'restore-key-link',
       type: 'button',
       class: 'btn btn-quiet',
+      'aria-expanded': 'false',
     },
     ['Use a saved restore key instead']
   );
@@ -307,207 +518,33 @@ export function mountRestoreScreen(root) {
     restoreFileStatus,
   ]);
 
+  const sourceCard = h(
+    'div',
+    {
+      id: 'restore-source-card',
+      'data-testid': 'restore-source-card',
+      class: 'restore-source-card',
+    },
+    [sourceBar]
+  );
+  panelSourceCard = sourceCard;
+  panelKeyLink = keyLink;
+  panelTextarea = textarea;
+
   root.appendChild(heading);
   root.appendChild(explainer);
-  root.appendChild(sourceBar);
+  root.appendChild(sourceCard);
   root.appendChild(collisionNote);
   root.appendChild(panes);
   root.appendChild(actions);
   root.appendChild(pickRow);
 
-  // ---------- Key unlock dialog ----------
+  // ---------- Key unlock panel ----------
 
-  let dialogBackdrop = document.getElementById('key-unlock-backdrop');
-  if (!dialogBackdrop) {
-    const keyFile = h('input', {
-      id: 'key-file',
-      'data-testid': 'key-file',
-      type: 'file',
-      accept: '.json,application/json',
-      hidden: true,
-    });
-    const keyChoose = h(
-      'button',
-      {
-        id: 'key-choose',
-        'data-testid': 'key-choose',
-        type: 'button',
-        class: 'btn btn-secondary',
-        onclick: () => keyFile.click(),
-      },
-      ['Choose a key file']
-    );
-    const keyPass = h('input', {
-      id: 'key-pass',
-      'data-testid': 'key-pass',
-      type: 'password',
-      autocomplete: 'current-password',
-    });
-    const keyCancel = h(
-      'button',
-      {
-        id: 'key-cancel',
-        'data-testid': 'key-cancel',
-        type: 'button',
-        class: 'btn btn-secondary',
-      },
-      ['Cancel']
-    );
-    const keyUnlock = h(
-      'button',
-      {
-        id: 'key-unlock',
-        'data-testid': 'key-unlock',
-        type: 'button',
-        class: 'btn btn-secondary',
-        disabled: true,
-      },
-      ['Unlock']
-    );
-    const keyUse = h(
-      'button',
-      {
-        id: 'key-use',
-        'data-testid': 'key-use',
-        type: 'button',
-        class: 'btn btn-secondary',
-        disabled: true,
-      },
-      ['Use this key']
-    );
-    const keyStatus = h('p', {
-      id: 'key-status',
-      'data-testid': 'key-status',
-      class: 'restore-file-status',
-      role: 'status',
-    });
-
-    const dialog = h(
-      'div',
-      {
-        id: 'key-unlock-dialog',
-        'data-testid': 'key-unlock-dialog',
-        class: 'dialog key-dialog',
-        role: 'dialog',
-        'aria-modal': 'true',
-        'aria-labelledby': 'key-unlock-title',
-      },
-      [
-        h('h2', { id: 'key-unlock-title', text: 'Use a saved restore key' }),
-        h('p', {
-          class: 'restore-file-hint',
-          text: 'Open a key file you saved earlier. The passphrase is never stored.',
-        }),
-        keyChoose,
-        keyFile,
-        h('label', { for: 'key-pass', text: 'Passphrase' }),
-        keyPass,
-        h('div', { class: 'dialog-actions' }, [keyCancel, keyUnlock, keyUse]),
-        keyStatus,
-      ]
-    );
-    dialog.hidden = true;
-
-    dialogBackdrop = h('div', { class: 'dialog-backdrop', id: 'key-unlock-backdrop' }, [dialog]);
-    dialogBackdrop.hidden = true;
-    document.body.appendChild(dialogBackdrop);
-
-    const refreshUnlockState = () => {
-      const hasFile = Boolean(keyFile.files && keyFile.files[0]);
-      keyUnlock.disabled = !(hasFile && keyPass.value.length > 0);
-    };
-    keyFile.addEventListener('change', refreshUnlockState);
-    keyPass.addEventListener('input', refreshUnlockState);
-
-    const closeDialog = () => {
-      dialogBackdrop.hidden = true;
-      dialog.hidden = true;
-      pendingKeySourceId = null;
-      keyUse.disabled = true;
-      document.removeEventListener('keydown', onKeydown, true);
-      const target =
-        unlockOpener && unlockOpener.isConnected ? unlockOpener : keyLink;
-      if (target && target.focus) target.focus();
-    };
-
-    const onKeydown = (event) => {
-      if (dialogBackdrop.hidden) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeDialog();
-        return;
-      }
-      if (event.key === 'Tab') trapFocusTab(dialog, event);
-    };
-
-    dialogBackdrop.addEventListener('click', (event) => {
-      if (event.target === dialogBackdrop) closeDialog();
-    });
-    keyCancel.addEventListener('click', closeDialog);
-
-    keyLink.addEventListener('click', () => {
-      keyFile.value = '';
-      keyPass.value = '';
-      keyStatus.textContent = '';
-      keyUse.disabled = true;
-      pendingKeySourceId = null;
-      keyUnlock.disabled = true;
-      unlockOpener = document.activeElement;
-      dialogBackdrop.hidden = false;
-      dialog.hidden = false;
-      document.addEventListener('keydown', onKeydown, true);
-      if (keyPass.disabled) keyChoose.focus();
-      else keyPass.focus();
-    });
-
-    keyUnlock.addEventListener('click', async () => {
-      const file = keyFile.files && keyFile.files[0];
-      if (!file) return;
-      let text;
-      try {
-        text = await file.text();
-      } catch {
-        keyStatus.textContent = "That file couldn't be read.";
-        return;
-      }
-      try {
-        const entries = await decryptKey(text, keyPass.value);
-        let createdAt = NOW;
-        try {
-          const parsed = JSON.parse(text);
-          if (parsed && typeof parsed.createdAt === 'string' && parsed.createdAt) {
-            createdAt = parsed.createdAt;
-          }
-        } catch {
-          /* fall back to the page's report time */
-        }
-        keyEntryCount = new Set(entries.map((e) => String(e[0]))).size;
-        keyEntries = restoreMapFromEntries(entries);
-        keyLabel = file.name;
-        pendingKeySourceId = addKeySource(file.name, entries, createdAt);
-        keyStatus.textContent =
-          'Unlocked ' + keyEntryCount + ' placeholders from ' + file.name + '.';
-        keyUse.disabled = false;
-      } catch (err) {
-        if (err && err.code === 'NOT_A_KEY') {
-          keyStatus.textContent = "This isn't a restore key we can read.";
-        } else {
-          keyStatus.textContent = "That passphrase doesn't unlock this key.";
-        }
-        keyUse.disabled = true;
-      }
-    });
-
-    keyUse.addEventListener('click', () => {
-      if (pendingKeySourceId == null) return;
-      selectSource(pendingKeySourceId);
-      pendingKeySourceId = null;
-      closeDialog();
-      refreshRestore();
-    });
-
-    ui = { keyDialog: dialog, closeKeyDialog: closeDialog };
-  }
+  keyLink.addEventListener('click', () => {
+    if (keyPanel) closeKeyPanel({ focusLink: false });
+    else openKeyPanel();
+  });
 
   // ---------- Source rendering ----------
 
@@ -528,11 +565,13 @@ export function mountRestoreScreen(root) {
     sourceText.hidden = false;
     if (src.kind === 'key') {
       sourceText.textContent =
-        'Using ' +
-        plural(src.count, 'placeholder', 'placeholders') +
-        ' from ' +
+        'Using restore key ' +
         src.sourceName +
-        ', unlocked from a saved restore key.';
+        ': ' +
+        plural(src.count, 'placeholder', 'placeholders') +
+        ', saved ' +
+        (src.date || '') +
+        '.';
     } else {
       sourceText.textContent =
         'Using ' +

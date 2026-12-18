@@ -14,6 +14,7 @@ import {
 } from '../src/engine/treat.js';
 import { restoreDocument, restoreMapFromEntries } from '../src/engine/restore.js';
 import { encodeText } from '../src/engine/text.js';
+import { unlockKey } from './helpers/ui.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -372,21 +373,11 @@ test('a saved and reopened restore key restores the same bytes', async ({
   const page2 = second.page;
   await page2.getByTestId('nav-restore').click();
   await expect(page2.getByTestId('screen-restore')).toBeVisible();
-  await page2.getByTestId('restore-key-link').click();
-  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
-  await page2.getByTestId('key-file').setInputFiles({
-    name: keyName,
-    mimeType: 'application/json',
-    buffer: fs.readFileSync(keyPath),
-  });
-  await page2.getByTestId('key-pass').fill(PASSPHRASE);
-  await page2.getByTestId('key-unlock').click();
-  await expect(page2.getByTestId('key-status')).toHaveText(
-    /^Unlocked \d+ placeholders from .+\.json\.$/
+  await unlockKey(
+    page2,
+    { name: keyName, mimeType: 'application/json', buffer: fs.readFileSync(keyPath) },
+    PASSPHRASE
   );
-  await expect(page2.getByTestId('key-use')).toBeEnabled();
-  await page2.getByTestId('key-use').click();
-  await expect(page2.getByTestId('key-unlock-dialog')).toBeHidden();
 
   for (let i = 0; i < CASES.length; i += 1) {
     const item = CASES[i];
