@@ -222,7 +222,12 @@ test.describe('UI-E19 workspace layout', () => {
         noteBeforeGrid: follows(note, grid),
         filterInNote: note.contains(document.getElementById('filter-changed')),
         coverageInPreview: preview.contains(coverageLink),
-        coverageIsLastInNote: note.lastElementChild === coverageLink,
+        coverageIsLastInNote:
+          document.getElementById('preview-note-left').lastElementChild === coverageLink,
+        viewFiltersInNote: note.contains(document.getElementById('view-filters')),
+        columnInViewFilters: document
+          .getElementById('view-filters')
+          .contains(document.getElementById('column-filter')),
         coverageBeforeGrid:
           coverageLink.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top,
         hasCoverageNote: document.querySelectorAll(
@@ -239,6 +244,8 @@ test.describe('UI-E19 workspace layout', () => {
     expect(order.filterInNote).toBe(true);
     expect(order.coverageInPreview).toBe(true);
     expect(order.coverageIsLastInNote).toBe(true);
+    expect(order.viewFiltersInNote).toBe(true);
+    expect(order.columnInViewFilters).toBe(true);
     expect(order.coverageBeforeGrid).toBe(true);
     expect(order.hasCoverageNote).toBe(0);
     expect(order.parentIds).toEqual(['preview', 'preview', 'preview']);

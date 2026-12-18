@@ -239,9 +239,11 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
   await setColumnMode(page, '[data-testid="column-mode"][data-col="' + target.col + '"]', 'SKIP');
   await closeColumnsSheet(page);
 
+  await expect(page.getByTestId('column-filter')).toBeVisible();
   if ((await page.locator('#grid th[data-col="' + target.col + '"]').count()) === 0) {
     await page.getByTestId('show-all-columns').click();
   }
+  await expect(page.getByTestId('show-all-columns')).toHaveAttribute('aria-pressed', 'true');
   const header = page.locator('#grid th[data-col="' + target.col + '"]');
   await expect(header).toContainText('Not changed');
   const skippedCells = page.locator('#grid td[data-col="' + target.col + '"]');

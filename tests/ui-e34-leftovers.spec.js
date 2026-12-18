@@ -56,11 +56,18 @@ test('hidden skip link, coverage link, and the row switch', async ({ browser }) 
   await expect(link).toHaveText("What it doesn't check");
   await expect(link).toHaveAttribute('href', '#/about');
   expect(
-    await page.evaluate(
-      () =>
-        document.getElementById('preview-note').lastElementChild ===
-        document.getElementById('coverage-link')
-    )
+    await page.evaluate(() => {
+      const note = document.getElementById('preview-note');
+      const left = document.getElementById('preview-note-left');
+      const filters = document.getElementById('view-filters');
+      return (
+        note.firstElementChild === left &&
+        note.lastElementChild === filters &&
+        left.lastElementChild === document.getElementById('coverage-link') &&
+        filters.contains(document.getElementById('filter-changed')) &&
+        filters.contains(document.getElementById('column-filter'))
+      );
+    })
   ).toBe(true);
 
   const hiddenBox = await page.getByTestId('skip-to-table').boundingBox();
