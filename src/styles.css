@@ -800,9 +800,16 @@ body {
   font-family: var(--font-mono);
 }
 
-#grid .hl.type-hit, #grid .out.type-hit, #row-cards .hl.type-hit, #row-cards .out.type-hit {
+#grid .hl.type-hit, #grid .out.type-hit, #row-cards .hl.type-hit, #row-cards .out.type-hit,
+#doc .hl.type-hit, #doc .out.type-hit, .doc .hl.type-hit, .doc .out.type-hit {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+.doc--filtered .doc-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1.45em;
 }
 
 .doc .hl, .doc .out {
