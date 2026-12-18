@@ -297,11 +297,11 @@ test.describe('UI-E31 find what you click in the rail', () => {
         .sort((a, b) => a - b);
     });
     expect(phoneIntersection.length).toBeGreaterThan(0);
-    await page.getByTestId('filter-changed').check();
+    await page.getByTestId('rows-changed').click();
     await page.evaluate(() => window.__pii.whenIdle());
     expect(await collectRows(page)).toEqual(phoneIntersection);
     expect((await page.getByTestId('page-info').textContent()).endsWith('of ' + fmt(phoneIntersection.length))).toBe(true);
-    await page.getByTestId('filter-changed').uncheck();
+    await page.getByTestId('rows-all').click();
     await page.evaluate(() => window.__pii.whenIdle());
     expect(await collectRows(page)).toEqual(await distinctRows(page, 'PHONE'));
 
@@ -329,11 +329,11 @@ test.describe('UI-E31 find what you click in the rail', () => {
         .sort((a, b) => a - b);
     });
     expect(intersection).toEqual([2]);
-    await page.getByTestId('filter-changed').check();
+    await page.getByTestId('rows-changed').click();
     await page.evaluate(() => window.__pii.whenIdle());
     expect(await collectRows(page)).toEqual(intersection);
     expect((await page.getByTestId('page-info').textContent()).endsWith('of 1')).toBe(true);
-    await page.getByTestId('filter-changed').uncheck();
+    await page.getByTestId('rows-all').click();
     await page.evaluate(() => window.__pii.whenIdle());
     expect(await collectRows(page)).toEqual([1, 2]);
 

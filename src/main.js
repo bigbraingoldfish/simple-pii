@@ -43,6 +43,7 @@ import { mountSettings, openSettings } from './ui/settings.js';
 import { mountAboutScreen, scrollToAboutSection } from './ui/about.js';
 import { setAboutOpener } from './ui/export.js';
 import { initTheme } from './ui/theme.js';
+import { hideToast } from './ui/toast.js';
 
 const VERSION = '1.0.0';
 const RULES_VERSION = rules.version;
@@ -104,6 +105,7 @@ function closeNavMenu() {
 
 function applyRoute() {
   closeNavMenu();
+  hideToast();
   const hash = location.hash;
   if (hash === '') {
     replaceRoute('#/');

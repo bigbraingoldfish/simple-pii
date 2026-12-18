@@ -160,6 +160,9 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   expect((await page.evaluate(async () => window.__pii.report())).restoreKeySaved).toBe(true);
 
   await expect(page.getByTestId('toast')).toHaveText('Restore key saved.');
+  await page.getByTestId('nav-about').click();
+  await expect(page.getByTestId('toast')).toBeHidden();
+  await page.getByTestId('nav-clean').click();
   expectClean(first.consoleErrors, first.pageErrors, first.requests);
   await first.context.close();
 

@@ -198,6 +198,13 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await expect(page.getByTestId('toast')).toBeHidden();
   await page.getByTestId('key-dialog').getByTestId('key-cancel').click();
 
+  await page.getByTestId('copy-clean').click();
+  await expect(page.getByTestId('toast')).toContainText('Cleaned text copied.');
+  await page.getByTestId('nav-about').click();
+  await expect(page.getByTestId('toast')).toBeHidden();
+  await page.getByTestId('nav-clean').click();
+  await expect(page.getByTestId('toast')).toBeHidden();
+
   // Confirmation screenshot in the dark theme, above the settings dialog.
   await page.evaluate(async () => {
     document.documentElement.dataset.theme = 'dark';

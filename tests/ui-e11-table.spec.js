@@ -279,7 +279,8 @@ test('keyboard order and Skip to table', async ({ browser }) => {
   }
   expect(landed).toBe('decide-change');
 
-  await page.getByTestId('skip-to-table').click();
+  await page.getByTestId('skip-to-table').focus();
+  await page.keyboard.press('Enter');
   expect(
     await page.evaluate(async () => document.activeElement === document.getElementById('grid'))
   ).toBe(true);

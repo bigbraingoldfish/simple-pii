@@ -186,7 +186,7 @@ test('the document is one Tab stop with arrows, Enter and Escape', async ({ brow
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
 
   await loadSample(page, 'chats');
-  await page.evaluate(() => document.querySelector('#coverage-note summary').focus());
+  await page.evaluate(() => document.querySelector('[data-testid="coverage-link"]').focus());
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => document.activeElement && document.activeElement.id)).toBe(
     'doc'

@@ -1629,7 +1629,7 @@ export function renderReviewStep(entry, refresh) {
   if (requiredPending.length > 0) optionalWalk = false;
   const undoI = undoInfo();
   const canUndo = Boolean(
-    undoI && undoI.kind === 'decision' && undoI.entryId === entry.ds.id
+    undoI && undoI.kind === 'card' && undoI.entryId === entry.ds.id
   );
   let cardMode = null;
   let cardItems = [];
@@ -1649,7 +1649,7 @@ export function renderReviewStep(entry, refresh) {
 
   const onDecide = async (det, action) => {
     const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
-      decideOn(entry, det.id, action, { onProgress })
+      decideOn(entry, det.id, action, { onProgress, undoKind: 'card' })
     );
     if (result && result.cancelled) return;
     hideToast();
@@ -1666,7 +1666,7 @@ export function renderReviewStep(entry, refresh) {
       optionalWalk = false;
       const info = undoInfo();
       pendingFocus =
-        info && info.kind === 'decision' && info.entryId === entry.ds.id
+        info && info.kind === 'card' && info.entryId === entry.ds.id
           ? 'decide-undo'
           : 'download-clean';
     } else pendingFocus = 'download-clean';
@@ -1739,33 +1739,52 @@ export function renderReviewStep(entry, refresh) {
       hidden: true,
     })
   );
-  const coverageNote = h('details', { id: 'coverage-note', 'data-testid': 'coverage-note' }, [
-    h('summary', { text: "What Simple PII doesn't check" }),
-    h('a', {
-      id: 'coverage-link',
-      'data-testid': 'coverage-link',
-      href: '#/about',
-      text: 'See the full list on About & safety',
-      onclick: (e) => {
-        e.preventDefault();
-        openAboutSection('not-checked');
-      },
-    }),
-  ]);
-  previewChildren.push(coverageNote);
-  let filterChanged = null;
+  let filterSeg = null;
   if (isTable) {
-    filterChanged = h('input', {
-      type: 'checkbox',
-      id: 'filter-changed',
-      'data-testid': 'filter-changed',
-      checked: Boolean(state.filterChanged),
-      onchange: (e) => {
-        state.filterChanged = Boolean(e.target.checked);
-        state.page = 1;
-        refreshHook();
+    filterSeg = h(
+      'div',
+      {
+        id: 'filter-changed',
+        'data-testid': 'filter-changed',
+        class: 'seg',
+        role: 'group',
+        'aria-label': 'Rows to show',
       },
-    });
+      [
+        h(
+          'button',
+          {
+            id: 'rows-all',
+            'data-testid': 'rows-all',
+            type: 'button',
+            class: 'btn btn-sm',
+            'aria-pressed': state.filterChanged ? 'false' : 'true',
+            onclick: () => {
+              state.filterChanged = false;
+              state.page = 1;
+              refreshHook();
+            },
+          },
+          ['All rows']
+        ),
+        h(
+          'button',
+          {
+            id: 'rows-changed',
+            'data-testid': 'rows-changed',
+            type: 'button',
+            class: 'btn btn-sm',
+            'aria-pressed': state.filterChanged ? 'true' : 'false',
+            onclick: () => {
+              state.filterChanged = true;
+              state.page = 1;
+              refreshHook();
+            },
+          },
+          ['Rows with personal details']
+        ),
+      ]
+    );
   }
   const skipToTable = h(
     'button',
@@ -1787,9 +1806,7 @@ export function renderReviewStep(entry, refresh) {
   const previewNote = h('div', { id: 'preview-note', 'data-testid': 'preview-note' }, [
     skipToTable,
     renderColorLegend(),
-    isTable
-      ? h('label', { class: 'filter-label' }, [filterChanged, ' Only rows with changes'])
-      : null,
+    filterSeg,
   ]);
   if (optionalPending.length > 0 && !optionalWalk && optionalSkippedFor !== entry.ds.id) {
     const offer = renderOptionalOffer(entry, optionalPending, () => {
@@ -1797,13 +1814,7 @@ export function renderReviewStep(entry, refresh) {
       pendingFocus = 'decide-change';
       refreshHook();
     });
-    if (offer) {
-      if (isTable) previewNote.appendChild(offer);
-      else {
-        const at = previewChildren.indexOf(coverageNote);
-        previewChildren.splice(at < 0 ? previewChildren.length : at, 0, offer);
-      }
-    }
+    if (offer) previewNote.appendChild(offer);
   }
   if (isTable) {
     const info = tableColumnInfo(entry);
@@ -1858,6 +1869,19 @@ export function renderReviewStep(entry, refresh) {
       })
     );
   }
+  previewNote.appendChild(
+    h('a', {
+      id: 'coverage-link',
+      'data-testid': 'coverage-link',
+      class: 'coverage-link',
+      href: '#/about',
+      text: "What it doesn't check",
+      onclick: (e) => {
+        e.preventDefault();
+        openAboutSection('not-checked');
+      },
+    })
+  );
   previewChildren.push(previewNote);
   if (isTable) previewChildren.push(renderTable(entry, onOpen));
   else previewChildren.push(renderDocument(entry, onOpen));

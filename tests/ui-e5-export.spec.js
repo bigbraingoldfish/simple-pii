@@ -106,6 +106,11 @@ test('the action bar gates, downloads, reports, and keeps the gate honest', asyn
   await page.getByTestId('copy-clean').click();
   await expect(page.getByTestId('toast')).toContainText('Cleaned text copied.');
   await expect(page.getByTestId('toast')).toBeVisible();
+  {
+    const box = await page.getByTestId('toast').boundingBox();
+    expect(Math.abs(box.x - 16)).toBeLessThanOrEqual(1);
+    expect(box.width).toBeLessThanOrEqual(360);
+  }
 
   // ---------- 4. Download the cleaned file ----------
   const report = await page.evaluate(() => window.__pii.report());
