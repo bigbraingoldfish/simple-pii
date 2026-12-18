@@ -1635,7 +1635,7 @@
   - **How we'll check:** run `npx playwright test tests/int-e6-polish.spec.js`, expect exit code 0; the test runs every sample through navigation, colour, rail and reading checks in both themes, checks narrow widths and storage, and saves the screenshot set.
   - **If this fails, the user sees:** One screen that still behaves like the old build.
 
-- [ ] `UI-E37` | HIGH | Wordmark and rail rows: the Simple PII header link styled as the product name, and Numbers and secrets rows on one line (branch: `phase/ui-e37`)
+- [x] `UI-E37` | HIGH | Wordmark and rail rows: the Simple PII header link styled as the product name, and Numbers and secrets rows on one line (branch: `phase/ui-e37`)
 
   > Test: Load the tickets sample and confirm "Simple PII" at the top left is dark and not underlined, and each Numbers and secrets row shows its name, count and rule on one line.
 
