@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { encryptKey, decryptKey } from '../src/engine/keyfile.js';
+import { unlockKey } from './helpers/ui.js';
 
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
@@ -174,7 +175,7 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await expect(page2.getByTestId('screen-restore')).toBeVisible();
   await page2.getByTestId('restore-key-link').click();
   await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
-  await expect(page2.getByTestId('key-use')).toBeDisabled();
+  await expect(page2.getByTestId('key-unlock')).toBeDisabled();
 
   await page2.getByTestId('key-file').setInputFiles({
     name: 'support-tickets-restore-key-2026-03-02.json',
@@ -186,22 +187,20 @@ test('saving a restore key and unlocking it in a later session', async ({ browse
   await expect(page2.getByTestId('key-status')).toHaveText(
     "That passphrase doesn't unlock this key."
   );
-  await expect(page2.getByTestId('key-use')).toBeDisabled();
-  await expect(page2.getByTestId('restore-source-select')).toBeHidden();
+  await expect(page2.getByTestId('key-unlock')).toBeDisabled();
 
-  await page2.getByTestId('key-pass').fill(PASSPHRASE);
-  await page2.getByTestId('key-unlock').click();
-  await expect(page2.getByTestId('key-status')).toHaveText(
-    'Unlocked 70 placeholders from support-tickets-restore-key-2026-03-02.json.'
+  await unlockKey(
+    page2,
+    {
+      name: 'support-tickets-restore-key-2026-03-02.json',
+      mimeType: 'application/json',
+      buffer: fs.readFileSync(keyPath),
+    },
+    PASSPHRASE
   );
-  expect(await page2.evaluate(async () => window.__pii.sources()[0].selected)).toBe(false);
-  await expect(page2.getByTestId('restore-source')).toBeHidden();
-  await expect(page2.getByTestId('restore-key-link')).toBeVisible();
-  await expect(page2.getByTestId('key-use')).toBeEnabled();
-  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
-
-  await page2.getByTestId('key-use').click();
-  await expect(page2.getByTestId('key-unlock-dialog')).toBeHidden();
+  expect(await page2.evaluate(async () => window.__pii.sources()[0].selected)).toBe(true);
+  await expect(page2.getByTestId('restore-source')).toContainText('Using restore key');
+  await expect(page2.getByTestId('key-unlock-dialog')).toHaveCount(0);
 
   await page2.getByTestId('restore-input').fill('Thanks [NAME_1]');
   await expect(page2.getByTestId('restore-output')).toHaveText('Thanks Maria Gonzalez');

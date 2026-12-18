@@ -175,7 +175,9 @@ test('damaged restore keys are refused before key derivation', async ({ browser 
     await page.getByTestId('key-unlock').click();
     await expect(page.getByTestId('key-status')).toHaveText(OK_KEY_TEXT, { timeout: 2000 });
     expect(Date.now() - t0).toBeLessThan(2000);
-    await expect(page.getByTestId('key-use')).toBeDisabled();
+    await expect(page.getByTestId('key-unlock-dialog')).toBeVisible();
+    await expect(page.getByTestId('key-file-name')).toHaveText('bad-key.json');
+    await expect(page.getByTestId('key-unlock')).toBeEnabled();
   }
 
   await page.getByTestId('key-file').setInputFiles({
@@ -188,6 +190,10 @@ test('damaged restore keys are refused before key derivation', async ({ browser 
   await expect(page.getByTestId('key-status')).toHaveText(WRONG_PASS_TEXT, {
     timeout: 30000,
   });
+  await expect(page.getByTestId('key-pass')).toHaveValue('');
+  await expect(page.getByTestId('key-pass')).toBeFocused();
+  await expect(page.getByTestId('key-unlock')).toBeDisabled();
+  await expect(page.getByTestId('key-unlock-dialog')).toBeVisible();
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();

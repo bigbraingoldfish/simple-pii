@@ -2,7 +2,7 @@ import rules from '../fixtures/rules-v1.json';
 import lexicon from '../fixtures/lexicon-en.json';
 import { mountCleanScreen, refresh, setStep, selectFile, applyRouteStep } from './ui/clean.js';
 import { onRoute, notifyRoute, replaceRoute, navigate } from './ui/router.js';
-import { mountRestoreScreen, refreshRestore } from './ui/restore.js';
+import { mountRestoreScreen, refreshRestore, closeRestoreKeyPanel } from './ui/restore.js';
 import {
   R,
   state,
@@ -121,6 +121,8 @@ function applyRoute() {
   let target = 'screen-clean';
   if (hash === '#/restore') target = 'screen-restore';
   else if (hash === '#/about') target = 'screen-about';
+
+  if (target !== 'screen-restore') closeRestoreKeyPanel();
 
   if (target === 'screen-about') {
     if (!aboutMounted) {

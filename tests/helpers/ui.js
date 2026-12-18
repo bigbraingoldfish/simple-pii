@@ -27,3 +27,18 @@ export async function setTheme(page, theme) {
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('settings-dialog')).toBeHidden();
 }
+
+export async function unlockKey(page, filePath, passphrase) {
+  await expect(page.getByTestId('screen-restore')).toBeVisible();
+  if ((await page.getByTestId('key-unlock-dialog').count()) === 0) {
+    await page.getByTestId('restore-key-link').click();
+  }
+  await expect(page.getByTestId('key-unlock-dialog')).toBeVisible();
+  await page.getByTestId('key-file').setInputFiles(filePath);
+  await expect(page.getByTestId('key-file-name')).not.toHaveText('No file chosen');
+  await page.getByTestId('key-pass').fill(passphrase);
+  await expect(page.getByTestId('key-unlock')).toBeEnabled();
+  await page.getByTestId('key-unlock').click();
+  await expect(page.getByTestId('key-unlock-dialog')).toBeHidden({ timeout: 30000 });
+  await expect(page.getByTestId('restore-source')).toContainText('Using restore key');
+}

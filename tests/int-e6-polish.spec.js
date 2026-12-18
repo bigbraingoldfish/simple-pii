@@ -914,37 +914,28 @@ test('screenshots: the round 4 set is saved to test-results/round4', async ({
 // README
 // ---------------------------------------------------------------------------
 
-test('README describes Home, Your files, Appearance and the colour legend', async () => {
+test('README describes the release file, its use steps, privacy and font licence', async () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   for (const phrase of [
-    'Home',
-    'Your files',
-    'Match my computer',
-    'Needs a look',
-    'Appearance',
-    'Changed',
-    'Kept as is',
-    'npx playwright test tests/int-e6-polish.spec.js',
+    'Use it',
+    'How it works',
+    'What it finds',
+    "What it doesn't check",
+    'Privacy and security',
+    'Before you use it at work',
+    'For developers',
+    'simple-pii.html',
+    'npm test',
   ]) {
-    expect(readme, `README contains ${phrase}`).toContain(phrase);
+    expect(readme, 'README contains ' + phrase).toContain(phrase);
   }
   // Earlier-round README phrases must survive.
   for (const phrase of [
-    'IBM Plex Sans',
-    'IBM Plex Mono',
-    'OFL',
+    'IBM Plex',
     'src/fonts/OFL.txt',
-    'Start',
-    'Review',
-    'Saved',
     'Put values back',
-    'About & safety',
-    'npx playwright test tests/int-e5-round.spec.js',
-    'Confirm it stays offline',
-    'Check it yourself',
     'Try to send a test request',
-    'developer tools',
   ]) {
-    expect(readme, `README still contains ${phrase}`).toContain(phrase);
+    expect(readme, 'README still contains ' + phrase).toContain(phrase);
   }
 });

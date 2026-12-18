@@ -839,6 +839,7 @@ function buildKeyDialog() {
     'data-testid': 'key-pass-1',
     type: 'password',
     autocomplete: 'new-password',
+    'aria-describedby': 'key-pass-1-hint',
   });
   const pass2 = h('input', {
     id: 'key-pass-2',
@@ -878,11 +879,21 @@ function buildKeyDialog() {
       h('div', { class: 'dialog' }, [
         h('h2', { id: 'key-title', text: 'Save a restore key' }),
         h('p', {
+          class: 'key-hint key-sensitivity',
+          text: 'A restore key holds the real values. Keep it as safe as the original file.',
+        }),
+        h('p', {
           class: 'key-hint',
           text: 'There is no way to recover a forgotten passphrase.',
         }),
         h('label', { for: 'key-pass-1', text: 'Passphrase' }),
         pass1,
+        h('p', {
+          id: 'key-pass-1-hint',
+          'data-testid': 'key-pass-1-hint',
+          class: 'key-hint',
+          text: 'At least 12 characters.',
+        }),
         h('label', { for: 'key-pass-2', text: 'Enter it again' }),
         pass2,
         error,

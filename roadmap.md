@@ -1711,7 +1711,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e39-word-breaks.spec.js`, expect exit code 0; the test measures every highlighted value in two samples at three widths for breaks inside a segment and saves the screenshot set.
   - **If this fails, the user sees:** `maria.gonzalez@ex` on one line and `ample.com` on the next.
 
-- [ ] `UI-E40` | CRITICAL | Key picker in place: the saved-key panel inside the source card on Put values back, one-step Unlock and use, clear states, never shown on other screens (branch: `phase/ui-e40`)
+- [x] `UI-E40` | CRITICAL | Key picker in place: the saved-key panel inside the source card on Put values back, one-step Unlock and use, clear states, never shown on other screens (branch: `phase/ui-e40`)
 
   > Test: Save a restore key for the tickets sample, open Put values back in a new tab, open Use a saved restore key, choose the key, type the passphrase, press Unlock and use, and confirm the source line names the key and the panel closes.
 

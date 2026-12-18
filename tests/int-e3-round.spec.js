@@ -577,10 +577,9 @@ async function assertNoSidewaysScroll(page, label) {
   expect(scrollWidth, `${label} does not scroll sideways`).toBeLessThanOrEqual(clientWidth);
 }
 
-test('the README describes the new path', async () => {
+test('the README describes the release path', async () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  expect(readme).toContain('Go to it');
-  expect(readme).toContain('Check these');
-  expect(readme).toContain('npm start');
-  expect(readme).toContain('http://localhost:4111');
+  for (const phrase of ['Use it', 'Put values back', 'npm start', 'http://localhost:4111']) {
+    expect(readme, 'README contains ' + phrase).toContain(phrase);
+  }
 });

@@ -17,6 +17,7 @@ import {
   restoreMapFromEntries,
 } from '../src/engine/restore.js';
 import { parseCsv } from '../src/engine/csv.js';
+import { unlockKey } from './helpers/ui.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -243,18 +244,11 @@ test('a literal placeholder survives the page flow and a restore key', async ({
   const page2 = second.page;
 
   await page2.getByTestId('nav-restore').click();
-  await page2.getByTestId('restore-key-link').click();
-  await expect(page2.getByTestId('key-unlock-dialog')).toBeVisible();
-  await page2.getByTestId('key-file').setInputFiles({
-    name: keyName,
-    mimeType: 'application/json',
-    buffer: fs.readFileSync(keyPath),
-  });
-  await page2.getByTestId('key-pass').fill(PASSPHRASE);
-  await page2.getByTestId('key-unlock').click();
-  await expect(page2.getByTestId('key-status')).toContainText('Unlocked');
-  await page2.getByTestId('key-use').click();
-  await expect(page2.getByTestId('key-unlock-dialog')).toBeHidden();
+  await unlockKey(
+    page2,
+    { name: keyName, mimeType: 'application/json', buffer: fs.readFileSync(keyPath) },
+    PASSPHRASE
+  );
 
   await page2.getByTestId('restore-input').fill(cleaned);
   await expect(page2.getByTestId('restore-output')).toHaveText(ORIGINAL);

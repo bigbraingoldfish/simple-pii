@@ -336,7 +336,7 @@ test('focus is trapped and returned in review dialogs and sheets', async ({ brow
   await context.close();
 });
 
-test('focus is trapped in key and key-unlock dialogs and in the rail sheet', async ({
+test('focus is trapped in the key dialog and the rail sheet; the key panel closes on Escape', async ({
   browser,
 }, testInfo) => {
   const main = await openTestPage(browser);
@@ -361,9 +361,9 @@ test('focus is trapped in key and key-unlock dialogs and in the rail sheet', asy
   await page.locator('#restore-key-link').focus();
   await page.locator('#restore-key-link').click();
   await expect(page.getByTestId('key-unlock-dialog')).toBeVisible();
-  await expectTrapped(page, 'key-unlock-dialog');
+  await expect(page.getByTestId('key-pass')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('key-unlock-dialog')).toBeHidden();
+  await expect(page.getByTestId('key-unlock-dialog')).toHaveCount(0);
   expect(await activeId(page)).toBe('restore-key-link');
   main.expectClean();
   await main.context.close();
