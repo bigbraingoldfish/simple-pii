@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && node scripts/serve.mjs",
-    "test": "playwright test"
+    "test": "playwright test",
+    "release": "node scripts/build.mjs && node scripts/release.mjs",
+    "screenshots": "node scripts/build.mjs && node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
