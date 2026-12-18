@@ -69,7 +69,7 @@ const viewportMetrics = (page) =>
     clientWidth: document.documentElement.clientWidth,
   }));
 
-test('the table fits its box without sideways scrolling and keeps its sticky header', async ({
+test('the table keeps its sticky header and first column and the page never scrolls sideways', async ({
   browser,
 }) => {
   const { context, page, consoleErrors, pageErrors, requests } = await openTestPage(browser);
@@ -80,26 +80,23 @@ test('the table fits its box without sideways scrolling and keeps its sticky hea
     wrap.scrollLeft = 0;
     window.scrollTo(0, 0);
     const th = document.querySelector('#grid th.grid-head');
-    const firstCol = document.querySelector('#grid .grid-first');
-    const descCell = document.querySelector('#grid td[data-col="7"]');
     const wrapRect = wrap.getBoundingClientRect();
+    wrap.scrollLeft = 200;
+    const firstCol = document.querySelector('#grid .grid-first');
     return {
-      wrapScrollWidth: wrap.scrollWidth,
-      wrapClientWidth: wrap.clientWidth,
-      scrollLeftAfter: (wrap.scrollLeft = 200),
-      actualScrollLeft: wrap.scrollLeft,
       thPosition: getComputedStyle(th).position,
       firstColLeft: firstCol.getBoundingClientRect().left,
       wrapLeft: wrapRect.left,
-      descRight: descCell.getBoundingClientRect().right,
-      wrapRight: wrapRect.right,
     };
   });
-  expect(metrics.wrapScrollWidth).toBe(metrics.wrapClientWidth);
-  expect(metrics.actualScrollLeft).toBe(0);
   expect(metrics.thPosition).toBe('sticky');
-  expect(metrics.descRight).toBeLessThanOrEqual(metrics.wrapRight + 1);
   expect(Math.abs(metrics.firstColLeft - metrics.wrapLeft)).toBeLessThanOrEqual(1);
+
+  for (const width of [900, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    const m = await viewportMetrics(page);
+    expect(m.scrollWidth, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(m.clientWidth);
+  }
 
   expectClean(consoleErrors, pageErrors, requests);
   await context.close();

@@ -1099,6 +1099,45 @@ function renderRowCards(entry, onOpen, { shape, rowsPage, pager, visibleCols, in
   return h('div', { class: 'grid-block' }, [list, pager.element]);
 }
 
+let measureCtx = null;
+function measureWidth(text, font) {
+  if (!measureCtx) {
+    const canvas = document.createElement('canvas');
+    measureCtx = canvas.getContext('2d');
+  }
+  measureCtx.font = font;
+  return measureCtx.measureText(String(text)).width;
+}
+
+function headerSegments(name) {
+  return String(name == null ? '' : name)
+    .split(/(?<= )|(?<=_)/)
+    .filter((s) => s.length > 0);
+}
+
+function columnMinimums(entry, shape, visibleCols) {
+  const mins = new Map();
+  const chWidth = measureWidth('0000000000', '400 13px "IBM Plex Sans"');
+  for (const col of visibleCols) {
+    let widestChip = 0;
+    for (const d of entry.detections || []) {
+      if (d.status !== 'applied' || d.col !== col) continue;
+      const treatment = treatmentOf(d.type, state.treatments, R);
+      if (treatment === 'keep') continue;
+      const w = measureWidth(replacementFor(d, treatment, R), '400 13px "IBM Plex Mono"') + 4;
+      if (w > widestChip) widestChip = w;
+    }
+    let longestHeader = 0;
+    for (const seg of headerSegments(shape.names[col] || '')) {
+      const w = measureWidth(seg.trim(), '600 13px "IBM Plex Sans"');
+      if (w > longestHeader) longestHeader = w;
+    }
+    const min = Math.ceil(Math.max(widestChip, longestHeader, chWidth)) + 16;
+    mins.set(col, min);
+  }
+  return mins;
+}
+
 function renderTable(entry, onOpen) {
   const shape = tableShape(entry.ds);
   const clean = state.view === 'clean';
@@ -1120,6 +1159,7 @@ function renderTable(entry, onOpen) {
     });
   }
   const freeVisible = visibleCols.filter((c) => freeSet.has(c));
+  const mins = columnMinimums(entry, shape, visibleCols);
   let widths = visibleCols.map(() => 0);
   if (visibleCols.length > 0) {
     if (freeVisible.length > 0 && freeVisible.length === visibleCols.length) {
@@ -1138,6 +1178,20 @@ function renderTable(entry, onOpen) {
     widths[widths.length - 1] = Math.round((widths[widths.length - 1] + (100 - sum)) * 100) / 100;
   }
 
+  // Grow the table past the box when percentage shares would squeeze any
+  // column below its minimum; the table then scrolls sideways inside the box.
+  let minTableWidth = 0;
+  if (visibleCols.length > 0) {
+    visibleCols.forEach((col, i) => {
+      const share = widths[i] / 100;
+      if (share > 0) {
+        const needed = mins.get(col) / share;
+        if (needed > minTableWidth) minTableWidth = needed;
+      }
+    });
+    minTableWidth = Math.ceil(minTableWidth);
+  }
+
   const modeFor = (col) => {
     const c = entry.columns.find((x) => x.index === col);
     return c ? c.mode : null;
@@ -1149,6 +1203,7 @@ function renderTable(entry, onOpen) {
     class: 'grid',
     'aria-label': 'Table of rows',
     tabindex: '0',
+    style: minTableWidth > 0 ? { 'min-width': minTableWidth + 'px' } : {},
   });
 
   const colgroup = h(
@@ -1162,7 +1217,12 @@ function renderTable(entry, onOpen) {
   const headCells = visibleCols.map((col) => {
     const name = shape.names[col];
     const skipped = modeFor(col) === 'SKIP';
-    const children = [document.createTextNode(name)];
+    const children = [];
+    const segments = headerSegments(name);
+    for (let i = 0; i < segments.length; i += 1) {
+      children.push(document.createTextNode(segments[i]));
+      if (i < segments.length - 1) children.push(h('wbr', {}));
+    }
     if (skipped) {
       children.push(
         h('span', {
@@ -1178,6 +1238,7 @@ function renderTable(entry, onOpen) {
         scope: 'col',
         'data-col': String(col),
         class: 'grid-head' + (col === 0 ? ' grid-first' : '') + (skipped ? ' is-skipped' : ''),
+        style: { 'min-width': mins.get(col) + 'px' },
       },
       children
     );
@@ -1202,6 +1263,7 @@ function renderTable(entry, onOpen) {
         'data-col': String(col),
         'data-col-mode': mode == null ? '' : String(mode),
         class: cls,
+        style: { 'min-width': mins.get(col) + 'px' },
       });
       const clamp = h('div', { class: 'cell-clamp' });
       const dets = detectionsForCell(entry, rowNo, col);

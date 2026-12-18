@@ -1507,7 +1507,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e32-doc-find.spec.js`, expect exit code 0; the test filters a pasted text, a JSON Lines file and a JSON sample and checks lines, records, outlines and clearing.
   - **If this fails, the user sees:** The list works for tables but does nothing for text.
 
-- [ ] `UI-E33` | HIGH | Readable table and text: Sans cells, chips and headers that never break mid-token, column widths with sideways scroll and a fixed first column, and plain text in Sans (branch: `phase/ui-e33`)
+- [x] `UI-E33` | HIGH | Readable table and text: Sans cells, chips and headers that never break mid-token, column widths with sideways scroll and a fixed first column, and plain text in Sans (branch: `phase/ui-e33`)
 
   > Test: Load the customer list at 1280 wide and confirm no placeholder chip or header breaks across lines, the notes read in the normal font, and the table scrolls sideways with the first column fixed.
 
