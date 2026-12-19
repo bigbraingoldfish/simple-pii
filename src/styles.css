@@ -1985,3 +1985,14 @@ html, body { max-width: 100%; }
   #view-filters .seg { display: flex; width: 100%; }
   #view-filters .seg > button { flex: 1 1 0; justify-content: center; }
 }
+
+/* ---------- UI-E52: Put values back, wider and wrapping ---------- */
+#screen-restore { max-width: 1280px; margin: 0; padding: 24px; }
+.restore-actions { margin-top: 16px; }
+@media (min-width: 1024px) {
+  .restore-source-bar { flex-wrap: nowrap; }
+  .restore-source { flex: 1 1 240px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  #restore-source-select { flex: 1 1 240px; max-width: 420px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #restore-key-link { flex: 0 0 auto; white-space: nowrap; margin-left: auto; }
+  .restore-panes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

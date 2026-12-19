@@ -12,13 +12,15 @@ import {
   selectedRestoreMap,
   sourceCollisions,
   addKeySource,
+  cleanedFileSources,
 } from './store.js';
 import {
   restoreReply,
   replyMatches,
   restoreDocument,
   restoreMapFromEntries,
-  nextOriginal,
+  firstOriginal,
+  partialForms,
 } from '../engine/restore.js';
 import { decryptKey } from '../engine/keyfile.js';
 import { detectKind, decodeBytes, encodeText } from '../engine/text.js';
@@ -247,6 +249,15 @@ function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
 }
 
+// The data file a mismatch sentence should name, never a key file name.
+function dataFileName(src) {
+  if (!src) return 'the cleaned file';
+  if (src.kind === 'file') return src.sourceName;
+  if (src.kind === 'all') return 'the files cleaned in this tab';
+  const files = cleanedFileSources();
+  return files.length > 0 ? files[0].sourceName : 'the cleaned file';
+}
+
 function svgEl(tag, attrs) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [key, value] of Object.entries(attrs || {})) el.setAttribute(key, value);
@@ -353,7 +364,7 @@ export function mountRestoreScreen(root) {
       class: 'btn btn-quiet',
       'aria-expanded': 'false',
     },
-    ['Use a saved restore key instead']
+    ['Use a restore key']
   );
 
   const sourceBar = h(
@@ -565,7 +576,14 @@ export function mountRestoreScreen(root) {
     sourceBar.hidden = false;
     checkIcon.style.display = '';
     sourceText.hidden = false;
-    if (src.kind === 'key') {
+    if (src.kind === 'all') {
+      sourceText.textContent =
+        'Using ' +
+        plural(src.count, 'placeholder', 'placeholders') +
+        ' from all ' +
+        cleanedFileSources().length +
+        ' files cleaned in this tab.';
+    } else if (src.kind === 'key') {
       sourceText.textContent =
         'Using restore key ' +
         src.sourceName +
@@ -587,10 +605,12 @@ export function mountRestoreScreen(root) {
     const sources = listSources();
     clear(sourceSelect);
     for (const s of sources) {
-      const option = h('option', {
-        value: s.id,
-        text: s.label + ' \u00b7 ' + plural(s.count, 'placeholder', 'placeholders'),
-      });
+      const text =
+        s.id === 'all'
+          ? 'All files in this tab (' + plural(s.count, 'placeholder', 'placeholders') + ')'
+          : s.sourceName + ' \u00b7 ' + plural(s.count, 'placeholder', 'placeholders');
+      const option = h('option', { value: s.id, text });
+      if (s.id !== 'all') option.title = s.time || s.date || '';
       if (s.selected) option.selected = true;
       sourceSelect.appendChild(option);
     }
@@ -659,16 +679,16 @@ export function mountRestoreScreen(root) {
     const map = selectedRestoreMap();
     const result = restoreReply(text, map, R, { skip });
     const matches = replyMatches(text, R, { skip });
+    const partials = partialForms(text, R);
 
     clear(output);
-    const cursors = new Map();
     let last = 0;
     for (const match of matches) {
       if (match.start > last) {
         output.appendChild(document.createTextNode(text.slice(last, match.start)));
       }
       if (map.has(match.token)) {
-        const original = nextOriginal(cursors, map, match.token);
+        const original = firstOriginal(map, match.token);
         if (original !== null) {
           output.appendChild(h('mark', { class: 'restore-hit', text: String(original) }));
         } else {
@@ -681,13 +701,13 @@ export function mountRestoreScreen(root) {
     }
     if (last < text.length) output.appendChild(document.createTextNode(text.slice(last)));
 
-    if (matches.length === 0) {
+    if (matches.length === 0 && partials.length === 0) {
       setStats(
         "No placeholders found in this text. Paste the AI's answer that still has [NAME_1]-style placeholders.",
         true
       );
     } else {
-      const found = matches.length;
+      const found = matches.length + partials.length;
       const filled = result.filled;
       const k = found - filled;
       setStats('', false);
@@ -716,14 +736,21 @@ export function mountRestoreScreen(root) {
       setResult(normalizedNote, '');
     }
 
-    if (result.unknown.length > 0) {
-      const n = result.unknown.length;
+    const unknownList = [];
+    const unknownSeen = new Set();
+    for (const u of result.unknown.concat(partials.map((p) => p.raw))) {
+      if (unknownSeen.has(u)) continue;
+      unknownSeen.add(u);
+      unknownList.push(u);
+    }
+    if (unknownList.length > 0) {
+      const n = unknownList.length;
       setResult(
         unknownNote,
         n === 1
-          ? result.unknown[0] +
+          ? unknownList[0] +
             " was left as it was. The AI changed it or it isn't in this file."
-          : result.unknown.join(', ') +
+          : unknownList.join(', ') +
             " were left as they were. The AI changed them or they aren't in this file."
       );
     } else {
@@ -733,9 +760,9 @@ export function mountRestoreScreen(root) {
     if (result.mismatch) {
       setResult(
         mismatchNote,
-        "Some placeholders don't belong to " +
-          src.sourceName +
-          ". If this answer is about another file, use that file's restore key."
+        "Some placeholders aren't from " +
+          dataFileName(src) +
+          ". If the answer is about another file, choose it above or use that file's restore key."
       );
     } else {
       setResult(mismatchNote, '');
@@ -790,12 +817,24 @@ export function mountRestoreScreen(root) {
       const { base, ext } = baseName(file.name);
       const name = base + '-restored.' + ext;
       downloadBytes(name, encodeText(result.text, decoded.bom), mimeFor(kind));
-      restoreFileStatus.textContent =
+      let status =
         'Restored ' +
         plural(result.restored, 'placeholder', 'placeholders') +
         ' in ' +
         name +
         '.';
+      if (result.unknown.length > 0) {
+        const k = result.unknown.length;
+        status +=
+          k === 1
+            ? " 1 wasn't recognised and was left as written: " + result.unknown[0] + '.'
+            : ' ' +
+              k +
+              " weren't recognised and were left as written: " +
+              result.unknown.join(', ') +
+              '.';
+      }
+      restoreFileStatus.textContent = status;
     } catch {
       restoreFileStatus.textContent = "That file couldn't be read.";
     } finally {

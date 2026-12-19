@@ -99,15 +99,27 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
 
   await page.evaluate(async () => window.__pii.loadSample('customers'));
   sources = await page.evaluate(async () => window.__pii.sources());
-  expect(sources.length).toBe(2);
+  expect(sources.length).toBe(3);
+  // UI-E52: with two cleaned files, the synthetic All source is listed first
+  // and is the selected source.
+  expect(sources[0]).toEqual({
+    id: 'all',
+    kind: 'all',
+    label: 'All files in this tab',
+    time: null,
+    date: null,
+    sourceName: 'All files in this tab',
+    count: 143,
+    selected: true,
+  });
   const ticketsSource = sources.find((s) => s.id === ticketsSourceId);
-  const customersSource = sources.find((s) => s.id !== ticketsSourceId);
+  const customersSource = sources.find((s) => s.id !== ticketsSourceId && s.id !== 'all');
   expect(ticketsSource).toBeTruthy();
   expect(customersSource).toBeTruthy();
   expect(ticketsSource.selected).toBe(false);
   expect(ticketsSource.count).toBe(70);
   expect(ticketsSource.label).toMatch(/^support-tickets\.csv, \d{2}:\d{2}$/);
-  expect(customersSource.selected).toBe(true);
+  expect(customersSource.selected).toBe(false);
   expect(customersSource.label).toMatch(/^customer-list\.csv, \d{2}:\d{2}$/);
 
   expectClean(first.consoleErrors, first.pageErrors, first.requests);
@@ -158,6 +170,7 @@ test('a removed file keeps its restore source, a new file is selected, and keys 
   );
 
   sources = await page3.evaluate(async () => window.__pii.sources());
+  // Only one file is cleaned here, so there is no All source: one file and one key.
   expect(sources.length).toBe(2);
   const tickets3 = sources.find((s) => s.id.startsWith('file:'));
   const key3 = sources.find((s) => s.id.startsWith('key:'));

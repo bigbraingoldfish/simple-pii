@@ -188,7 +188,7 @@ test('(b) a reply fills what it can and names what it cannot', async ({ browser 
   );
   await expect(page.getByTestId('restore-mismatch')).toBeVisible();
   await expect(page.getByTestId('restore-mismatch')).toContainText(
-    "Some placeholders don't belong to support-tickets.csv."
+    "Some placeholders aren't from support-tickets.csv. If the answer is about another file, choose it above or use that file's restore key."
   );
   const items = page.locator('[data-testid="restore-results"] > li');
   await expect(items).toHaveCount(3);

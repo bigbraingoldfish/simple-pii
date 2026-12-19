@@ -55,6 +55,16 @@ export function nextOriginal(cursors, map, token) {
   return stored[Math.min(i, stored.length - 1)];
 }
 
+// One spelling per code: the first original recorded for a token. Used by
+// pasted answers so the same code always renders the same way.
+export function firstOriginal(map, token) {
+  const m = toMap(map);
+  if (!m.has(token)) return null;
+  const stored = m.get(token);
+  if (Array.isArray(stored)) return stored.length === 0 ? null : stored[0];
+  return stored;
+}
+
 export function restoreText(text, map, R, options = {}) {
   const m = toMap(map);
   const skip = options && options.skip ? options.skip : null;
@@ -266,11 +276,51 @@ export function replyMatches(text, R, options = {}) {
   return out;
 }
 
+// Partial forms: a known prefix plus digits either bracketed with extra
+// characters before the closing bracket (`[NAME_1's]`, `[NAME_1x]`) or bare
+// with no separator (`NAME1`). Whole word, case-insensitive. Valid placeholders
+// are never reported.
+export function partialForms(text, R) {
+  const s = text == null ? '' : String(text);
+  const prefixes = placeholderPrefixes(R)
+    .slice()
+    .sort((a, b) => b.length - a.length);
+  const alt = prefixes.map(escapeRegExp).join('|');
+  const bracketed = new RegExp('\\[((?:' + alt + '))[ _-]?(\\d+)[^\\]\\n]+\\]', 'gi');
+  const bare = new RegExp('(?<![A-Za-z0-9_\\[])((?:' + alt + '))(\\d+)(?![A-Za-z0-9_\\]])', 'gi');
+  const valid = replyMatches(s, R);
+  const out = [];
+  const add = (re) => {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(s)) !== null) {
+      const raw = m[0];
+      const prefix = String(m[1]).toUpperCase();
+      const digits = m[2];
+      const start = m.index;
+      const end = start + raw.length;
+      if (raw.length === 0) re.lastIndex += 1;
+      if (valid.some((v) => v.start < end && start < v.end)) continue;
+      out.push({
+        start,
+        end,
+        raw,
+        token: '[' + prefix + '_' + digits + ']',
+        prefix,
+        digits,
+      });
+    }
+  };
+  add(bracketed);
+  add(bare);
+  out.sort((a, b) => a.start - b.start);
+  return out;
+}
+
 export function restoreReply(text, map, R, options = {}) {
   const m = toMap(map);
   const s = text == null ? '' : String(text);
   const matches = replyMatches(s, R, options);
-  const cursors = new Map();
   const highest = new Map();
   for (const key of m.keys()) {
     const km = /^\[([A-Z]+)_(\d+)\]$/.exec(String(key));
@@ -292,7 +342,7 @@ export function restoreReply(text, map, R, options = {}) {
     out += s.slice(cursor, match.start);
     cursor = match.end;
     if (m.has(match.token)) {
-      const original = nextOriginal(cursors, m, match.token);
+      const original = firstOriginal(m, match.token);
       if (original !== null) {
         out += String(original);
         filled += 1;
@@ -307,7 +357,7 @@ export function restoreReply(text, map, R, options = {}) {
         unknown.push(match.raw);
       }
     }
-    if (match.normalized && !normalizedSeen.has(match.raw)) {
+    if (match.normalized && m.has(match.token) && !normalizedSeen.has(match.raw)) {
       normalizedSeen.add(match.raw);
       normalized.push(match.raw);
     }
