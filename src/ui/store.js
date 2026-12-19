@@ -318,6 +318,22 @@ function distinctFileTokenCount() {
   return new Set(tabFileEntries().map((pair) => pair[0])).size;
 }
 
+// UI-E52: a synthetic source that restores placeholders from every cleaned
+// file in the tab at once. Only exists when 2 or more files are cleaned.
+export function allFileSource() {
+  if (cleanedFileSources().length < 2) return null;
+  return {
+    id: 'all',
+    kind: 'all',
+    label: 'All files in this tab',
+    sourceName: 'All files in this tab',
+    time: null,
+    date: null,
+    count: distinctFileTokenCount(),
+    entries: tabFileEntries(),
+  };
+}
+
 export const JOIN_NOTE =
   'Joining files? Clean them together in one tab. Files cleaned in another tab or on another day get different numbers.';
 
@@ -420,7 +436,7 @@ export function addKeySource(name, entries, createdAt) {
 }
 
 export function listSources() {
-  return state.restoreSources.map((s) => ({
+  return [allFileSource(), ...state.restoreSources].filter(Boolean).map((s) => ({
     id: s.id,
     kind: s.kind,
     label: s.label,
@@ -433,12 +449,21 @@ export function listSources() {
 }
 
 export function selectSource(id) {
+  if (id === 'all') {
+    if (!allFileSource()) return false;
+    state.selectedSourceId = 'all';
+    return true;
+  }
   if (!state.restoreSources.some((s) => s.id === id)) return false;
   state.selectedSourceId = id;
   return true;
 }
 
 export function selectedSource() {
+  if (state.selectedSourceId === 'all') {
+    const all = allFileSource();
+    if (all) return all;
+  }
   return state.restoreSources.find((s) => s.id === state.selectedSourceId) || null;
 }
 
@@ -570,7 +595,7 @@ async function loadBytesInto(name, bytes, opts) {
   await applySavedColumns(entry, { signal: opts.signal, onProgress: opts.onProgress });
   state.datasets.push(entry);
   captureFileSource(entry);
-  state.selectedSourceId = 'file:' + ds.id;
+  state.selectedSourceId = cleanedFileSources().length >= 2 ? 'all' : 'file:' + ds.id;
   state.activeId = ds.id;
   state.step = 'review';
   state.focusSwitcher = true;

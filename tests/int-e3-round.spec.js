@@ -106,11 +106,19 @@ function engineCleaned(fileName) {
   // screen now uses, so the oracle must use the same map.
   const restoreMap = restoreMapFromEntries(restoreEntries([detections]));
   const restored = restoreDocument(ds.kind, text, restoreMap, R);
+  // Pasted answers (UI-E52) use one spelling per code: the first original
+  // recorded for a token, while Restore a file keeps per-occurrence originals.
+  const firstMap = new Map();
+  for (const [token, stored] of restoreMap.entries()) {
+    firstMap.set(token, Array.isArray(stored) ? stored[0] : stored);
+  }
+  const pasteRestored = restoreDocument(ds.kind, text, firstMap, R);
   return {
     name: cleanName(fileName),
     text,
     bytes: encodeText(text, ds.bom),
     restoredText: restored.text,
+    pasteRestoredText: pasteRestored.text,
     restoredBytes: encodeText(restored.text, false),
     map,
   };
@@ -295,7 +303,7 @@ test('every sample exports the engine bytes and restores to the original', async
                 .evaluate(async (el) => el.textContent),
             { timeout: 2000 }
           )
-          .toBe(oracle.restoredText);
+          .toBe(oracle.pasteRestoredText);
       }
       const restoredText = file.endsWith('.csv')
         ? fs.readFileSync(testInfo.outputPath(`restored-${file}`), 'utf8')

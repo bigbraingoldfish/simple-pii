@@ -18,6 +18,8 @@ import {
   restoreMapFromEntries,
   restoreText,
   restoreReply,
+  firstOriginal,
+  partialForms,
 } from '../src/engine/restore.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -121,6 +123,67 @@ test('restoreReply tolerates AI rewrites and reports normalized, unknown, and mi
   expect(exact.restored).toBe(1);
   expect(exact.text).toBe('[name_1] NAME_1 Maria Gonzalez');
   expect(exact.unknown).toEqual([]);
+});
+
+test('one spelling per code in pasted answers, per-occurrence in files and restoreText', () => {
+  const map = makeMap([
+    ['[NAME_1]', 'Jane'],
+    ['[NAME_1]', 'Jane Doe'],
+    ['[PHONE_17]', '+1 646 555 0132'],
+    ['[PHONE_17]', '646 555 0132'],
+  ]);
+  expect(firstOriginal(map, '[NAME_1]')).toBe('Jane');
+  expect(firstOriginal(map, '[PHONE_17]')).toBe('+1 646 555 0132');
+  expect(firstOriginal(map, '[NAME_9]')).toBe(null);
+
+  const reply = restoreReply('[NAME_1] and [NAME_1] and [PHONE_17]/[PHONE_17]', map, R);
+  expect(reply.filled).toBe(4);
+  expect(reply.text).toBe('Jane and Jane and +1 646 555 0132/+1 646 555 0132');
+  expect(reply.normalized).toEqual([]);
+  expect(reply.unknown).toEqual([]);
+
+  // restoreText keeps each occurrence's own original in document order.
+  const exact = restoreText('[NAME_1] and [NAME_1]', map, R);
+  expect(exact.text).toBe('Jane and Jane Doe');
+  expect(exact.restored).toBe(2);
+
+  // An unrecognised code never also appears in normalized.
+  const withUnknown = restoreReply('[Name_1] and [NAME_99] and [name_2]', map, R);
+  expect(withUnknown.filled).toBe(1);
+  expect(withUnknown.text).toBe('Jane and [NAME_99] and [name_2]');
+  expect(withUnknown.unknown).toEqual(['[NAME_99]', '[name_2]']);
+  expect(withUnknown.normalized).toEqual(['[Name_1]']);
+  expect(withUnknown.normalized).not.toContain('[NAME_99]');
+  expect(withUnknown.normalized).not.toContain('[name_2]');
+});
+
+test('partialForms finds odd forms of a known code and never a valid placeholder', () => {
+  const text = "[NAME_1] [NAME_1x] [NAME_1's] [name_1] NAME1 xNAME1 NAME_1";
+  const found = partialForms(text, R);
+  expect(found.map((p) => p.raw)).toEqual(["[NAME_1x]", "[NAME_1's]", 'NAME1']);
+  for (const p of found) {
+    expect(p.token).toBe('[NAME_1]');
+    expect(p.prefix).toBe('NAME');
+    expect(p.digits).toBe('1');
+    expect(text.slice(p.start, p.end)).toBe(p.raw);
+  }
+  // sorted by start
+  expect(found.map((p) => p.start)).toEqual(
+    found.map((p) => p.start).slice().sort((a, b) => a - b)
+  );
+  // valid placeholders, the case variants and the word prefix are not partial
+  expect(found.some((p) => p.raw === '[NAME_1]')).toBe(false);
+  expect(found.some((p) => p.raw === '[name_1]')).toBe(false);
+  expect(found.some((p) => p.raw === 'NAME_1')).toBe(false);
+  expect(found.some((p) => p.raw === 'xNAME1')).toBe(false);
+
+  // every known prefix and other types work too, case-insensitively
+  const more = partialForms('email1 and [EMAIL_2abc] and [EMAIL_3\'s]', R);
+  expect(more.map((p) => p.raw)).toEqual(['email1', '[EMAIL_2abc]', "[EMAIL_3's]"]);
+  expect(more.map((p) => p.token)).toEqual(['[EMAIL_1]', '[EMAIL_2]', '[EMAIL_3]']);
+
+  // a plain clean answer has no partial forms
+  expect(partialForms('No placeholders here at all.', R)).toEqual([]);
 });
 
 test('sourceEntries includes only placeholders in the cleaned output', () => {

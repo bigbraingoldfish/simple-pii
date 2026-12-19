@@ -2152,7 +2152,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e51-across-files.spec.js`, expect exit code 0. The test downloads one then two files and checks the notes, counts, key dialog and key name.
   - **If this fails, the user sees:** A key called "tickets" that quietly holds the customer list too.
 
-- [ ] `UI-E52` | HIGH | Put values back for real answers: restore from all files at once, one spelling per code in pasted answers, partial forms reported, unknowns reported for files, and a wider layout (branch: `phase/ui-e52`)
+- [x] `UI-E52` | HIGH | Put values back for real answers: restore from all files at once, one spelling per code in pasted answers, partial forms reported, unknowns reported for files, and a wider layout (branch: `phase/ui-e52`)
 
   > Test: Load two samples, open Put values back, paste an answer that uses placeholders from both, and confirm All files in this tab restores every one with a single spelling per code.
 
