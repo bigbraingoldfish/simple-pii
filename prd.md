@@ -1032,6 +1032,185 @@ Where this section disagrees with an earlier section, this section wins. Cleaned
 | RD7-2 | Optional items and their button in the needs-you card; bordered Undo | UI-E44 |
 | RD7-3 | Row and column switches side by side on the right, legend on the left, and the round's screenshots | UI-E45 |
 
+## Ship Round 8: clear choices, nothing sent by surprise, room to work, ready to share
+
+Added 2026-12-19 after the owner used the Round 7 build and three independent reviewers tested it: a first-time operations user, a data analyst, and a layout reviewer who swept 33 states at 5 widths in both themes. This is the last round before the tool is shared. Their findings, ranked:
+
+1. **The choices aren't explained.** The Mask note ("the last few characters stay") is wrong for emails, names, postcodes, dates of birth and IP addresses. Nothing says that Mask and Remove can merge different people, so an AI count of repeat customers comes out wrong, or that masked and removed values can't be put back. In the tickets sample, Mask turns three different emails into `j***@example.com`. The rail rows hide which treatment is in use.
+2. **Two ways to send real values without a warning.** A column set to "Skip" goes out as written without the confirm dialog, and the default column view hides it. The confirm dialog asks only once per set of kept values. Answering "Keep it" to an optional "Is this a person's name?" for a city counts the city as a kept person name.
+3. **Placeholders only match inside one tab**, but the copy says "everywhere". A restore key named after one file holds every file in the tab.
+4. **Put values back** makes you pick one file even when the answer draws on two. It truncates its source line ("…cleaned i…", "Use a save"), its panes are 346 px wide at any screen size, and one placeholder can come back with two spellings in the same answer.
+5. **Layout.**
+   - The workspace stops at 1400 px, so at 1920 there are 300 px of empty margin while the table scrolls sideways.
+   - Rail labels truncate as soon as a type is kept.
+   - On phones, the file switcher shrinks to 0 px and the findings drawer has no close button.
+   - Long file names push the restore-key link out of its card.
+   - The type highlight draws boxes over unrelated text.
+   - The toast's Undo has 2.2:1 contrast and the toast covers the rail.
+   - Focus rings on switches are clipped.
+6. **About and safety** is one 2,900 px column. It never explains the four choices and buries the proof that nothing leaves the tab.
+7. **Repository.** Build-time folders sit at the top level (`design/`, `audits/`), the fonts are duplicated, an unused `.env.example` remains, and `package.json` has no description or licence.
+
+The reviewers' full reports are kept with the owner's working files for this round, outside the repository; everything a phase needs is in this section.
+
+Where this section disagrees with an earlier section, this section wins. Detection, placeholder numbering, mask and remove outputs, reports, the key file format, storage keys and network behaviour do not change, except where a phase below says otherwise. The exceptions are the new "Leave out of the download" column option and one spelling per placeholder on restore.
+
+### Choosing what happens to each type
+
+- Every rail row (both groups) has two lines:
+  - Line 1: `rail-label`, which is never truncated and wraps if needed, and `rail-count` on the right.
+  - Line 2: on the left, `rail-example` for People and contact details, or nothing for Numbers and secrets. On the right, `rail-treatment` names the current treatment in sentence case ("Placeholder", "Masked", "Removed", "Kept as written") with a chevron.
+  - A type under Keep shows `rail-kept` on line 2 (warning icon and `kept as written` in `--attn`) in place of the example. The `rail-treatment` word for Keep is then hidden, so it isn't said twice.
+  - The `rail-meta` span from Round 5 is removed.
+- Clicking a row selects its type (filter and outline, as in Round 4) and opens `treatment-panel` under it. The panel opens only for types with more than one allowed treatment, and `rail-treatment` shows its chevron only then.
+- Below 1180 px the drawer stays open when a row is clicked. Whenever a type is selected, a `rail-show-rows` button "Show these rows" sits at the foot of the drawer and closes it; from 1180 px it isn't rendered. The drawer gets a sticky header, `rail-head`, with the title "What we found" and a `rail-close` × button.
+- `treatment-panel` is a radio group (keeps `data-testid="treatment-seg"`). Each allowed treatment is a `treatment-opt` card (`role="radio"`, `aria-checked`, `data-value`) with three parts:
+  - **Name:** Placeholder, Mask, Remove or Keep.
+  - **`treatment-preview`:** in mono, what this type's first value in the active file becomes under that treatment. For tickets' Email: `[EMAIL_1]`, `m***@example.com`, `[EMAIL REMOVED]`, `maria.gonzalez@example.com`.
+  - **`treatment-effect`:** one line.
+    - Placeholder: `Each different value gets its own label, the same in every file you clean in this tab. The AI can count and compare them, and you can put them back.`
+    - Mask: `Hides most of it, as shown. Different values can end up looking the same. Can't be put back.`
+    - Remove: `Every value becomes the same marker. The AI can't tell them apart. Can't be put back.`
+    - Keep: `Goes to the AI as written. You'll be asked to confirm before you copy or download.`
+- `treatment-note` is removed. Once About's `choices` section exists (UI-E56), the panel gains `treatment-help`, a link "Which should I use?" that opens it.
+- The Numbers and secrets caption reads `Card, bank, password, Social Security and National Insurance numbers never get placeholders, so they can never come back into an AI answer. Masked numbers keep the last 4 digits.`
+- **Merge warning.** After the active file's type is set to Mask, the panel shows `merge-warning` (`--attn`, warning icon) when the masked values are fewer than the distinct original values: `<m> different values now look the same as another one, like <masked> (<k> values). The AI will count them as one. Use Placeholder to keep them apart.` Distinct originals are counted with `normalizeValue(type, value, R)` (`src/engine/treat.js`) over the type's applied values in the active file. Masked results come from `maskValue` and are compared as exact strings. m = max(0, originals − masked results), and the example is the masked result shared by the most originals. Under Remove the warning reads `All <n> values now read <marker>. The AI can't tell them apart.`, where n is the number of distinct originals and n > 1. For tickets' Email under Mask the text is `5 different values now look the same as another one, like j***@example.com (3 values). The AI will count them as one. Use Placeholder to keep them apart.`
+- **Treatment toast.** When the treatment is changed in the rail with 2 or more files loaded, the toast reads `<Type label> now uses <Treatment> in all <f> files (<n> values).`, where n counts that type's values across the loaded files. With one file it keeps today's text. `window.__pii.setTreatment` shows no toast, as today.
+
+### Nothing sent by surprise
+
+- **The confirm dialog opens on every** Download and Copy while anything is kept or a column isn't checked. The once-per-set rule from Round 7 is removed.
+- **Column options.** In Column settings, options are grouped in three `optgroup`s. A `column-help` line under the sheet title reads `Auto finds details for you. Send as written skips the column and asks you to confirm each export. Leave out drops it from the download.` Column chips read `Found: <type label>`, `Scanned as text`, `Not checked` or `Left out`.
+  - Find details automatically: `Auto (recommended)`, `Scan as free text`.
+  - Treat the whole column as: one option per type.
+  - Don't change this column:
+    - `Send as written (not checked)`, which is the old Skip and keeps the value `SKIP`.
+    - `Leave out of the download`, a new value `OMIT`, offered only for CSV and TSV.
+- **Send as written.** A `SKIP` column stays visible in "Columns with personal details". Its header shows `Not checked` in `--attn`.
+  - Each such column adds a `<column> column (<rows> rows, not checked)` item to `kept-confirm-list`.
+  - `kept-summary` and the dialog heading count it:
+    - Details only: `Send <k> details as written?` (as in Round 7).
+    - Columns only: `Send <c> unchecked column as written?` (`columns` when c > 1).
+    - Both: `Send <k> details and <c> unchecked columns as written?` (`detail` and `column` in the singular).
+    - `kept-summary` reads `<k> kept as written`, `<c> column not checked` (`columns` when c > 1), or both joined by `, `.
+    - For JSON and JSON Lines fields, the dialog item reads `<field> field (<records> records, not checked)`.
+- **Leave out.** An `OMIT` column is dropped from the download, Copy text and the report's column list, for both CSV and TSV. It shows only in "All columns", with its header struck through and the label `Left out`. Its cells are not scanned.
+  - `OMIT` is handled wherever `SKIP` is: scanning (`src/engine/scan.js`), the report's column list and handling (`src/engine/report.js`), and stored or imported choices (`validColumnMode` in `src/ui/store.js`).
+  - Output drops `OMIT` columns in every caller of `renderDataset` (export in `store.js`, `output()` in `main.js`, the preview in `review.js`), through an optional omit argument, so calls without it are unchanged.
+  - A saved or imported `OMIT` on a JSON field is treated as Auto, and `setColumnMode(…, 'OMIT')` on a JSON dataset returns an error.
+- **Optional review.** While walking optional items, `needs-you` has the class `is-optional`: `--surface` background, `--edge` border and an `--ink` heading.
+  - The heading reads `Optional: ` + the question.
+  - During the optional walk only: `decide-change` reads `Yes, mask it` when the type's current treatment is Mask, `Yes, remove it` for Remove, otherwise `Yes, replace it`. `decide-keep` reads `No, leave it`. The progress shows `<i> of <n>`, with n fixed when the walk starts. The must-decide card keeps its Round 7 labels and progress.
+  - An **optional No** is a detection with status `ignored`, confidence `low` and a type that isn't restricted, whether it came from the walk or the popover. It isn't personal: kept-risk counts (`rail-count-kept`, `rail-kept`, `kept-summary`, `kept-confirm`) leave it out through a new UI helper, and it renders without the kept underline. `summarize()`, `window.__pii.summary().keptByYou`, the report and the Saved panel are unchanged.
+  - `check-optional` reads `Review these <n>`.
+  - `decide-undo` reads `Undo last answer`.
+  - In `needs-you-context`, every other detected value in the quote shows its cleaned form. Only the value being asked about is shown as written. A value cut by the quote's 60-character window is widened to the whole value before it is cleaned.
+  - The `optional-note` sentence is one inline element: no flex gaps and no space before the period.
+- **Value popover.** `det-popover` shows `det-original`: `<value> → <current output>`. `det-ignore` reads `Leave just this one` (for card and bank types it keeps `Not a real card or bank number`). `det-ignore-all` reads `Leave all <n> in this tab`, where n counts values of that type with the same normalized text in every loaded file, matching what `ignoreEverywhereOn` does.
+
+### Placeholders across files and keys
+
+- **Files cleaned in this tab** means the file restore sources (`state.restoreSources` of kind `file`), including files since removed. The All source, the Saved-panel count, `join-note` and the key all use them.
+- **Saved panel.** When 2 or more files have been cleaned, it adds `join-note`: `Joining files? Clean them together in one tab. Files cleaned in another tab or on another day get different numbers.` Its count sentence then reads `This tab remembers what <token> stands for, and <n−1> more across <f> files, until you close it.`, with n the distinct placeholders in the tab. The one-file text is unchanged.
+- **Save-key dialog.** With 2 or more files, it adds `This key holds the real values for all <f> files cleaned in this tab: <names> (<n> placeholders).`, with n the distinct placeholders, and the key downloads as `simple-pii-restore-key-<f>-files-<date>.json`. With one file, the name is unchanged.
+
+### Put values back
+
+- **Source.** With 2 or more files cleaned in this tab, `restore-source-select` starts on a new first option, `All files in this tab (<n> placeholders)`, which restores from every file in the tab. `window.__pii.sources()` lists it first with id `all`; the other entries' labels are unchanged. With All selected, `restore-source` reads `Using <n> placeholders from all <f> files cleaned in this tab.`
+  - Options read `<name> · <n> placeholders`, with the clean time in `title`.
+  - The select is `flex: 1 1 240px; max-width: 420px` and truncates its own text, so `restore-key-link` "Use a restore key" never leaves the card.
+  - `restore-source` wraps instead of truncating.
+  - The mismatch warning names the data file, never the key file name: `Some placeholders aren't from <file>. If the answer is about another file, choose it above or use that file's restore key.`
+- **One spelling per code, in pasted answers only.** In `restoreReply` and `restore-output`, every occurrence of one code becomes the same original: the first one recorded for that code. `restoreText`, `restoreDocument` (Restore a file) and `window.__pii.restore` keep per-occurrence originals, so files round-trip byte for byte.
+- **Clean result notes.** A code that isn't recognised appears only in `restore-unknown`, never also as the example in `restore-normalized`.
+- **Partial forms.** A new `partialForms(text, R)` in `src/engine/restore.js` finds a known prefix plus digits, as a whole word and case-insensitive, either bracketed with extra characters before `]` (`[NAME_1's]`, `[NAME_1x]`) or unbracketed with no separator (`NAME1`). The UI adds them to the found and not-recognised counts and to `restore-unknown`. The return value of `restoreReply()` is unchanged.
+- **Restore a file.** Its result line adds ` <k> weren't recognised and were left as written: <codes>.` when k > 1, and ` 1 wasn't recognised and was left as written: <code>.` when k = 1.
+- **Layout.** `#screen-restore` is up to 1280 px wide, with the panes side by side from 1024 px. There is 16 px above the Copy row.
+
+### Filters and the table
+
+- **Type filter.** While a type is selected, `filter-changed` gains a pressed third option, `type-filter-clear`, reading `<type label> ×`. `rows-all` and `rows-changed` are then unpressed. Pressing `rows-all`, `rows-changed` or `type-filter-clear` clears the type. `type-filter` keeps its text as a visually hidden live status.
+- **Type highlight.** Selected-type values use `box-shadow: 0 0 0 2px var(--ink); border-radius: 3px; box-decoration-break: clone` instead of an outline with an offset.
+- **Sideways scroll.** When the table scrolls sideways, `grid-wrap` shows edge shadows and `more-columns` (`<n> more columns →`) at its top right until scrolled to the end.
+- **Column switch caption.** It gets the `title` `View only. Downloads include every column that isn't left out.`
+- **Legend.** `color-legend` shows real samples: a mini `out` chip, a yellow mark with its dashed underline, and a word with the red dotted underline.
+
+### Width and responsive layout
+
+- **Gutters.** A `--gutter` token: 16 px, 24 px from 760 px, 32 px from 1280 px and 48 px from 1680 px. The header, footer and every screen use it, so content starts at the same x on every tab.
+- **Widths.** The workspace has no max width below 2400 px. The rail is `clamp(300px, 20vw, 380px)` from 1180 px. Put values back is up to 1280 px. Home and the Saved panel keep their reading widths, and About follows its own section. Screens with a max width (Home, the Saved panel, Put values back, About) are left-aligned at `--gutter`, not centred, so every screen's content starts at the same x as `app-name`.
+- **Phones (below 760 px).**
+  - `action-bar` wraps, with the view switch on its own row.
+  - The file switcher keeps at least 120 px, truncates its name with a `title`, and never overlaps `add-file`.
+  - `file-menu` stays inside the viewport.
+  - The Saved panel truncates long names, and `done-back` reads `Back to file`.
+- **Long names on desktop.** The file switcher is `max-width: clamp(200px, 28vw, 420px)` and truncates. `action-controls` keeps Copy and Download right-aligned.
+- **Toasts** sit at the bottom right from 760 px. The toast's Undo uses the toast's text colour with a 1 px border (4.5:1 or better), and the Downloaded toast is skipped when the Saved panel opens.
+- **Focus and spacing.**
+  - A focused `seg` option shows a full 2 px ring inside the switch.
+  - There is 16 px between `action-bar` and `done-panel`, and 6 px above field hints.
+  - `kept-confirm` items stack name over values, and its buttons stack full-width below 760 px.
+  - Headings use `text-wrap: balance`.
+  - The footer sits at the bottom of short pages.
+
+### About and safety
+
+`#/about` is rebuilt in this order:
+
+1. **Heading and lede.** H1 `About and safety`, then one lede line.
+2. **Promise cards:** three `promise-card`s.
+   - `Nothing leaves this tab`, holding the test-request proof and its result as a status pill.
+   - `You check every change`.
+   - `It can miss things`.
+3. **How it works:** three steps.
+4. **What each choice does** (`id="choices"`): a table with the columns Choice · Example (email) · AI can tell people apart? · Can be put back? · Use when.
+   - Placeholder: `[EMAIL_1]` · Yes · Yes · counting, joining, follow-ups.
+   - Mask: `m***@example.com` · Not reliably · No · readability matters, identity doesn't.
+   - Remove: `[EMAIL REMOVED]` · No · No · the value is never needed.
+   - Keep: as written · Yes · Not needed · the value isn't personal.
+   - Then the Numbers and secrets caption.
+5. **What it finds:** two tables grouped like the rail (Type · Default · Example output).
+6. **What it doesn't check** (`not-checked`): an `--attn` callout with `notices.notChecked` as a list, ending with `notices.noFindingsWarning`, both from the rules file.
+7. **Using it at work** (`work`): `notices.notice.paragraphs[1]` and the checklist (`work-checklist`). `notices.workReminder` isn't repeated here.
+8. **What stays on this computer:**
+   - It starts `Never stored: your files, the values found, or the list of swaps.`
+   - Then a table of the stored settings: item, why, how to clear.
+9. **For security teams:** in `<details>`, the Content Security Policy, what each part blocks, and the encryption facts.
+10. **Version line.** The HTTP note is hidden on `file:`.
+
+The column of text is at most 68ch, at 16 px body text. From 1180 px, a sticky table of contents (`about-toc`) sits on the left, and the About grid starts at `--gutter`. Promise-card titles are h3.
+
+- These ids stay: `privacy` (the first promise card, the target of the privacy badge), `privacy-test`, `privacy-result`, `work`, `work-checklist`, `not-checked`, `not-checked-list`, `security`, `csp-text`, `version` and `download-app`. New ids: `choices`, `storage` and `about-toc`.
+- In the What it finds tables, the example output is `[<PREFIX>_1]` for types that default to Placeholder, `removeText(type)` for Remove, and `maskValue(type, <fixed example in about.js>)` for Mask.
+- The panel's `treatment-help` link (see Choosing what happens to each type) is added in this phase.
+
+### Small copy fixes
+
+- The Home demo card heading reads `What the AI sees`.
+- Settings' Team rules section adds `Share how your team treats each type: export a rules file and send it to colleagues, who import it here.`
+
+### Rules for every phase in this round
+
+- Every change holds in light and dark, at 390, 1024, 1280, 1440 and 1920 px.
+- Specs from earlier rounds whose labels, structure or behaviour change here are updated in the phase that changes them, using `tests/helpers/` for shared steps. No assertion about detection, placeholder numbering, mask and remove outputs, reports, restore of exact codes, key format, storage or network is weakened, and no spec is skipped or deleted.
+- No new dependency and no new asset file in the page.
+
+| ID | Requirement | Phase |
+|---|---|---|
+| RD8-1 | Two-line rail rows with the current treatment, drawer header and close | UI-E46 |
+| RD8-2 | Treatment cards with previews and effects, merge warnings, cross-file toast | UI-E47 |
+| RD8-3 | Column options grouped, Send as written counted and kept visible, confirm on every export | UI-E48 |
+| RD8-4 | Leave out of the download (CSV and TSV) | UI-E49 |
+| RD8-5 | Optional review neutral with Yes/No and no false kept risk, clearer popover, cleaned context quote | UI-E50 |
+| RD8-6 | Placeholders across files and keys: join note, counts, key coverage and name | UI-E51 |
+| RD8-7 | Put values back: all-files source, one spelling per code in pasted answers, partial forms, file-restore unknowns, layout | UI-E52 |
+| RD8-8 | Filters and table: one filter state, highlight, scroll affordance, legend samples | UI-E53 |
+| RD8-9 | Gutters, widths, left-aligned screens, toasts, footer | UI-E54 |
+| RD8-10 | Phone layout, Saved panel, dialog stacking, focus rings, spacing | UI-E55 |
+| RD8-11 | About and safety rebuilt, Home and Settings copy, treatment help link | UI-E56 |
+| RD8-12 | Truncation sweep across every screen, width and theme | UI-E57 |
+| RD8-13 | Repository tidy, README check, screenshots, release | INT-E8 |
+
 ## Revision History
 
 | Turn | Date | Change |
@@ -1046,5 +1225,6 @@ Where this section disagrees with an earlier section, this section wins. Cleaned
 | 13 | 2026-12-18 | Polish Round 5 added after a check of the Round 4 build: the header link styled as the wordmark, one-line Numbers and secrets rows, changed values filled instead of underlined, and no breaks inside a word in table cells (UI-E37 to UI-E39) |
 | 14 | 2026-12-18 | Ship Round 6 added after the owner used Put values back and asked what it takes to post the tool: the key picker in place with one-step unlock, a restore status line that always speaks, kept values marked as risk, and a licence, release file, screenshots and owner-written README (UI-E40 to UI-E42, INT-E7) |
 | 15 | 2026-12-18 | Polish Round 7 added after the owner used the Round 6 build: a confirm dialog naming kept values before Download or Copy, optional items moved into the needs-you card with a bordered Undo, and matching row and column switches (UI-E43 to UI-E45) |
+| 16 | 2026-12-19 | Ship Round 8 added after the owner's use of Round 7, three independent reviews (first-time user, analyst, layout) and a proofread against the code: clear treatment choices with previews and merge warnings, nothing sent without confirmation (unchecked columns, every export, optional answers), Leave out of the download, placeholders across files and keys, restore for real answers, one filter state, full-width layout and phone fixes, About rebuilt, a truncation sweep, and a tidy repository (UI-E46 to UI-E57, INT-E8) |
 
 > ✅ PRD CONVERSION-READY

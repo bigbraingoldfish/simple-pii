@@ -1894,3 +1894,585 @@
   - **User-observable:** Rows and columns are filtered the same way, with two matching switches in one place.
   - **How we'll check:** run `npx playwright test tests/ui-e45-switches.spec.js`, expect exit code 0; the test checks the layout and alignment at three widths, the column switch's behaviour, and saves the screenshot set.
   - **If this fails, the user sees:** A switch for rows and a sentence with a link for columns, scattered across the row.
+
+- [ ] `UI-E46` | HIGH | Two-line rail rows that show the current treatment, never truncate their label, and a findings drawer with a header, close button and Show these rows (branch: `phase/ui-e46`)
+
+  > Test: Load the customer list, set Street address to Keep, and confirm every rail label shows in full with the treatment named under it, then at 1024 wide open the drawer, click a row, and confirm the drawer stays open with a close button.
+
+  **Entry Criteria:**
+  `UI-E45` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Choosing what happens to each type, states, for rail rows and the drawer.
+  - **Rail rows.** Every `rail-type-head` and `rail-chip` has two lines.
+    - Line 1: `rail-label`, never truncated (no `text-overflow: ellipsis`, wraps if needed), and `rail-count` on the right.
+    - Line 2: `rail-example` (People and contact details only) or `rail-kept`, and `rail-treatment` ("Placeholder", "Masked", "Removed" or "Kept as written"). `rail-treatment` shows a chevron only for types with more than one allowed treatment, and is hidden when `rail-kept` shows.
+    - `rail-meta` and `rail-rule` are removed.
+  - **Drawer (below 1180 px).**
+    - It has the sticky `rail-head` with "What we found" and `rail-close` ×.
+    - Clicking a row selects the type and keeps the drawer open.
+    - Whenever a type is selected, `rail-show-rows` "Show these rows" sits at the foot of the drawer and closes it.
+    - From 1180 px neither control is rendered.
+  - **Earlier specs.** Every earlier spec or helper that reads `rail-meta`, `rail-rule`, the one-line rail text or the drawer closing on a row click is updated. This includes `tests/helpers/rail.js`, `tests/ui-e20-rail.spec.js`, `tests/ui-e31-rail-find.spec.js`, `tests/ui-e37-wordmark-rows.spec.js`, `tests/ui-e42-kept-risk.spec.js`, and `tests/int-e6-polish.spec.js`, which closes the drawer with `rail-show-rows` before leaving the rail at 390 and 1024.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e46-rail-rows.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context, waits for `window.__pii.ready`, and fails on any console error.
+    - **Labels.** Loads customers and calls `window.__pii.setTreatment('ADDRESS', 'keep')`. At 1440x900, 1280x800 and 1024x768 (drawer open), asserts every `rail-label` has `scrollWidth <= clientWidth` and its full catalog label, that Street address shows `rail-kept` with `rail-treatment` hidden, and that Email address's `rail-treatment` reads `Placeholder`.
+    - **Card number.** Loads tickets and asserts the Card number row's `rail-treatment` reads `Masked` with a chevron, and Password or secret key's reads `Removed` with no chevron.
+    - **Drawer.** At 1024x768 opens the drawer and asserts `rail-head` and `rail-close`. Clicks Email address and asserts the drawer stays open and `rail-show-rows` is visible. Clicks it and asserts the drawer closes with Email address selected. Reopens it, presses `rail-close`, and asserts it closes.
+    - **Wide screens.** At 1440x900 asserts no `rail-show-rows` or `rail-close`.
+    - **Dark.** Repeats the label checks in dark.
+
+  **Done Criteria:**
+  - [ ] Two-line rows with the current treatment, labels never truncated
+  - [ ] Drawer header, close and Show these rows; drawer stays open on row click
+  - [ ] Earlier specs updated
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Every type in the list shows its full name and what is being done to it, and on smaller screens the list has an obvious way to close.
+  - **How we'll check:** run `npx playwright test tests/ui-e46-rail-rows.spec.js`, expect exit code 0. The test checks label widths and treatment words at three widths and the drawer's controls.
+  - **If this fails, the user sees:** "Street ad…" and a drawer they can't get out of.
+
+- [ ] `UI-E47` | CRITICAL | Clear choices: treatment cards with live previews and plain effects, merge warnings for Mask and Remove, and a cross-file toast (branch: `phase/ui-e47`)
+
+  > Test: Load the tickets sample, open Email address in the rail, and confirm four cards show what the first email becomes under each choice, and that choosing Mask warns that 5 different values now look the same.
+
+  **Entry Criteria:**
+  `UI-E46` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Choosing what happens to each type, states, for the treatment panel.
+  - **Treatment panel.** For a type with more than one allowed treatment, clicking its row shows `treatment-panel`, which keeps `data-testid="treatment-seg"` and has `role="radiogroup"`.
+    - It holds one `treatment-opt` card per allowed treatment (`role="radio"`, `aria-checked`, `data-value`), each with its name, `treatment-preview` and `treatment-effect` (the PRD's exact line).
+    - `treatment-preview` shows what this type's first value in the active file becomes, computed with the engine's own functions (`maskValue`, `removeText`, the placeholder map).
+    - `treatment-note` is removed.
+  - **Caption.** The Numbers and secrets caption has the PRD's text.
+  - **Merge warning.** `merge-warning` follows the PRD's definition: `normalizeValue` for distinct originals, exact `maskValue` strings, `m = max(0, originals − masked)`, and n distinct originals under Remove, with the PRD's texts.
+  - **Toast.** Changing a treatment in the rail with 2 or more files loaded shows `<Type label> now uses <Treatment> in all <f> files (<n> values).`
+  - **Earlier specs.** Every earlier spec that reads `treatment-note`, `aria-pressed` on `treatment-opt` or the old toast text is updated. This includes `tests/ui-e20-rail.spec.js`, `tests/ui-e7-settings.spec.js` (`aria-pressed` becomes `aria-checked`), `tests/ui-e11-table.spec.js`, `tests/ui-e12-feedback.spec.js`, `tests/ui-e14-language.spec.js` and `tests/ui-e2-review-table.spec.js`.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e47-choices.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error.
+    - **Email cards.** Loads tickets and clicks the Email address row. Asserts four `treatment-opt` cards whose `treatment-preview` texts are `[EMAIL_1]`, `m***@example.com`, `[EMAIL REMOVED]` and `maria.gonzalez@example.com` in that order, with the PRD's effect lines, and `aria-checked="true"` on Placeholder.
+    - **Merge warning.** Clicks the Mask card and asserts `merge-warning` reads exactly `5 different values now look the same as another one, like j***@example.com (3 values). The AI will count them as one. Use Placeholder to keep them apart.` Clicks Remove and asserts `All <n> values now read [EMAIL REMOVED]. The AI can't tell them apart.`, where n is the distinct normalized emails, computed in the test from `window.__pii.detections()`. Clicks Placeholder and asserts no warning.
+    - **Single-treatment types.** Clicks the Password or secret key row and asserts no `treatment-panel`.
+    - **Card number.** Opens Card number and asserts only Mask and Remove cards.
+    - **Two files.** Loads customers as a second file, opens Person name in the rail, clicks its Mask card, and asserts the toast reads `Person name now uses Mask in all 2 files (87 values).`
+    - **Dark.** Repeats the card checks in dark.
+
+  **Done Criteria:**
+  - [ ] Treatment cards with live previews and correct effects
+  - [ ] Merge warnings for Mask and Remove
+  - [ ] Cross-file treatment toast
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Before choosing, the person sees exactly what each choice does to their own data, and is warned when a choice merges different people.
+  - **How we'll check:** run `npx playwright test tests/ui-e47-choices.spec.js`, expect exit code 0. The test opens the choices and checks the previews, effects, merge warnings and cross-file toast against the engine's data.
+  - **If this fails, the user sees:** A choice of four words, with no idea that Mask makes three customers look like one.
+
+- [ ] `UI-E48` | CRITICAL | Nothing sent by surprise: grouped column options, unchecked columns shown, counted and confirmed, and the confirm dialog on every export (branch: `phase/ui-e48`)
+
+  > Test: Load the tickets sample, decide the card, set the Description column to Send as written, and confirm its header says Not checked and every Download asks first and lists the column.
+
+  **Entry Criteria:**
+  `UI-E47` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Nothing sent by surprise, states, for column options, unchecked columns and the confirm dialog.
+  - **Column settings.**
+    - `column-help` has the PRD's text.
+    - Three `optgroup`s:
+      - "Find details automatically": `Auto (recommended)` and `Scan as free text`.
+      - "Treat the whole column as": one option per type.
+      - "Don't change this column": `Send as written (not checked)`, value `SKIP`.
+    - Chips read `Found: <type label>`, `Scanned as text` or `Not checked`.
+  - **SKIP columns.** They stay visible in "Columns with personal details", with `Not checked` in `--attn` in their header. Each adds the PRD's item to `kept-confirm-list`. `kept-summary` and the dialog heading use the PRD's forms.
+  - **Confirm every export.** `kept-confirm` opens on every Download and Copy while anything is kept or unchecked. The Round 7 once-per-set rule is removed.
+  - **Earlier specs.** Every earlier spec that uses the `Skip` label, expects no dialog on a second export, or asserts the old column chips is updated. This includes:
+    - `tests/ui-e43-kept-confirm.spec.js` and `tests/ui-e26-settings.spec.js`;
+    - `tests/ui-e7-settings.spec.js`;
+    - `tests/ui-e11-table.spec.js` (the SKIP column now stays visible, and its chip reads `Not checked`);
+    - `tests/ui-e2-review-table.spec.js` (chips read `Found: …`);
+    - `tests/ui-e20-rail.spec.js`, `tests/core-e16-large-actions.spec.js` and `tests/ui-e12-feedback.spec.js`.
+
+    `confirmKept(page)` in `tests/helpers/ui.js` stays the way to accept the dialog.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e48-unchecked-confirm.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900 with downloads accepted, waits for `window.__pii.ready`, and fails on any console error. Loads tickets, presses `decide-change` for the card, and records `window.__pii.output().text` as the original cleaned output.
+    - **Column settings.** Opens Column settings and asserts `column-help` and the three optgroups with their labels and options.
+    - **Send as written.** Sets the Description column to `Send as written (not checked)`.
+      - Asserts its header shows `Not checked` in the "Columns with personal details" view, and `kept-summary` reads `1 column not checked`.
+      - Presses `download-clean` and asserts the dialog heading `Send 1 unchecked column as written?`, the list item `Description column (24 rows, not checked)`, and no download before `kept-confirm-go`.
+      - Confirms and downloads, then presses `download-clean` again and asserts the dialog opens again.
+    - **Back to Auto.** Sets Description back to Auto and asserts `window.__pii.output().text` equals the recorded original.
+    - **Keep and unchecked together.** Sets Street address to Keep and Description to Send as written, and asserts the heading `Send 3 details and 1 unchecked column as written?` and `kept-summary` `3 kept as written, 1 column not checked`.
+
+  **Done Criteria:**
+  - [ ] Column options grouped and explained
+  - [ ] Unchecked columns visible, counted and confirmed
+  - [ ] Confirm dialog on every export
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A column that goes out unchecked is shown, counted, and confirmed every time the person copies or downloads.
+  - **How we'll check:** run `npx playwright test tests/ui-e48-unchecked-confirm.spec.js`, expect exit code 0. The test sets a column to Send as written and checks the header, summary, dialog text, repeated confirmation and the output after switching back.
+  - **If this fails, the user sees:** A whole column of real values downloaded without a warning.
+
+- [ ] `UI-E49` | HIGH | Leave a column out: a Leave out of the download option for CSV and TSV that drops the column from every export (branch: `phase/ui-e49`)
+
+  > Test: Load the tickets sample, decide the card, set the Agent column to Leave out of the download, and confirm the downloaded file has no Agent column while the rest is unchanged.
+
+  **Entry Criteria:**
+  `UI-E48` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Nothing sent by surprise, Leave out, states.
+  - **The option.** Column settings' "Don't change this column" group gains `Leave out of the download` (value `OMIT`) for CSV and TSV datasets only. The column chip reads `Left out`.
+  - **Exports.** An `OMIT` column is dropped from the download, Copy text, `window.__pii.output().text` and the report's column list. Its cells are not scanned.
+  - **View.** It shows only in "All columns", with a struck-through header and `Left out`.
+  - **Code paths.** `OMIT` is handled wherever `SKIP` is (scanning in `src/engine/scan.js`, the report in `src/engine/report.js`, stored and imported choices through `validColumnMode` in `src/ui/store.js`). Every `renderDataset` caller passes an optional omit argument, so calls without it are unchanged.
+  - **JSON.** A saved or imported `OMIT` on a JSON field is treated as Auto, and `window.__pii.setColumnMode(…, 'OMIT')` on a JSON dataset returns an error.
+  - **Unchanged output.** With no column set to `OMIT`, every earlier output assertion passes unchanged.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e49-leave-out.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900 with downloads accepted, waits for `window.__pii.ready`, and fails on any console error. Loads tickets, presses `decide-change` for the card, and records `window.__pii.output().text`.
+    - **Leave out Agent.** Sets the Agent column to `Leave out of the download`. Asserts the downloaded file, parsed as CSV, has no `Agent` header, every row has 10 fields, and every other column's values equal the recorded output's. Asserts Copy text produces the same text (via `window.__pii.lastCopied`). Asserts Agent is hidden in "Columns with personal details" and shown struck through with `Left out` in "All 11 columns".
+    - **Back to Auto.** Sets Agent back to Auto and asserts the output equals the recorded text byte for byte.
+    - **JSON.** Loads the email sample and asserts the option is not offered. Calls `window.__pii.setColumnMode` with `OMIT` on the chats sample and asserts it reports an error and nothing changes.
+
+  **Done Criteria:**
+  - [ ] Leave out offered for CSV and TSV only
+  - [ ] Column dropped from download, copy, output and report
+  - [ ] Shown struck through in All columns
+  - [ ] Outputs unchanged without it
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A column the person doesn't need can be left out of the file entirely, so it never reaches the AI.
+  - **How we'll check:** run `npx playwright test tests/ui-e49-leave-out.spec.js`, expect exit code 0. The test leaves a column out, parses the download, checks the copy and the view, switches back to Auto, and checks JSON files can't use it.
+  - **If this fails, the user sees:** A column they chose to leave out still in the downloaded file.
+
+- [ ] `UI-E50` | HIGH | Honest review: an optional review that looks optional and asks yes or no, no false kept warnings, a popover that shows the value, and a cleaned context quote (branch: `phase/ui-e50`)
+
+  > Test: Load the tickets sample, decide the card number, press Review these 2, answer No for Dallas and Austin, and confirm the card is neutral, says Optional, and nothing is counted as kept as written.
+
+  **Entry Criteria:**
+  `UI-E49` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Nothing sent by surprise, states, for the review card and popover.
+  - **Optional review card.**
+    - During the optional walk, `needs-you` has `is-optional`, with a `--surface` background, an `--edge` border and an `--ink` heading starting `Optional: `.
+    - The walk's button labels, progress and `decide-undo` text follow the PRD. The must-decide card keeps its Round 7 labels and progress.
+    - `check-optional` reads `Review these <n>`.
+  - **No false kept warnings.** Optional No answers, as the PRD defines them, are left out of kept-risk counts through a new UI helper, and render without the kept underline. `summarize()`, `window.__pii.summary().keptByYou` and the report are unchanged.
+  - **Context quote.** In `needs-you-context`, every other detected value shows its cleaned form, and a value cut by the 60-character window is widened before cleaning.
+  - **Optional note.** `optional-note` computes `display: block` and has no space before the period.
+  - **Popover.** `det-popover` shows `det-original`. `det-ignore` reads `Leave just this one`, or keeps `Not a real card or bank number` for card and bank types. `det-ignore-all` reads `Leave all <n> in this tab`.
+  - **Earlier specs.** Every earlier spec that asserts the old labels, the red optional card or kept counts that include optional No answers is updated, keeping `keptByYou` assertions. This includes `tests/ui-e4-check.spec.js`, `tests/ui-e10-check.spec.js`, `tests/ui-e21-decisions.spec.js`, `tests/ui-e44-card-optional.spec.js`, `tests/ui-e42-kept-risk.spec.js`, `tests/ui-e3-review-doc.spec.js`, `tests/int-e2-e2e.spec.js` and `tests/int-e5-round.spec.js`.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e50-review-honest.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error.
+    - **Card stays the same.** Loads tickets and asserts the must-decide card keeps its Round 7 button labels. Presses `decide-change`.
+    - **Optional walk.** Presses `check-optional` reading `Review these 2`. Asserts `needs-you` has class `is-optional`, its background is not the `--attn` tint, and the heading starts `Optional: Is this a person's name?`.
+    - **Context quote.** Asserts `needs-you-context` on Dallas contains `[PIN REMOVED]` and `**** **** **** 4455`, and does not contain `8812`.
+    - **Answers.** Asserts `1 of 2`, `decide-change` reads `Yes, replace it` and `decide-keep` reads `No, leave it`. Answers No, asserts `2 of 2`, and answers No. Asserts no `kept-summary`, no `rail-kept` and no kept part in the Person name `rail-count`, while `window.__pii.summary().keptByYou` equals 2.
+    - **Export.** Presses `download-clean` and asserts no `kept-confirm`.
+    - **Popover.** Switches to Original, clicks the first `[data-testid="hl"]` with text `Sam Rivera`, and asserts `det-original` reads `Sam Rivera → [NAME_3]` and `det-ignore-all` reads `Leave all 12 in this tab`.
+    - **Phone.** At 390x844 asserts `optional-note`'s computed display is `block` and its text contains no ` .`.
+
+  **Done Criteria:**
+  - [ ] Optional review neutral, labelled Optional, with Yes/No answers
+  - [ ] Optional No answers never counted as kept risk
+  - [ ] Popover shows the value and clearer buttons
+  - [ ] Context quote shows cleaned values
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Optional questions look optional, a "No, that's a city" answer doesn't turn into a warning, and the person always sees which value they're deciding about.
+  - **How we'll check:** run `npx playwright test tests/ui-e50-review-honest.spec.js`, expect exit code 0. The test walks the optional review with No answers and checks the card style, counts, dialog, popover and context quote.
+  - **If this fails, the user sees:** Cities listed as leaked person names in the confirm dialog.
+
+- [ ] `UI-E51` | HIGH | Placeholders across files and keys: a join note, counts across files, and a restore key that says which files it holds (branch: `phase/ui-e51`)
+
+  > Test: Load the customer list and the support tickets, download tickets, and confirm the Saved panel says to clean files together and counts placeholders across 2 files, and the restore key's name and dialog say it holds both files.
+
+  **Entry Criteria:**
+  `UI-E50` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Placeholders across files and keys, states.
+  - **Which files count.** "Files cleaned in this tab" means file restore sources, including removed files.
+  - **Saved panel.** With 2 or more files cleaned, it shows `join-note` and the across-files count sentence.
+  - **Save-key dialog.** With 2 or more files, it shows the coverage sentence with distinct placeholders, and the key downloads as `simple-pii-restore-key-<f>-files-<date>.json`.
+  - **One file.** Every text and the file name are unchanged, including the copy toast.
+  - **Earlier specs.** Every earlier spec that asserts the old count sentence with two files is updated (including `tests/ui-e24-saved.spec.js` and `tests/core-e14-restore-sources.spec.js`).
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e51-across-files.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context with downloads accepted, waits for `window.__pii.ready`, and fails on any console error.
+    - **One file.** Loads customers, downloads it, and asserts no `join-note` and the one-file key name `customer-list-restore-key-2026-03-02.json`.
+    - **Two files.** Loads tickets, presses `decide-change` for the card, and downloads it.
+      - Asserts the `join-note` text, and that the count sentence contains `and 142 more across 2 files` (143 distinct placeholders).
+      - Saves a key and asserts the dialog names `customer-list.csv` and `support-tickets.csv` and says `(143 placeholders)`, and the download is named `simple-pii-restore-key-2-files-2026-03-02.json`.
+      - Unlocks the key in a fresh tab and asserts `restore-source` reports 143 placeholders.
+
+  **Done Criteria:**
+  - [ ] Join note and counts across files
+  - [ ] Key dialog and file name say which files the key holds
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The person knows to clean files together to join them, and knows which files a restore key can open.
+  - **How we'll check:** run `npx playwright test tests/ui-e51-across-files.spec.js`, expect exit code 0. The test downloads one then two files and checks the notes, counts, key dialog and key name.
+  - **If this fails, the user sees:** A key called "tickets" that quietly holds the customer list too.
+
+- [ ] `UI-E52` | HIGH | Put values back for real answers: restore from all files at once, one spelling per code in pasted answers, partial forms reported, unknowns reported for files, and a wider layout (branch: `phase/ui-e52`)
+
+  > Test: Load two samples, open Put values back, paste an answer that uses placeholders from both, and confirm All files in this tab restores every one with a single spelling per code.
+
+  **Entry Criteria:**
+  `UI-E51` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Put values back, states.
+  - **Source select.**
+    - With 2 or more files, the select starts on `All files in this tab (<n> placeholders)`. `window.__pii.sources()` lists it first with id `all`, and other labels are unchanged.
+    - Options read `<name> · <n> placeholders`, with the time in `title`.
+    - The select is `flex: 1 1 240px; max-width: 420px`. `restore-key-link` reads `Use a restore key` and stays inside the card.
+    - `restore-source` wraps, and reads the PRD's All text when All is selected.
+  - **Messages.**
+    - The mismatch text names the data file.
+    - In pasted answers only, every occurrence of a code restores to the first original recorded for it. `restoreText`, Restore a file and `window.__pii.restore` keep per-occurrence originals.
+    - An unrecognised code appears only in `restore-unknown`.
+    - `partialForms(text, R)` adds partial forms to the found and not-recognised counts and to `restore-unknown`, and `restoreReply()`'s return value is unchanged.
+    - Restore a file adds the PRD's unknowns sentence.
+  - **Layout.** `#screen-restore` is up to 1280 px wide, with 16 px above the Copy row.
+  - **Earlier specs.** Every earlier spec that assumes one file as the default source, the old option or link text, or the old paste oracle is updated, with every exact-code and file round-trip assertion kept. This includes `tests/core-e14-restore-sources.spec.js`, `tests/ui-e25-restore.spec.js`, `tests/ui-e35-restore-tidy.spec.js`, `tests/ui-e40-key-panel.spec.js`, `tests/core-e13-restore-engine.spec.js`, `tests/int-e3-round.spec.js` (its paste oracle uses the first spelling) and `tests/helpers/ui.js`.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e52-restore-real.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error.
+    - **All files.** Loads customers, then tickets, and opens `#/restore`.
+      - Asserts the select shows `All files in this tab (143 placeholders)` and `window.__pii.sources()[0].id === 'all'`.
+      - Pastes `[ID_1] wrote about [EMAIL_1] and [EMAIL_1] again; ask [NAME_1].` and asserts the output reads `CU-10001 wrote about jane.morris@example.com and jane.morris@example.com again; ask Jane.`
+      - Pastes `Call [PHONE_17] or [PHONE_17].` and asserts `Call +1 646 555 0132 or +1 646 555 0132.`
+    - **One file.** Selects tickets alone, pastes `[ID_1] and [ID_2] wrote about [EMAIL_1].`, and asserts `restore-stats` `1 of 3 placeholders put back. 2 not recognised.`, `restore-unknown` listing `[ID_1]` and `[ID_2]`, and the mismatch text naming `support-tickets.csv`.
+    - **Partial forms.** With tickets selected, pastes `Hi NAME1, [NAME_1's], [Name_999] and [Name_1]` and asserts:
+      - `restore-stats` `1 of 4 placeholders put back. 3 not recognised.`;
+      - `restore-unknown` lists `NAME1`, `[NAME_1's]` and `[Name_999]`;
+      - `restore-normalized` reads `1 was written differently by the AI, like [Name_1], and was matched anyway.`
+    - **Restore a file.** Uploads a CSV containing `[EMAIL_999]` and asserts the result line ends `1 wasn't recognised and was left as written: [EMAIL_999].`
+    - **Long names.** Loads a file named with 80 characters and asserts `restore-key-link` lies inside the source card at 1024 and 1920, and `restore-source` has `scrollWidth <= clientWidth`.
+    - **Width.** At 1920 asserts each pane is at least 560 px wide.
+
+  **Done Criteria:**
+  - [ ] All files in this tab as the default source
+  - [ ] One spelling per code in pasted answers; files still round-trip exactly
+  - [ ] Partial forms and file-restore unknowns reported
+  - [ ] Source line and key link never cut off; wider panes
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** An AI answer that draws on several files comes back whole and consistent, and every leftover or mangled placeholder is reported.
+  - **How we'll check:** run `npx playwright test tests/ui-e52-restore-real.spec.js`, expect exit code 0. The test restores a cross-file answer, repeated codes, odd forms and a file, and checks the layout with long names and at 1920.
+  - **If this fails, the user sees:** Half an answer restored, and the same customer spelled two ways.
+
+- [ ] `UI-E53` | MEDIUM | One filter state and a clearer table: the selected type shown in the row switch, a highlight that stays on its value, a sideways-scroll cue, and legend samples (branch: `phase/ui-e53`)
+
+  > Test: Load the support tickets, click Phone number in the rail, and confirm the row switch shows "Phone number ×" pressed with 8 rows, the highlight boxes only the phone values, and pressing All rows brings back all 24.
+
+  **Entry Criteria:**
+  `UI-E52` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Filters and the table, states.
+  - **Row switch.** While a type is selected, `filter-changed` has a pressed third option `type-filter-clear` reading `<type label> ×`, with `rows-all` and `rows-changed` unpressed. Pressing any of the three clears the type.
+  - **Status text.** `type-filter` keeps its text and uses the existing `.visually-hidden` class.
+  - **Highlight.** Selected-type values use the box-shadow highlight with `box-decoration-break: clone` and `outline-style: none`.
+  - **Sideways scroll.** When the grid scrolls sideways, `grid-wrap` shows edge shadows and `more-columns` (`<n> more columns →`) until scrolled to the end.
+  - **Column switch.** It has the PRD's `title`.
+  - **Legend.** `color-legend` shows a mini chip with class `out` but no `data-testid`, a yellow dashed mark, and a red dotted word.
+  - **Earlier specs.** Every earlier spec that clicks `type-filter-clear` as a separate button, or asserts the outline style or the old swatches, is updated, keeping its counts. This includes `tests/ui-e31-rail-find.spec.js`, `tests/ui-e32-doc-find.spec.js`, `tests/ui-e45-switches.spec.js`, `tests/ui-e30-colours.spec.js`, `tests/ui-e42-kept-risk.spec.js`, `tests/core-e16-large-actions.spec.js` and `tests/int-e6-polish.spec.js` (its outline assertion becomes box-shadow).
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e53-filters-table.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error.
+    - **Type filter.** Loads tickets and clicks the Phone number row.
+      - Asserts `type-filter-clear` reads `Phone number ×` with `aria-pressed="true"` and `rows-all` is unpressed.
+      - Asserts `filter-changed` and `column-filter` share one line (tops within 2 px) and `view-filters` stays right-aligned.
+      - Asserts 8 rows show.
+      - Asserts every PHONE value's computed `box-shadow` contains `2px` and its `outline-style` is `none`.
+      - Presses `rows-all` and asserts 24 rows and no selection.
+    - **Scroll cue.** Loads customers, presses `show-all-columns`, and asserts `more-columns` shows a number equal to the columns not fully in view. Scrolls the grid to the end and asserts `more-columns` is hidden.
+    - **Legend.** Asserts `color-legend` contains an element with class `out` and no `data-testid`.
+    - **Dark.** Repeats the filter checks in dark.
+
+  **Done Criteria:**
+  - [ ] One filter state in the row switch
+  - [ ] Highlight confined to its value
+  - [ ] Sideways-scroll cue and column count
+  - [ ] Legend shows real samples
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** The switch always says what the table is showing, the highlight marks only what was asked for, and hidden columns are obvious.
+  - **How we'll check:** run `npx playwright test tests/ui-e53-filters-table.spec.js`, expect exit code 0. The test selects a type, checks the switch state, highlight style and clearing, and the scroll cue and legend.
+  - **If this fails, the user sees:** "All rows" lit up while only 8 rows show.
+
+- [ ] `UI-E54` | HIGH | Room to work: shared gutters, a full-width workspace, left-aligned screens, toasts at the bottom right that are easy to read, and a footer that sits at the bottom (branch: `phase/ui-e54`)
+
+  > Test: Open the customer list at 1920 wide and confirm the table uses the width with no empty side margins, and that Put values back and About start at the same left edge as the logo.
+
+  **Entry Criteria:**
+  `UI-E53` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Width and responsive layout, states, for desktop.
+  - **Gutters and widths.**
+    - `--gutter` is 16, 24, 32 or 48 px by breakpoint, used by the header, footer and every screen.
+    - Screens with a max width are left-aligned at `--gutter`.
+    - The workspace has no max width below 2400 px.
+    - The rail is `clamp(300px, 20vw, 380px)` from 1180 px.
+    - The desktop file switcher is at most `clamp(200px, 28vw, 420px)` and truncates with `title`. Copy and Download stay right-aligned.
+  - **Toasts.** From 760 px they sit at the bottom right. Their Undo has at least 4.5:1 contrast in both themes. The Downloaded toast is skipped when the Saved panel opens.
+  - **Footer and headings.** The footer sits at the bottom of short pages, and headings use `text-wrap: balance`.
+  - **Earlier specs.** Every earlier spec that asserts the old widths, centring or toast position and text is updated. This includes `tests/ui-e5-export.spec.js` (toast at x = 16 and the Downloaded toast), `tests/ui-e19-layout.spec.js`, `tests/ui-e34-leftovers.spec.js`, `tests/ui-e33-reading.spec.js` and `tests/ui-e27-phone.spec.js`. The page never scrolls sideways.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e54-room.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in fresh browser contexts, waits for `window.__pii.ready`, and fails on any console error.
+    - **1920.** Loads customers and asserts the grid's visible width is at least 1300 px and the content's left edge is at most 48 px from the viewport edge.
+    - **Shared left edge.** At 1440 and 1920, for `#/`, `#/files`, `#/restore` and `#/about`, takes the smallest left of visible elements inside the active `#screen-*` that aren't visually hidden, and asserts it equals `#app-name`'s left within 1 px.
+    - **Long names.** At 1440 loads a file with a 90-character name and asserts `download-clean` stays on the first row of `action-bar`, right-aligned.
+    - **Toast.** Triggers a toast with Undo in light and dark. Asserts the Undo contrast ratio is at least 4.5, and at 1440 the toast's right edge is within 32 px of the viewport's right edge.
+    - **Saved panel.** Downloads a file and asserts no `Downloaded` toast while the Saved panel is shown.
+    - **Footer.** On `#/` at 1920x1080, asserts the footer's bottom is within 1 px of the viewport bottom.
+
+  **Done Criteria:**
+  - [ ] One gutter system; workspace uses the width; screens share a left edge
+  - [ ] Long file names never push Download down
+  - [ ] Toasts readable and out of the way
+  - [ ] Footer at the bottom
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Big screens show more of the data, every screen lines up with the logo, and messages are easy to read without covering the list.
+  - **How we'll check:** run `npx playwright test tests/ui-e54-room.spec.js`, expect exit code 0. The test measures widths and left edges, long names, toast contrast and position, and the footer.
+  - **If this fails, the user sees:** Empty margins beside a squeezed table.
+
+- [ ] `UI-E55` | HIGH | Phones and finishing touches: a wrapping action bar, a readable file switcher, a menu and Saved panel that fit, stacked dialog buttons, unclipped focus rings, and even spacing (branch: `phase/ui-e55`)
+
+  > Test: Open the email sample on a 390-wide phone and confirm the file name is readable, the plus button doesn't cover it, and nothing scrolls sideways.
+
+  **Entry Criteria:**
+  `UI-E54` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, Width and responsive layout, states, for phones, focus and spacing.
+  - **Phones (below 760 px).**
+    - `action-bar` wraps, with the view switch on its own row.
+    - `file-switcher` is at least 120 px wide, truncates its name and meta with `title`, and doesn't overlap `add-file`.
+    - `file-menu` stays inside the viewport.
+    - The Saved panel truncates long names, and `done-back` reads `Back to file`.
+    - `kept-confirm` items stack name over values, and its buttons are full width.
+  - **Focus and spacing.**
+    - A focused `seg` option shows its ring inside the switch: `outline-offset + outline-width ≤ 0`, or an inset box-shadow. Other controls keep the 2 px `--tok` outline at a 2 px offset.
+    - There is 16 px between `action-bar` and `done-panel`, and 6 px above field hints.
+  - **Earlier specs.** Every earlier spec that asserts the old `done-back` text or phone layout is updated (including `tests/ui-e27-phone.spec.js` and `tests/ui-e24-saved.spec.js`).
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e55-phone-finish.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in fresh browser contexts, waits for `window.__pii.ready`, and fails on any console error.
+    - **Phone, file switcher.** At 390x844, for customers, the email sample and the chats sample: asserts `file-switcher` is at least 120 px wide, doesn't intersect `add-file`, and has a `title` with the full name. Asserts the page's `scrollWidth` is 390. Opens `file-menu` and asserts it lies inside the viewport.
+    - **Phone, long name.** Loads a file with a 90-character name and downloads it. Asserts no sideways scroll and `done-back` reads `Back to file`.
+    - **Phone, confirm dialog.** Opens `kept-confirm` with a kept type and asserts its three buttons are each the dialog's content width.
+    - **Focus.** At 1440 tabs to `rows-all` and asserts its focus ring is drawn inside the `seg`.
+    - **Spacing.** Asserts `done-panel` starts 16 px (±1) below `action-bar`.
+
+  **Done Criteria:**
+  - [ ] Phone action bar, file switcher, menu and Saved panel fixed
+  - [ ] Dialog buttons stack on phones
+  - [ ] Focus rings and spacing fixed
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** On a phone the file name is always readable and nothing scrolls sideways; on any screen, keyboard focus is clearly visible.
+  - **How we'll check:** run `npx playwright test tests/ui-e55-phone-finish.spec.js`, expect exit code 0. The test checks the phone layout for three file types and a long name, the dialog buttons, focus rings and spacing.
+  - **If this fails, the user sees:** An empty file switcher on a phone.
+
+- [ ] `UI-E56` | MEDIUM | About and safety rebuilt: promise cards with the proof first, what each choice does, grouped findings, what stays on this computer, security details folded away, and a help link from the choices (branch: `phase/ui-e56`)
+
+  > Test: Open About and safety and confirm the first thing is three cards with the Try to send a test request button inside the first, followed by a table of what each choice does.
+
+  **Entry Criteria:**
+  `UI-E55` complete
+
+  **Exit Criteria:**
+  As the PRD section Ship Round 8, About and safety, and Small copy fixes, state.
+  - **Page order and contents.** `#/about` has the PRD's order and contents:
+    - the `not-checked` callout uses `notices.notChecked` and `notices.noFindingsWarning`;
+    - `work` holds `notices.notice.paragraphs[1]` and `work-checklist`;
+    - the listed ids are kept, and `choices`, `storage` and `about-toc` are added;
+    - promise-card titles are h3;
+    - What it finds examples follow the PRD's rule.
+  - **Layout.** Body text is 16 px, the text column at most 68ch, and from 1180 px `about-toc` is sticky. The grid starts at `--gutter`.
+  - **Help link.** `treatment-panel` gains `treatment-help` "Which should I use?", which opens `#/about` at `choices`.
+  - **Copy fixes.** The Home demo heading reads `What the AI sees`, and Settings' Team rules section shows the PRD's sentence.
+  - **Earlier specs.** Every earlier spec that asserts the old About structure or text is updated, keeping each fact it checks (storage keys, CSP text, versions, the privacy test, notice texts). `tests/ui-e8-about.spec.js` checks paragraph `[1]` only in `work`. This includes `tests/ui-e8-about.spec.js`, `tests/ui-e27-phone.spec.js`, `tests/core-e15-language.spec.js`, `tests/rules-2026-12-2.spec.js`, `tests/infra-e1-shell.spec.js`, `tests/ui-e17-start.spec.js` and `tests/ui-e36-home.spec.js`.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e56-about.spec.js`:
+    - **Setup.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z#/about` in a fresh browser context at 1440x900, waits for `window.__pii.ready`, and fails on any console error except Chromium's Content Security Policy refusal after `privacy-test` is pressed.
+    - **Top of page.** Asserts the H1 `About and safety`, three `promise-card`s above every H2, and `privacy-test` inside the first card (id `privacy`). Presses it and asserts the result pill says it was blocked.
+    - **Tables.** Asserts the `choices` table's four rows and their cells as in the PRD, the two What it finds tables match the rail groups, and the never-stored line comes first in `storage`.
+    - **Notices and security.** Asserts `not-checked` ends with `notices.noFindingsWarning` from `fixtures/rules-v1.json`, and the CSP text is inside a closed `<details>`.
+    - **Text column.** Asserts the main text column is at most 68 × the width of `0` in the body font, and `about-toc` is sticky.
+    - **Help link.** Loads tickets, opens Email address, presses `treatment-help`, and asserts `#/about` with `choices` in view.
+    - **Phone.** At 390x844 asserts no sideways scroll and the cards stack.
+    - **Copy fixes.** Asserts the Home demo heading `What the AI sees` and the Team rules sentence in Settings.
+
+  **Done Criteria:**
+  - [ ] Proof and promises first
+  - [ ] Choices table explains Placeholder, Mask, Remove and Keep, linked from the rail
+  - [ ] Findings grouped, storage stated plainly, security details folded
+  - [ ] Readable column with a table of contents
+  - [ ] Home and Settings copy fixed
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** A cautious reader sees the proof and the promises first, and learns in one table what each choice does.
+  - **How we'll check:** run `npx playwright test tests/ui-e56-about.spec.js`, expect exit code 0. The test checks the page order, the proof, the tables, the notices, the folded details, the column width, the help link and the phone layout.
+  - **If this fails, the user sees:** A long wall of text with the proof at the bottom.
+
+- [ ] `UI-E57` | HIGH | Truncation sweep: no cut-off label on any screen, width or theme, with the fixes it finds (branch: `phase/ui-e57`)
+
+  > Test: Run the truncation sweep and confirm no label is cut off on Home, the workspace, Put values back, the Saved panel, About or any dialog, at five widths in both themes.
+
+  **Entry Criteria:**
+  `UI-E56` complete
+
+  **Exit Criteria:**
+  - **The sweep.** It covers:
+    - every sample, in light and dark, at 390, 1024, 1280, 1440 and 1920;
+    - Home and the workspace (Cleaned, Original, a selected type, a kept type, Column settings);
+    - Put values back, with and without a key, and the Saved panel;
+    - About;
+    - the dialogs: `settings-dialog`, `columns-sheet`, `kept-confirm`, `key-dialog`, the key-unlock panel and `term-dialog`.
+  - **No truncation.** No visible element with text has `text-overflow: ellipsis` truncating its text. The only exceptions are `#file-switcher-name`, `#file-switcher-meta`, `#restore-source-select` and `#key-file-name`, each with its full text in `title`.
+  - **No sideways scroll.** The page never scrolls sideways.
+  - **Fixes.** Every truncation the sweep finds is fixed in this phase.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/ui-e57-truncation.spec.js`: Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z` in fresh browser contexts and fails on any console error.
+    - Has one `test()` per sample and theme, so no test exceeds the configured timeout.
+    - Each test walks the states in the Exit Criteria at the five widths. For every visible element with text and computed `text-overflow: ellipsis`, it asserts `scrollWidth <= clientWidth`, unless the element is one of the four exceptions and its `title` equals its full text.
+    - Each test asserts the page's `scrollWidth` equals the viewport width.
+
+  **Done Criteria:**
+  - [ ] Sweep covers every screen, dialog, width and theme
+  - [ ] No truncated label outside the four exceptions
+  - [ ] No sideways scroll anywhere
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** No label anywhere in the tool is cut off.
+  - **How we'll check:** run `npx playwright test tests/ui-e57-truncation.spec.js`, expect exit code 0. The test walks every screen and dialog at five widths in both themes and measures each label.
+  - **If this fails, the user sees:** A label cut off on the first screen they open.
+
+- [ ] `INT-E8` | CRITICAL | Ready to share: a tidy repository, a README that matches the tool, fresh screenshots, and the release file (branch: `phase/int-e8`)
+
+  > Test: Run the ship check and confirm the repository root holds only the expected files, the README's labels and paths match the build, and release/simple-pii.html is built with its checksum.
+
+  **Entry Criteria:**
+  `UI-E57` complete
+
+  **Exit Criteria:**
+  - **Repository.**
+    - `design/ref/` moves to `docs/design-reference/` and `audits/` to `docs/audits/`.
+    - `design/fonts/` (a copy of `src/fonts/`) and `.env.example` are removed.
+    - Specs that read those paths are updated: `tests/int-e5-round.spec.js`, `tests/ui-e15-tokens.spec.js` (which checks `src/fonts/` instead) and `tests/int-e7-ship.spec.js` (which checks `docs/audits`).
+    - `package.json` gains `"description": "Make a file safe to give to AI: find and swap personal details in your browser, then put the real values back."` and `"license": "MIT"`, and keeps `"private": true`.
+    - The top level of tracked and untracked-but-not-ignored files is exactly: `.gitignore`, `LICENSE`, `README.md`, `docs/`, `fixtures/`, `package-lock.json`, `package.json`, `playwright.config.js`, `prd.md`, `roadmap.md`, `scripts/`, `src/`, `tests/` and `verification.md`.
+  - **README.** `README.md` is the owner's text and is not reworded.
+  - **Screenshots.** `npm run screenshots` regenerates the three README screenshots from this build, and the PNGs are committed.
+  - **Final build.** `npm run release` writes the release file and checksum. The page makes no request other than the document and logs no console error.
+
+  `npx playwright test` passes in full.
+
+  **TDD Requirements:**
+  - `tests/int-e8-ship.spec.js`:
+    - **Repository.** Lists files with `git ls-files --cached --others --exclude-standard` through `child_process.execSync`, keeps those that exist on disk, and asserts the exact top level above. Asserts no `design/` or `audits/` path or `.env.example` remains, and the `package.json` fields.
+    - **README.** Asserts `README.md` and `dist/index.html` each contain:
+      - Copy text
+      - Download cleaned file
+      - Put values back
+      - Column settings
+      - About and safety
+      - Try to send a test request
+      - Remember my settings
+      - Team rules
+      - Export team rules
+      - People and contact details
+      - Numbers and secrets
+    - **Paths.** Asserts these paths exist: `docs/screenshots/workspace.png`, `docs/screenshots/put-values-back.png`, `docs/audits`, `prd.md`, `roadmap.md`, `LICENSE`, `src/fonts/OFL.txt`, `scripts/build.mjs`, `src/engine`, `src/ui` and `fixtures`.
+    - **Scripts.** Asserts `package.json` has the `start`, `test`, `release` and `screenshots` scripts.
+    - **Release.** Runs `npm run release` and asserts the checksum file matches the release file.
+    - **Network.** Opens `http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z`, loads each sample, records every request and console message, and fails on any request other than the page or any console error.
+
+  **Done Criteria:**
+  - [ ] Repository top level tidy, design and audit material under docs
+  - [ ] package.json described and licensed
+  - [ ] README labels and paths match the build
+  - [ ] Screenshots regenerated and committed
+  - [ ] Release file and checksum built, zero network requests
+  - [ ] All tests in TDD Requirements pass
+  - [ ] Reviewer agent has approved the phase output
+
+  **Behavioral Verification:**
+  - **User-observable:** Someone opening the repository sees a clean project and a README that matches what they'll use.
+  - **How we'll check:** run `npx playwright test tests/int-e8-ship.spec.js`, expect exit code 0. The test checks the files, package fields, README labels and paths, the release checksum and network requests.
+  - **If this fails, the user sees:** A repository with leftover folders, or a README that describes a button that isn't there.

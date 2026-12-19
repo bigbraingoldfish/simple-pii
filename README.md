@@ -17,7 +17,7 @@ That's all. No command line, no admin rights, and no browser extension, so it wo
 ## How it works
 
 1. **Clean.** Drop in a CSV, TSV, JSON, JSON Lines or text file (up to 25 MB). Every personal detail it finds is already handled with a safe default. Anything it isn't sure about is shown in yellow for you to decide.
-2. **Give it to the AI.** Press **Copy text** to paste the cleaned version into your AI tool, or **Download cleaned file** to upload it. The same person gets the same placeholder everywhere in the file, so the AI can still follow who is who.
+2. **Give it to the AI.** Press **Copy text** to paste the cleaned version into your AI tool, or **Download cleaned file** to upload it. The same value gets the same placeholder everywhere in the file, so the AI can still follow who is who.
 3. **Put values back.** Paste the AI's answer into **Put values back** and each `[NAME_1]` turns back into the real name, in the same tab. To do this later or on another day, save an encrypted **restore key** after you download.
 
 | Colour | Meaning |
@@ -28,9 +28,26 @@ That's all. No command line, no admin rights, and no browser extension, so it wo
 
 ![Put values back, with the AI's answer on the left and the real values filled in on the right](docs/screenshots/put-values-back.png)
 
+## Choosing what happens to each detail
+
+Click a type in the list on the left to see what its first value would become under each choice:
+
+| Choice | The AI sees | Can the AI tell people apart? | Can you put it back? | Use it when |
+|---|---|---|---|---|
+| Placeholder | `[EMAIL_1]` | Yes | Yes | the AI needs to count, compare or join (the default) |
+| Mask | `m***@example.com` | Not reliably | No | it should read naturally and who is who doesn't matter |
+| Remove | `[EMAIL REMOVED]` | No | No | the value is never needed |
+| Keep | the real value | Yes | Not needed | it isn't personal in this file |
+
+Masking can make different people look the same. When it does, Simple PII says how many merged. Card, bank, password, Social Security and National Insurance numbers never get placeholders: they're masked to the last 4 digits or removed.
+
+Placeholders match across every file you clean in the same tab, so the AI can join a customer list with support tickets. Files cleaned in another tab or on another day get different numbers, so clean files you want to join together.
+
+Any personal detail you keep as written, and any column you choose not to check, is listed for you to confirm every time you copy or download. In **Column settings** you can also leave a CSV or TSV column out of the download completely.
+
 ## What it finds
 
-- **People and contact details:** names, email addresses, phone numbers, street addresses, ZIP and postcodes, dates of birth, IP addresses, personal web links, customer and account IDs, and any word you add yourself. These become placeholders.
+- **People and contact details:** names, email addresses, phone numbers, street addresses, ZIP and postcodes, dates of birth, IP addresses, personal web links, customer and account IDs, and any word you add yourself. These get placeholders, except ZIP and postcodes and dates of birth, which are masked by default.
 - **Numbers and secrets:** card numbers, card security codes and expiry dates, gift card numbers, PINs, IBANs, bank account, routing and sort code numbers, US Social Security and UK National Insurance numbers, and passwords or secret keys. These are masked (`**** 1111`) or removed, never swapped for placeholders.
 
 **What it doesn't check:** other national ID numbers (passports, driver's licences), health information, biometric data, anything inside images, PDFs or spreadsheet files (save them as CSV first), names and addresses in languages other than English, and details that identify someone only in combination, such as a job title, employer and city together. Finding nothing doesn't prove there's nothing sensitive. Always look before you share.
@@ -38,7 +55,7 @@ That's all. No command line, no admin rights, and no browser extension, so it wo
 ## Privacy and security
 
 - **Nothing leaves the tab.** The page's Content Security Policy blocks every connection (`connect-src 'none'`, `default-src 'none'`). To check it yourself, open **About and safety** and press **Try to send a test request**: the browser refuses it. Or open your browser's Network tab and reload the page: only the page itself loads.
-- **Your data is never stored.** Files, findings and the list of swaps live only in the open tab and are gone when you close it. The page saves only your settings on this computer: the theme, and, unless you turn off "Remember my settings", how each type is treated and which columns you show.
+- **Your data is never stored.** Files, findings and the list of swaps live only in the open tab and are gone when you close it. The page saves only three settings on this computer: the theme, that you've read the first-visit notice, and, unless you turn off "Remember my settings", how each type and column is handled.
 - **The restore key is encrypted** with AES-256-GCM, using a key derived from your passphrase with PBKDF2-SHA-256 (600,000 rounds). The passphrase must be at least 12 characters and is never saved. If you forget it, the key can't be opened.
 - **Know what's sensitive:**
   - **Cleaned file:** safe to share, apart from anything marked kept as written.
@@ -76,8 +93,8 @@ The source is in `src/`: `engine/` finds and treats details, `ui/` draws the pag
 
 ## How it was built
 
-Simple PII was built phase by phase by [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), an open-source multi-agent pipeline that plans, builds and reviews each phase against written tests, running on DeepSeek V4.1 Flash. Its spec, roadmap and reviews are in this repository (`prd.md`, `roadmap.md`, `audits/`).
+Simple PII was built phase by phase by [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), an open-source multi-agent pipeline that plans, builds and reviews each phase against written tests, running on DeepSeek V4.1 Flash. Its spec, roadmap and reviews are in this repository (`prd.md`, `roadmap.md`, `docs/audits/`).
 
-## Licence
+## License
 
 MIT, see `LICENSE`. The IBM Plex fonts are under the SIL Open Font License (`src/fonts/OFL.txt`).
