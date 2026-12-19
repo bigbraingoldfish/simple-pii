@@ -368,6 +368,10 @@ test.describe('UI-E31 find what you click in the rail', () => {
     await narrow.page.getByTestId('rail-summary').click();
     await expect(rail).toHaveClass(/is-open/);
     await narrow.page.locator('[data-testid="rail-chip"][data-type="SECRET"]').click();
+    await expect(rail).toHaveClass(/is-open/);
+    await expect(narrow.page.getByTestId('rail-show-rows')).toBeVisible();
+    await expect(narrow.page.getByTestId('rail-show-rows')).toHaveText('Show these rows');
+    await narrow.page.getByTestId('rail-show-rows').click();
     await expect(rail).not.toHaveClass(/is-open/);
     await expect(narrow.page.getByTestId('type-filter')).toBeVisible();
     await expect(narrow.page.getByTestId('type-filter')).toHaveText(

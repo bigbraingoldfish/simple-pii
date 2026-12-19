@@ -129,19 +129,26 @@ test('the kept line and summary labels read as sentences', async ({ browser }) =
     await clearTypeFilter(page);
     const chip = page.locator('[data-testid="rail-chip"][data-type="' + row.type + '"]');
     if ((await chip.count()) > 0) {
-      // Numbers and secrets: the row text carries the treatment word.
-      const chipText = await chip.textContent();
-      const word = chipText.split(',').pop().trim();
+      // Numbers and secrets: the treatment label carries the treatment word.
+      const word = (
+        await chip.locator('[data-testid="rail-treatment"]').textContent()
+      ).trim();
       effective[row.type] =
-        { masked: 'mask', removed: 'remove', kept: 'keep', placeholder: 'placeholder' }[word] ||
-        word;
+        {
+          Placeholder: 'placeholder',
+          Masked: 'mask',
+          Removed: 'remove',
+          'Kept as written': 'keep',
+        }[word] || word;
     } else {
       // People and contact details: open the row and read the pressed option.
       const head = page.locator(
         '[data-testid="rail-type-head"][data-type="' + row.type + '"]'
       );
-      if ((await head.count()) > 0) await head.click();
       const seg = page.locator('[data-testid="treatment-seg"][data-type="' + row.type + '"]');
+      if ((await head.count()) > 0 && !(await seg.first().isVisible().catch(() => false))) {
+        await head.click();
+      }
       effective[row.type] = await seg
         .locator('[data-testid="treatment-opt"][aria-pressed="true"]')
         .getAttribute('data-value');

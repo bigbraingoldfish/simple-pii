@@ -189,7 +189,10 @@ test('highlights are display only, untagged, and cleaned download equals output'
 
   // Locked type chip label and its size.
   const chip = page.getByTestId('rail-chip').first();
-  await expect(chip).toHaveText('Password or secret key 3 found, removed');
+  await expect(chip.locator('.rail-label')).toHaveText('Password or secret key');
+  await expect(chip.locator('[data-testid="rail-count"]')).toHaveText('3 found');
+  await expect(chip.locator('[data-testid="rail-treatment"]')).toHaveText('Removed');
+  await expect(page.locator('[data-testid="rail-meta"], [data-testid="rail-rule"]')).toHaveCount(0);
   const chipFontSize = await chip.evaluate(async (el) => parseFloat(getComputedStyle(el).fontSize));
   expect(chipFontSize).toBe(13);
 

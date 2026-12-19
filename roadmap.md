@@ -1895,7 +1895,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e45-switches.spec.js`, expect exit code 0; the test checks the layout and alignment at three widths, the column switch's behaviour, and saves the screenshot set.
   - **If this fails, the user sees:** A switch for rows and a sentence with a link for columns, scattered across the row.
 
-- [ ] `UI-E46` | HIGH | Two-line rail rows that show the current treatment, never truncate their label, and a findings drawer with a header, close button and Show these rows (branch: `phase/ui-e46`)
+- [x] `UI-E46` | HIGH | Two-line rail rows that show the current treatment, never truncate their label, and a findings drawer with a header, close button and Show these rows (branch: `phase/ui-e46`)
 
   > Test: Load the customer list, set Street address to Keep, and confirm every rail label shows in full with the treatment named under it, then at 1024 wide open the drawer, click a row, and confirm the drawer stays open with a close button.
 

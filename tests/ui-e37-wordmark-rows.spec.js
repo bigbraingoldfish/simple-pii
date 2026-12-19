@@ -45,13 +45,13 @@ async function resolveVar(page, name) {
   }, name);
 }
 
+
 async function railChipReport(page) {
   return page.evaluate(() =>
     Array.from(document.querySelectorAll('[data-testid="rail-chip"]')).map((chip) => {
       const label = chip.querySelector('.rail-label');
       const count = chip.querySelector('[data-testid="rail-count"]');
-      const rule = chip.querySelector('[data-testid="rail-rule"]');
-      const meta = chip.querySelector('.rail-meta');
+      const treatment = chip.querySelector('[data-testid="rail-treatment"]');
       return {
         type: chip.dataset.type,
         tag: chip.tagName,
@@ -60,25 +60,24 @@ async function railChipReport(page) {
         child0Tag: chip.children[0] && chip.children[0].tagName,
         child1: chip.children[1] && chip.children[1].className,
         child1Tag: chip.children[1] && chip.children[1].tagName,
-        metaChildren: chip.children[1]
-          ? Array.from(chip.children[1].children).map((c) => c.className + '|' + c.textContent)
-          : [],
+        child2: chip.children[2] && chip.children[2].className,
+        child2Tag: chip.children[2] && chip.children[2].tagName,
         strayText: Array.from(chip.childNodes).filter(
           (n) => n.nodeType === 3 && n.textContent.trim() !== ''
         ).length,
         text: chip.textContent,
         label: label ? label.textContent : null,
         countText: count ? count.textContent : null,
-        ruleText: rule ? rule.textContent : null,
-        metaWhiteSpace: meta ? getComputedStyle(meta).whiteSpace : null,
-        metaColor: meta ? getComputedStyle(meta).color : null,
+        treatmentText: treatment ? treatment.textContent.trim() : null,
+        metaCount: chip.querySelectorAll('[data-testid="rail-meta"]').length,
+        ruleCount: chip.querySelectorAll('[data-testid="rail-rule"]').length,
         gridColumns: getComputedStyle(chip).gridTemplateColumns,
         alignItems: getComputedStyle(chip).alignItems,
-        chipRectTop: chip.getBoundingClientRect().top,
+        chipRectLeft: chip.getBoundingClientRect().left,
+        chipRectRight: chip.getBoundingClientRect().right,
         countTop: count.getBoundingClientRect().top,
-        ruleTop: rule.getBoundingClientRect().top,
-        countRight: count.getBoundingClientRect().right,
-        ruleLeft: rule.getBoundingClientRect().left,
+        countBottom: count.getBoundingClientRect().bottom,
+        treatmentTop: treatment ? treatment.getBoundingClientRect().top : null,
         labelLineCount: (() => {
           if (!label || !label.firstChild) return -1;
           const r = document.createRange();
@@ -105,24 +104,21 @@ async function loadTickets(page) {
 
 function expectRowStructure(chip, mutedColor) {
   expect(chip.tag, chip.type).toBe('BUTTON');
-  expect(chip.childCount, chip.type).toBe(2);
+  expect(chip.childCount, chip.type).toBe(3);
   expect(chip.child0Tag, chip.type).toBe('SPAN');
   expect(chip.child0, chip.type).toBe('rail-label');
   expect(chip.child1Tag, chip.type).toBe('SPAN');
-  expect(chip.child1, chip.type).toBe('rail-meta');
+  expect(chip.child1, chip.type).toBe('rail-count');
+  expect(chip.child2Tag, chip.type).toBe('SPAN');
+  expect(chip.child2, chip.type).toBe('rail-treatment');
   expect(chip.strayText, chip.type).toBe(0);
-  expect(chip.metaChildren, chip.type).toEqual([
-    'rail-count|' + chip.countText,
-    'rail-rule|' + chip.ruleText,
-  ]);
-  expect(chip.text, chip.type).toBe(chip.label + ' ' + chip.countText + ', ' + chip.ruleText);
-  expect(chip.metaWhiteSpace, chip.type).toBe('nowrap');
-  expect(chip.metaColor, chip.type).toBe(mutedColor);
+  expect(chip.metaCount, chip.type).toBe(0);
+  expect(chip.ruleCount, chip.type).toBe(0);
   expect(chip.alignItems, chip.type).toBe('start');
   expect(chip.gridColumns.split(' ').length, chip.type).toBe(2);
-  expect(Math.abs(chip.ruleTop - chip.countTop), chip.type).toBeLessThanOrEqual(2);
+  expect(chip.treatmentTop, chip.type).toBeGreaterThanOrEqual(chip.countBottom - 1);
   expect(Math.abs(chip.countTop - chip.labelFirstLineTop), chip.type).toBeLessThanOrEqual(2);
-  expect(chip.countRight, chip.type).toBeLessThanOrEqual(chip.ruleLeft + 1);
+  expect(chip.treatmentText, chip.type).toBeTruthy();
 }
 
 test('wordmark is styled as the product name in light and dark', async ({ browser }) => {
@@ -206,7 +202,9 @@ test('every Numbers and secrets row is one line of two cells at 1440', async ({ 
       expectRowStructure(chip, muted);
       expect(chip.labelLineCount, chip.type).toBe(1);
     }
-    expect(card.text).toBe('Card number 2 found, masked');
+    expect(card.label).toBe('Card number');
+    expect(card.countText).toBe('2 found');
+    expect(card.treatmentText).toBe('Masked');
     await shot(page, 'ui-e37-rows-1440.png');
     problems();
   } finally {
@@ -236,7 +234,7 @@ test('row structure and alignment hold at 1024 and 390', async ({ browser }) => 
   }
 });
 
-test('rail-meta stays on the first line when the label is long', async ({ browser }) => {
+test('rail label wraps and the treatment stays on the second line', async ({ browser }) => {
   const { context, page, problems } = await openPage(browser, { width: 390, height: 844 });
   try {
     await loadTickets(page);
@@ -244,14 +242,27 @@ test('rail-meta stays on the first line when the label is long', async ({ browse
     await page.evaluate(() => {
       const chip = document.querySelector('[data-testid="rail-chip"]');
       const label = chip.querySelector('.rail-label');
-      label.textContent = 'Password or secret key '.repeat(60);
+      label.textContent = 'Password or secret key '.repeat(8).trim();
       chip.scrollIntoView({ block: 'center' });
     });
     const chips = await railChipReport(page);
     const chip = chips[0];
-    expect(Math.abs(chip.ruleTop - chip.countTop)).toBeLessThanOrEqual(2);
+    expect(chip.treatmentTop).toBeGreaterThan(chip.countTop);
     expect(Math.abs(chip.countTop - chip.labelFirstLineTop)).toBeLessThanOrEqual(2);
     expect(chip.labelLineCount).toBeGreaterThan(1);
+    const style = await page.evaluate(() => {
+      const chipEl = document.querySelector('[data-testid="rail-chip"]');
+      const label = chipEl.querySelector('.rail-label');
+      const rail = document.querySelector('#rail').getBoundingClientRect();
+      const box = chipEl.getBoundingClientRect();
+      const cs = getComputedStyle(label);
+      return {
+        textOverflow: cs.textOverflow,
+        inside: box.left >= rail.left - 1 && box.right <= rail.right + 1,
+      };
+    });
+    expect(style.textOverflow).not.toBe('ellipsis');
+    expect(style.inside).toBe(true);
     problems();
   } finally {
     await context.close();

@@ -13,7 +13,12 @@ const rules = JSON.parse(readFileSync(resolve(here, '../fixtures/rules-v1.json')
 const TEST_URL = 'http://localhost:4111/?test=1&now=2026-03-02T09:00:00.000Z';
 const ORIGIN = 'http://localhost:4111/';
 
-const WORD = { mask: 'masked', remove: 'removed', keep: 'kept', placeholder: 'placeholder' };
+const TREATMENT = {
+  placeholder: 'Placeholder',
+  mask: 'Masked',
+  remove: 'Removed',
+  keep: 'Kept as written',
+};
 
 function fmt(n) {
   return Number(n).toLocaleString('en-US');
@@ -23,18 +28,18 @@ function expectedFor(key) {
   const counts = reference.samples[key].counts;
   const prefixTypes = [];
   const chipTypes = [];
-  const chipTexts = {};
+  const treatmentWords = {};
   for (const cat of rules.catalog) {
     const count = counts[cat.type] || 0;
     if (count <= 0) continue;
+    treatmentWords[cat.type] = TREATMENT[cat.default];
     if (cat.prefix != null) {
       prefixTypes.push(cat.type);
     } else {
       chipTypes.push(cat.type);
-      chipTexts[cat.type] = cat.label + ' ' + fmt(count) + ' found, ' + WORD[cat.default];
     }
   }
-  return { prefixTypes, chipTypes, chipTexts, counts };
+  return { prefixTypes, chipTypes, treatmentWords, counts };
 }
 
 async function openPage(browser, { dark = false } = {}) {
@@ -87,17 +92,29 @@ test.describe('UI-E20 findings rail', () => {
       expect(await chipArray(page)).toEqual(expected.chipTypes);
 
       for (const type of expected.prefixTypes) {
-        const count = await page
-          .locator('[data-testid="rail-type"][data-type="' + type + '"] [data-testid="rail-count"]')
-          .textContent();
+        const cat = rules.catalog.find((c) => c.type === type);
+        const row = page.locator('[data-testid="rail-type"][data-type="' + type + '"]');
+        const head = row.locator('[data-testid="rail-type-head"]');
+        const count = await head.locator('[data-testid="rail-count"]').textContent();
         expect(count).toBe(fmt(expected.counts[type]) + ' found');
+        await expect(head.locator('.rail-label')).toHaveText(cat.label);
+        await expect(head.locator('[data-testid="rail-treatment"]')).toHaveText(
+          expected.treatmentWords[type]
+        );
       }
       for (const type of expected.chipTypes) {
-        const text = await page
-          .locator('[data-testid="rail-chip"][data-type="' + type + '"]')
-          .textContent();
-        expect(text).toBe(expected.chipTexts[type]);
+        const cat = rules.catalog.find((c) => c.type === type);
+        const chip = page.locator('[data-testid="rail-chip"][data-type="' + type + '"]');
+        await expect(chip.locator('.rail-label')).toHaveText(cat.label);
+        await expect(chip.locator('[data-testid="rail-count"]')).toHaveText(
+          fmt(expected.counts[type]) + ' found'
+        );
+        await expect(chip.locator('[data-testid="rail-treatment"]')).toHaveText(
+          expected.treatmentWords[type]
+        );
       }
+      await expect(page.locator('[data-testid="rail-meta"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="rail-rule"]')).toHaveCount(0);
     }
     problems();
     await context.close();
@@ -225,8 +242,8 @@ test.describe('UI-E20 findings rail', () => {
       count: el.querySelector('[data-testid="rail-count"]')
         ? el.querySelector('[data-testid="rail-count"]').textContent
         : null,
-      rule: el.querySelector('[data-testid="rail-rule"]')
-        ? el.querySelector('[data-testid="rail-rule"]').textContent
+      rule: el.querySelector('[data-testid="rail-treatment"]')
+        ? el.querySelector('[data-testid="rail-treatment"]').textContent
         : null,
     }));
     expect(secretInfo).toEqual({
@@ -238,7 +255,7 @@ test.describe('UI-E20 findings rail', () => {
       headId: false,
       label: 'Password or secret key',
       count: '3 found',
-      rule: 'removed',
+      rule: 'Removed',
     });
 
     await secret.click();
@@ -267,14 +284,15 @@ test.describe('UI-E20 findings rail', () => {
     ]);
     await cardSeg.locator('[data-testid="treatment-opt"][data-value="remove"]').click();
     await page.evaluate(() => window.__pii.whenIdle());
-    await expect(page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]')).toHaveText(
-      'Card number 2 found, removed'
-    );
+    const cardChip = page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]');
+    await expect(cardChip.locator('.rail-label')).toHaveText('Card number');
+    await expect(cardChip.locator('[data-testid="rail-count"]')).toHaveText('2 found');
+    await expect(cardChip.locator('[data-testid="rail-treatment"]')).toHaveText('Removed');
     await page.locator('[data-testid="toast-undo"]').click();
     await page.evaluate(() => window.__pii.whenIdle());
-    await expect(page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]')).toHaveText(
-      'Card number 2 found, masked'
-    );
+    await expect(cardChip.locator('.rail-label')).toHaveText('Card number');
+    await expect(cardChip.locator('[data-testid="rail-count"]')).toHaveText('2 found');
+    await expect(cardChip.locator('[data-testid="rail-treatment"]')).toHaveText('Masked');
     await clearTypeFilter(page);
     problems();
     await context.close();
@@ -364,6 +382,7 @@ test.describe('UI-E20 findings rail', () => {
     await expect(row.locator('[data-testid="rail-kept"]')).toBeVisible();
     await expect(row.locator('[data-testid="rail-kept"]')).toHaveText('kept as written');
     await expect(row.locator('[data-testid="rail-example"]')).toHaveCount(0);
+    await expect(row.locator('[data-testid="rail-treatment"]')).toHaveCount(0);
     await expect(row.locator('[data-testid="rail-count"]')).toHaveText('62 found, 62 kept');
     const keptColor = await row.evaluate((el) => {
       const probe = document.createElement('span');
@@ -382,6 +401,7 @@ test.describe('UI-E20 findings rail', () => {
     });
     await expect(row.locator('[data-testid="rail-kept"]')).toHaveCount(0);
     await expect(row.locator('[data-testid="rail-example"]')).toHaveText('[NAME_1]');
+    await expect(row.locator('[data-testid="rail-treatment"]')).toHaveCount(1);
     problems();
     await context.close();
   });
