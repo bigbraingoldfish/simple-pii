@@ -176,9 +176,9 @@ test('colour encodes status in both views and themes, with a legend and no tags'
 
   // Legend in the preview note.
   const legend = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('#preview-note #color-legend .legend-item')).map(
-      (el) => el.textContent.trim()
-    )
+    Array.from(
+      document.querySelectorAll('#preview-note #color-legend .legend-item .legend-word')
+    ).map((el) => el.textContent.trim())
   );
   expect(legend).toEqual(['Changed', 'Needs a look', 'Kept as written']);
 

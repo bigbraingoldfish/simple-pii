@@ -176,9 +176,20 @@ test('tickets grid: applied values filled with no underline, other statuses unch
           decoLine: cs.textDecorationLine,
         };
       };
+      const pickSel = (sel) => {
+        const el = document.querySelector(sel);
+        const cs = getComputedStyle(el);
+        return {
+          background: cs.backgroundColor,
+          borderBottomStyle: cs.borderBottomStyle,
+          borderBottomWidth: cs.borderBottomWidth,
+          borderBottomColor: cs.borderBottomColor,
+          decoLine: cs.textDecorationLine,
+        };
+      };
       return {
-        changed: pick('legend-changed'),
-        attn: pick('legend-attn'),
+        changed: pickSel('#color-legend .legend-chip'),
+        attn: pickSel('#color-legend .legend-mark'),
         kept: pick('legend-kept'),
       };
     });

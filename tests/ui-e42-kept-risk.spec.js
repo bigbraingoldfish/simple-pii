@@ -126,7 +126,7 @@ test('kept means risk in light', async ({ browser }) => {
   // Legend wording and swatch.
   const legend = await page.evaluate(() => {
     const items = Array.from(
-      document.querySelectorAll('#color-legend .legend-item')
+      document.querySelectorAll('#color-legend .legend-item .legend-word')
     ).map((el) => el.textContent.trim());
     const kept = document.querySelector('#color-legend .legend-kept');
     const cs = getComputedStyle(kept);
@@ -285,9 +285,9 @@ test('kept means risk in dark', async ({ browser }) => {
     const kept = document.querySelector('#color-legend .legend-kept');
     const cs = getComputedStyle(kept);
     return {
-      items: Array.from(document.querySelectorAll('#color-legend .legend-item')).map((el) =>
-        el.textContent.trim()
-      ),
+      items: Array.from(
+        document.querySelectorAll('#color-legend .legend-item .legend-word')
+      ).map((el) => el.textContent.trim()),
       style: cs.borderBottomStyle,
       width: cs.borderBottomWidth,
       color: cs.borderBottomColor,

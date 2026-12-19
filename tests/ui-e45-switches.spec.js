@@ -93,6 +93,10 @@ test('legend on the left, two switches on the right, and columns filtered the sa
     expect(geo.rowsBeforeCols).toBe(true);
     expect(Math.abs(geo.gap - 12)).toBeLessThanOrEqual(2);
     expect(geo.rightEdgeDelta).toBeLessThanOrEqual(2);
+    await expect(page.getByTestId('column-filter')).toHaveAttribute(
+      'title',
+      "View only. Downloads include every column that isn't left out."
+    );
     expect(geo.colClass.split(/\s+/)).toContain('seg');
     expect(geo.colRole).toBe('group');
     expect(geo.colLabel).toBe('Columns');

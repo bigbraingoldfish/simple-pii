@@ -2206,7 +2206,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e52-restore-real.spec.js`, expect exit code 0. The test restores a cross-file answer, repeated codes, odd forms and a file, and checks the layout with long names and at 1920.
   - **If this fails, the user sees:** Half an answer restored, and the same customer spelled two ways.
 
-- [ ] `UI-E53` | MEDIUM | One filter state and a clearer table: the selected type shown in the row switch, a highlight that stays on its value, a sideways-scroll cue, and legend samples (branch: `phase/ui-e53`)
+- [x] `UI-E53` | MEDIUM | One filter state and a clearer table: the selected type shown in the row switch, a highlight that stays on its value, a sideways-scroll cue, and legend samples (branch: `phase/ui-e53`)
 
   > Test: Load the support tickets, click Phone number in the rail, and confirm the row switch shows "Phone number ×" pressed with 8 rows, the highlight boxes only the phone values, and pressing All rows brings back all 24.
 
