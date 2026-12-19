@@ -30,7 +30,7 @@ import {
   typeValueCount,
 } from './doc.js';
 import { showToast, hideToast } from './toast.js';
-import { renderNeedsYou, isRestricted } from './needs.js';
+import { renderNeedsYou, isRestricted, isOptionalNo } from './needs.js';
 import { openTermDialog } from './terms.js';
 import { openAboutSection } from './export.js';
 
@@ -335,7 +335,11 @@ async function changeTreatment(type, choice, entry) {
 
 function railCountNode(dets, treatment) {
   const n = dets.length;
-  const k = treatment === 'keep' ? n : dets.filter((d) => d.status === 'ignored').length;
+  const counted = dets.filter((d) => !isOptionalNo(d));
+  const k =
+    treatment === 'keep'
+      ? counted.length
+      : counted.filter((d) => d.status === 'ignored').length;
   return h('span', { class: 'rail-count', 'data-testid': 'rail-count' }, [
     fmt(n) + ' found',
     k > 0
@@ -880,6 +884,7 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true, wbr
   const status =
     treatmentOf(det.type, state.treatments, R) === 'keep' ? 'kept' : det.status;
   const kept = status === 'ignored' || status === 'kept';
+  const optionalNo = isOptionalNo(det);
   let children = [body];
   if (wbr) {
     children = [];
@@ -897,7 +902,7 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true, wbr
   const mark = h(
     'mark',
     {
-      class: 'hl',
+      class: 'hl' + (optionalNo ? ' hl-optional-no' : ''),
       'data-testid': 'hl',
       'data-id': det.id,
       'data-type': det.type,
@@ -907,7 +912,9 @@ export function makeMark(det, { text = null, onOpen = null, tabbable = true, wbr
       tabindex: tabbable ? '0' : '-1',
       role: 'button',
       'aria-label': typeLabel(det.type) + ', ' + confidenceLabel(det.confidence) + ' confidence',
-      title: kept
+      title: optionalNo
+        ? typeLabel(det.type) + ', not sensitive'
+        : kept
         ? typeLabel(det.type) + ', kept as written'
         : (det.label || typeLabel(det.type)) + ' \u00b7 ' + det.confidence + ' confidence',
     },
@@ -1710,6 +1717,7 @@ export function setReviewStepHandlers(handlers) {
 let openHandler = null;
 let pendingFocusId = null;
 let optionalWalk = false;
+let optionalWalkTotal = 0;
 let optionalSkippedFor = null;
 let pendingFocus = null;
 let showAllColumns = false;
@@ -1763,6 +1771,7 @@ export function renderReviewStep(entry, refresh) {
     state.typeFilter = null;
     columnsSheetOpen = false;
     optionalWalk = false;
+    optionalWalkTotal = 0;
     optionalSkippedFor = null;
     showAllColumns = false;
     gridRow = null;
@@ -1962,6 +1971,7 @@ export function renderReviewStep(entry, refresh) {
     .sort((a, b) => detIdNumber(a) - detIdNumber(b));
   if (requiredPending.length > 0) {
     optionalWalk = false;
+    optionalWalkTotal = 0;
     entry.hadMustDecide = true;
   }
   const undoI = undoInfo();
@@ -1977,7 +1987,10 @@ export function renderReviewStep(entry, refresh) {
     cardMode = 'optional';
     cardItems = optionalPending;
   } else {
-    if (optionalWalk) optionalWalk = false;
+    if (optionalWalk) {
+      optionalWalk = false;
+      optionalWalkTotal = 0;
+    }
     const offer = optionalPending.length > 0 && optionalSkippedFor !== entry.ds.id;
     if (offer || canUndo) cardMode = 'done';
   }
@@ -2001,6 +2014,7 @@ export function renderReviewStep(entry, refresh) {
     else if (cardMode === 'optional' && opt.length > 0) pendingFocus = 'decide-change';
     else if (cardMode === 'optional') {
       optionalWalk = false;
+      optionalWalkTotal = 0;
       const info = undoInfo();
       pendingFocus =
         info && info.kind === 'card' && info.entryId === entry.ds.id
@@ -2016,6 +2030,7 @@ export function renderReviewStep(entry, refresh) {
   };
   const onSkip = () => {
     optionalWalk = false;
+    optionalWalkTotal = 0;
     optionalSkippedFor = entry.ds.id;
     pendingFocus = 'download-clean';
     refreshHook();
@@ -2031,8 +2046,10 @@ export function renderReviewStep(entry, refresh) {
       onUndo,
       onSkip,
       optionalItems: showOptional ? optionalPending : [],
+      walkTotal: optionalWalkTotal,
       onCheck: () => {
         optionalWalk = true;
+        optionalWalkTotal = optionalPending.length;
         pendingFocus = 'decide-change';
         refreshHook();
       },

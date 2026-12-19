@@ -23,6 +23,7 @@ import {
   selectType,
 } from './store.js';
 import { withUpdate } from './update.js';
+import { isOptionalNo } from './needs.js';
 import { encryptKey } from '../engine/keyfile.js';
 import {
   canExport,
@@ -91,15 +92,31 @@ let keptEntryRef = null;
 let keptRun = null;
 
 function isKeptDetection(d) {
+  if (isOptionalNo(d)) return false;
   return (
     d.status === 'ignored' ||
     (d.status === 'applied' && treatmentOf(d.type, state.treatments, R) === 'keep')
   );
 }
 
+function keptRiskCount(entry) {
+  let count = 0;
+  for (const d of entry.detections || []) {
+    if (isOptionalNo(d)) continue;
+    if (
+      d.status === 'ignored' ||
+      (d.status === 'applied' && treatmentOf(d.type, state.treatments, R) === 'keep')
+    ) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function keptByType(entry) {
   const byType = new Map();
   for (const d of entry.detections || []) {
+    if (isOptionalNo(d)) continue;
     if (!isKeptDetection(d)) continue;
     let item = byType.get(d.type);
     if (!item) {
@@ -197,6 +214,7 @@ function closeKeptList({ focusSummary = false } = {}) {
 function keptTypeCounts(entry) {
   const counts = new Map();
   for (const d of entry.detections || []) {
+    if (isOptionalNo(d)) continue;
     const kept =
       d.status === 'ignored' ||
       (d.status === 'applied' && treatmentOf(d.type, state.treatments, R) === 'keep');
@@ -353,7 +371,7 @@ function ensureKeptDialog() {
 
 function fillKeptDialog(entry, action) {
   const act = action == null ? keptAction : action;
-  const k = summarize(entry.detections, state.treatments, R).keptByYou || 0;
+  const k = keptRiskCount(entry);
   const kept = keptByType(entry);
   const unchecked = uncheckedColumns(entry);
   const c = unchecked.length;
@@ -809,7 +827,7 @@ export function renderActionBar(
       })
     );
     const unchecked = uncheckedColumns(entry);
-    const k = summary.keptByYou > 0 ? summary.keptByYou : 0;
+    const k = keptRiskCount(entry);
     if (k > 0 || unchecked.length > 0) {
       const keptEntries = keptTypeCounts(entry);
       const toggleKeptList = () => {
@@ -907,7 +925,7 @@ export function renderActionBar(
     }
     const out = await exportCleaned();
     await copyText(out.text);
-    const kept = summarize(entry.detections, state.treatments, R).keptByYou || 0;
+    const kept = keptRiskCount(entry);
     const rem = copyToastShown ? null : placeholderReminder(entry);
     copyToastShown = true;
     const detail = kept > 0 ? kept + ' details are kept as written.' : rem ? rem.sentence : null;
@@ -927,7 +945,7 @@ export function renderActionBar(
         );
         return;
       }
-      const kept = summarize(entry.detections, state.treatments, R).keptByYou || 0;
+      const kept = keptRiskCount(entry);
       if (kept > 0 || uncheckedColumns(entry).length > 0) {
         openKeptConfirm(entry, action, opener, action === 'download' ? runDownload : runCopy);
         return;

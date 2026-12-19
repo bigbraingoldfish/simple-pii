@@ -269,12 +269,12 @@ test('optional items walk in the same card and Leave the rest exits', async ({ b
   await expect(
     page.locator('[data-testid="preview-note"] [data-testid="optional-note"]')
   ).toHaveCount(0);
-  await expect(page.getByTestId('check-optional')).toHaveText('Check 2 like this');
+  await expect(page.getByTestId('check-optional')).toHaveText('Review these 2');
   await expect(page.getByTestId('check-optional')).toHaveClass(/btn-secondary/);
 
   await page.getByTestId('check-optional').click();
   await expect(page.getByTestId('needs-you-question')).toHaveText(
-    "Is this a person's name?"
+    "Optional: Is this a person's name?"
   );
   await expect(page.getByTestId('needs-you-context')).toContainText('Dallas');
   await expect(page.getByTestId('needs-you-skip')).toHaveText('Leave the rest');

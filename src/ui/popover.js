@@ -25,9 +25,26 @@ function typeLabel(type) {
   return entry && entry.label ? entry.label : String(type);
 }
 
-function isRestricted(type) {
-  const entry = catalogEntry(type);
-  return Boolean(entry && entry.restricted);
+const CARD_OR_BANK_TYPES = new Set([
+  'CARD_NUMBER',
+  'GIFT_CARD',
+  'CARD_CVV',
+  'CARD_EXPIRY',
+  'IBAN',
+  'BANK_ACCOUNT',
+  'BANK_CODE',
+]);
+
+function sameValueCount(det) {
+  return Math.max(
+    1,
+    state.datasets.reduce(
+      (sum, e) =>
+        sum +
+        (e.detections || []).filter((d) => d.type === det.type && d.norm === det.norm).length,
+      0
+    )
+  );
 }
 
 function becomesText(det) {
@@ -121,6 +138,19 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
   el.appendChild(h('div', { class: 'det-row' }, [
     h('span', { 'data-testid': 'det-becomes', text: becomesText(det) }),
   ]));
+  const originalValue = det.value == null ? '' : String(det.value);
+  const originalTreatment = treatmentOf(det.type, state.treatments, R);
+  const currentOutput =
+    det.status === 'applied' && originalTreatment !== 'keep'
+      ? replacementFor(det, originalTreatment, R)
+      : originalValue;
+  el.appendChild(h('div', { class: 'det-row' }, [
+    h('span', {
+      'data-testid': 'det-original',
+      class: 'det-original',
+      text: originalValue + ' \u2192 ' + currentOutput,
+    }),
+  ]));
 
   const finish = () => {
     closeDetectionPopover();
@@ -171,7 +201,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
           finish();
         },
       },
-      [isRestricted(det.type) ? 'Not a real card or bank number' : 'Not sensitive']
+      [CARD_OR_BANK_TYPES.has(det.type) ? 'Not a real card or bank number' : 'Leave just this one']
     )
   );
   actions.appendChild(
@@ -185,16 +215,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
           let res = null;
           if (entry) {
             const name = (activeEntry() && activeEntry().ds.name) || entry.ds.name || '';
-            const n = Math.max(
-              1,
-              state.datasets.reduce(
-                (sum, e) =>
-                  sum +
-                  (e.detections || []).filter((d) => d.type === det.type && d.norm === det.norm)
-                    .length,
-                0
-              )
-            );
+            const n = sameValueCount(det);
             res = await withUpdate(name, ({ onProgress }) =>
               ignoreEverywhereOn(entry, det.id, { onProgress, undoKind: 'popover' })
             );
@@ -205,7 +226,7 @@ export function openDetectionPopover(det, anchorEl, { entry, onChange } = {}) {
           finish();
         },
       },
-      ['Not sensitive anywhere']
+      ['Leave all ' + fmt(sameValueCount(det)) + ' in this tab']
     )
   );
   actions.appendChild(

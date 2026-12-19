@@ -705,6 +705,9 @@ body {
   gap: 8px;
   margin: 0 0 4px;
 }
+.det-original {
+  font-family: var(--font-mono);
+}
 
 .det-popover .det-actions {
   display: flex;
@@ -804,6 +807,9 @@ body {
   color: inherit;
   border-bottom: none;
   text-decoration: underline dotted 2px var(--attn);
+}
+.hl.hl-optional-no {
+  text-decoration: none;
 }
 
 .hl[data-status='pending']::after {
@@ -911,6 +917,13 @@ body {
   background: var(--surface);
   border-color: var(--line);
 }
+.needs-you.is-optional {
+  background: var(--surface);
+  border-color: var(--edge);
+}
+.needs-you.is-optional .needs-you-question {
+  color: var(--ink);
+}
 .needs-you-question {
   margin: 0;
   font-size: 18px;
@@ -959,9 +972,7 @@ body {
   text-underline-offset: 2px;
 }
 .optional-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  display: block;
   margin: 0;
   font-size: 14px;
   line-height: 1.45;
@@ -973,10 +984,11 @@ body {
   color: var(--ink);
 }
 .optional-info-icon {
-  flex: none;
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 6px;
   width: 16px;
   height: 16px;
-  margin-top: 2px;
   color: var(--ink);
 }
 @keyframes needs-fade {

@@ -2,11 +2,19 @@
 import { h } from './dom.js';
 import { fieldHeader } from '../engine/json.js';
 import { R, state } from './store.js';
-import { treatmentOf } from '../engine/treat.js';
+import { treatmentOf, replacementFor } from '../engine/treat.js';
 
 export function isRestricted(type) {
   const cat = R.byType.get(type);
   return Boolean(cat && cat.restricted);
+}
+
+// An optional No: the person answered No to a low-confidence finding (from the
+// walk or the popover), so it is not personal and must not count as kept risk.
+export function isOptionalNo(det) {
+  return Boolean(
+    det && det.status === 'ignored' && det.confidence === 'low' && !isRestricted(det.type)
+  );
 }
 
 export function questionFor(type) {
@@ -68,21 +76,82 @@ function contextBase(entry, det) {
   return String(entry.ds.text || '');
 }
 
+function sameContext(kind, det, other) {
+  if (kind === 'csv' || kind === 'tsv') {
+    return other.row === det.row && other.col === det.col;
+  }
+  if (kind === 'json' || kind === 'jsonl') return other.lit === det.lit;
+  return true;
+}
+
 function contextNodes(entry, det) {
   const base = contextBase(entry, det);
-  const start = Math.max(0, Number(det.start) || 0);
-  const end = Math.min(base.length, Number(det.end) || 0);
-  let before = base.slice(Math.max(0, start - 60), start);
-  let after = base.slice(end, end + 60);
-  before = before.replace(/[\r\n\t]+/g, ' ');
-  after = after.replace(/[\r\n\t]+/g, ' ');
-  if (start > 60) before = '\u2026' + before;
-  if (end + 60 < base.length) after = after + '\u2026';
-  const value = det.value != null ? String(det.value) : base.slice(start, end);
+  const kind = entry.ds.kind;
+  const ownStart = Math.max(0, Math.min(base.length, Number(det.start) || 0));
+  const ownEnd = Math.max(ownStart, Math.min(base.length, Number(det.end) || 0));
+  let winStart = Math.max(0, ownStart - 60);
+  let winEnd = Math.min(base.length, ownEnd + 60);
+
+  // Other findings in the same cell, record value or text, with a usable span.
+  const others = (entry.detections || [])
+    .filter((o) => {
+      if (!o || o.id === det.id) return false;
+      if (o.start == null || o.end == null) return false;
+      const s = Number(o.start);
+      const e = Number(o.end);
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return false;
+      return sameContext(kind, det, o);
+    })
+    .map((o) => ({ det: o, start: Number(o.start), end: Number(o.end) }));
+
+  // Widen the window to whole values before cleaning, so a value cut by the
+  // 60-character window is never half-cleaned.
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const o of others) {
+      if (o.start < winEnd && o.end > winStart) {
+        if (o.start < winStart) {
+          winStart = o.start;
+          grew = true;
+        }
+        if (o.end > winEnd) {
+          winEnd = o.end;
+          grew = true;
+        }
+      }
+    }
+  }
+
+  const events = others
+    .filter((o) => o.end > winStart && o.start < winEnd)
+    .map((o) => ({ ...o, own: false }));
+  events.push({ det, start: ownStart, end: ownEnd, own: true });
+  events.sort((a, b) => a.start - b.start || a.end - b.end);
+
   const nodes = [];
-  nodes.push(before);
-  nodes.push(h('mark', { class: 'needs-you-mark' }, [value]));
-  nodes.push(after);
+  if (winStart > 0) nodes.push('\u2026');
+  let pos = winStart;
+  for (const ev of events) {
+    const s = Math.max(ev.start, winStart);
+    const e = Math.min(ev.end, winEnd);
+    if (e <= s) continue;
+    if (s > pos) nodes.push(base.slice(pos, s).replace(/[\r\n\t]+/g, ' '));
+    if (ev.own) {
+      nodes.push(h('mark', { class: 'needs-you-mark' }, [base.slice(ownStart, ownEnd)]));
+    } else {
+      const o = ev.det;
+      const treatment = treatmentOf(o.type, state.treatments, R);
+      if (o.status === 'applied' && treatment !== 'keep') {
+        nodes.push(replacementFor(o, treatment, R));
+      } else {
+        nodes.push(base.slice(o.start, o.end));
+      }
+    }
+    pos = Math.max(pos, e);
+  }
+  if (pos < winEnd) nodes.push(base.slice(pos, winEnd).replace(/[\r\n\t]+/g, ' '));
+  if (winEnd < base.length) nodes.push('\u2026');
   return nodes;
 }
 
@@ -117,19 +186,16 @@ function optionalNoteNode(optionals, variant) {
   const valueSpan = h('span', { class: 'optional-value' }, [value]);
   const children = [];
   if (variant === 'full') children.push(optionalInfoIcon());
+  let prefixText;
+  let restText;
   if (variant === 'muted') {
-    children.push(
-      'Also: ' + count + ' more could be personal details, like ',
-      valueSpan,
-      '. You can check them after this.'
-    );
+    prefixText = 'Also: ' + count + ' more could be personal details, like ';
+    restText = '. You can check them after this.';
   } else {
-    children.push(
-      count + ' more could be personal details, like ',
-      valueSpan,
-      ". They're left as they are unless you check them."
-    );
+    prefixText = count + ' more could be personal details, like ';
+    restText = ". They're left as they are unless you check them.";
   }
+  children.push(h('span', { class: 'optional-note-text' }, [prefixText, valueSpan, restText]));
   return h(
     'div',
     {
@@ -153,6 +219,7 @@ export function renderNeedsYou(
     optionalItems = [],
     onCheck,
     hadRequired = false,
+    walkTotal = 0,
   } = {}
 ) {
   if (mode !== 'done' && items.length === 0) return null;
@@ -180,7 +247,7 @@ export function renderNeedsYou(
             class: 'btn btn-secondary btn-sm',
             onclick: () => onCheck && onCheck(),
           },
-          ['Check ' + optionalItems.length + ' like this']
+          ['Review these ' + optionalItems.length]
         )
       );
     }
@@ -201,12 +268,13 @@ export function renderNeedsYou(
     if (actions.length) children.push(h('div', { class: 'needs-you-actions' }, actions));
   } else {
     const item = items[0];
+    const optional = mode === 'optional';
     children.push(
       h('p', {
         id: 'needs-you-question',
         'data-testid': 'needs-you-question',
         class: 'needs-you-question',
-        text: questionFor(item.type),
+        text: (optional ? 'Optional: ' : '') + questionFor(item.type),
       })
     );
     const context = h(
@@ -227,15 +295,22 @@ export function renderNeedsYou(
         text: reasonText(item),
       })
     );
+    const total = optional ? walkTotal : items.length;
     children.push(
       h('span', {
         id: 'needs-you-progress',
         'data-testid': 'needs-you-progress',
         class: 'needs-you-progress',
-        text: '1 of ' + items.length,
-        hidden: items.length <= 1,
+        text: optional ? total - items.length + 1 + ' of ' + total : '1 of ' + total,
+        hidden: total <= 1,
       })
     );
+    let changeLabel = changeVerbFor(item);
+    if (optional) {
+      const t = treatmentOf(item.type, state.treatments, R);
+      changeLabel =
+        t === 'mask' ? 'Yes, mask it' : t === 'remove' ? 'Yes, remove it' : 'Yes, replace it';
+    }
     const actions = [
       h(
         'button',
@@ -245,7 +320,7 @@ export function renderNeedsYou(
           class: 'btn btn-primary',
           onclick: () => onDecide && onDecide(item, 'apply'),
         },
-        [changeVerbFor(item)]
+        [changeLabel]
       ),
       h(
         'button',
@@ -255,7 +330,7 @@ export function renderNeedsYou(
           class: 'btn btn-secondary',
           onclick: () => onDecide && onDecide(item, 'ignore'),
         },
-        ['Keep it']
+        [optional ? 'No, leave it' : 'Keep it']
       ),
     ];
     if (canUndo) {
@@ -268,7 +343,7 @@ export function renderNeedsYou(
             class: 'btn btn-secondary btn-sm',
             onclick: () => onUndo && onUndo(),
           },
-          ['Undo']
+          [optional ? 'Undo last answer' : 'Undo']
         )
       );
     }
@@ -298,7 +373,8 @@ export function renderNeedsYou(
       role: 'region',
       'aria-label': 'Needs your decision',
       tabindex: '-1',
-      class: 'needs-you' + (mode === 'done' ? ' is-done' : ''),
+      class:
+        'needs-you' + (mode === 'done' ? ' is-done' : '') + (mode === 'optional' ? ' is-optional' : ''),
     },
     children
   );
