@@ -110,7 +110,14 @@ test('the action bar gates, downloads, reports, and keeps the gate honest', asyn
   await expect(page.getByTestId('toast')).toBeVisible();
   {
     const box = await page.getByTestId('toast').boundingBox();
-    expect(Math.abs(box.x - 16)).toBeLessThanOrEqual(1);
+    const gutterInfo = await page.evaluate(() => {
+      const w = window.innerWidth;
+      const gutter = w >= 1680 ? 48 : w >= 1280 ? 32 : w >= 760 ? 24 : 16;
+      return { gutter, clientWidth: document.documentElement.clientWidth };
+    });
+    expect(
+      Math.abs(box.x + box.width - (gutterInfo.clientWidth - gutterInfo.gutter))
+    ).toBeLessThanOrEqual(1);
     expect(box.width).toBeLessThanOrEqual(360);
   }
 
@@ -121,7 +128,7 @@ test('the action bar gates, downloads, reports, and keeps the gate honest', asyn
   expect(cleaned.name).toBe('support-tickets-clean.csv');
   expect(cleaned.buffer.toString('utf8')).toBe(output.text);
   expect(cleaned.buffer.equals(Buffer.from(encodeText(output.text, false)))).toBe(true);
-  await expect(page.getByTestId('toast')).toHaveText('Downloaded support-tickets-clean.csv');
+  await expect(page.getByTestId('toast')).toBeHidden();
   await expect(page.getByTestId('done-panel')).toBeVisible();
 
   // ---------- 5. Report content ----------

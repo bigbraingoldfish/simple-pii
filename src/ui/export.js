@@ -537,6 +537,7 @@ export function renderActionBar(
       'data-testid': 'file-switcher',
       type: 'button',
       class: 'btn file-switcher',
+      title: entry.ds.name,
       'aria-haspopup': 'menu',
       'aria-expanded': 'false',
       'aria-controls': 'file-menu',
@@ -917,8 +918,12 @@ export function renderActionBar(
   async function runDownload() {
     const out = await exportCleaned();
     downloadBytes(out.name, out.bytes, mimeFor(entry.ds.kind));
-    showToast('Downloaded ' + out.name);
-    if (onDownloaded) onDownloaded(entry);
+    if (onDownloaded) {
+      hideToast();
+      onDownloaded(entry);
+    } else {
+      showToast('Downloaded ' + out.name);
+    }
   }
 
   async function runCopy() {

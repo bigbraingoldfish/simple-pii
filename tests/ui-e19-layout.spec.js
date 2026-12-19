@@ -176,7 +176,21 @@ test.describe('UI-E19 workspace layout', () => {
       });
       expect(rects.rr).toBeLessThanOrEqual(rects.pl + 1);
       expect(rects.rw).toBeGreaterThanOrEqual(300);
-      expect(rects.rw).toBeLessThanOrEqual(320);
+      expect(rects.rw).toBeLessThanOrEqual(380);
+      problems();
+      await context.close();
+    }
+    {
+      const { context, page, problems } = await openPage(browser, { width: 1920, height: 1080 });
+      await loadSample(page, 'tickets');
+      await expect(page.getByTestId('rail')).toBeVisible();
+      const wide = await page.evaluate(() => {
+        const r = document.getElementById('rail').getBoundingClientRect();
+        const p = document.getElementById('preview').getBoundingClientRect();
+        return { rr: r.right, pl: p.left, rw: r.width };
+      });
+      expect(Math.abs(wide.rw - 380)).toBeLessThanOrEqual(1);
+      expect(wide.rr).toBeLessThanOrEqual(wide.pl + 1);
       problems();
       await context.close();
     }
