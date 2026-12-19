@@ -12,7 +12,14 @@ import {
 } from './store.js';
 import { canExport } from '../engine/report.js';
 import { tableShape, cellKey } from '../engine/scan.js';
-import { treatmentOf, replacementFor, renderDataset } from '../engine/treat.js';
+import {
+  treatmentOf,
+  replacementFor,
+  renderDataset,
+  maskValue,
+  removeText,
+  normalizeValue,
+} from '../engine/treat.js';
 import { openDetectionPopover } from './popover.js';
 import { withUpdate } from './update.js';
 import {
@@ -36,12 +43,12 @@ const TREATMENT_LABELS = {
   keep: 'Keep',
 };
 
-const TREATMENT_NOTE = {
+const TREATMENT_EFFECT = {
   placeholder:
-    'The same value gets the same placeholder everywhere, so the AI can still tell them apart.',
-  mask: 'Most of it is hidden; the last few characters stay.',
-  remove: 'It is taken out completely.',
-  keep: 'It stays as it is.',
+    'Each different value gets its own label, the same in every file you clean in this tab. The AI can count and compare them, and you can put them back.',
+  mask: 'Hides most of it, as shown. Different values can end up looking the same. Can\'t be put back.',
+  remove: 'Every value becomes the same marker. The AI can\'t tell them apart. Can\'t be put back.',
+  keep: 'Goes to the AI as written. You\'ll be asked to confirm before you copy or download.',
 };
 
 const TREATMENT_WORD = {
@@ -162,16 +169,26 @@ function renderRailIntro(entry) {
   ]);
 }
 
-function renderTreatmentSeg(type, entry) {
+function previewFor(type, treatment, first) {
+  if (treatment === 'placeholder') return first.placeholder;
+  if (treatment === 'mask') return maskValue(type, first.value);
+  if (treatment === 'remove') return removeText(type, R);
+  return first.value;
+}
+
+function renderTreatmentPanel(type, entry) {
   const cat = catalogEntry(type);
+  if (!cat) return null;
   const current = treatmentOf(type, state.treatments, R);
-  return h(
+  const first = entry.detections.find((d) => d.type === type);
+  if (!first) return null;
+  const seg = h(
     'div',
     {
       class: 'seg treatment-seg',
       'data-testid': 'treatment-seg',
       'data-type': type,
-      role: 'group',
+      role: 'radiogroup',
       'aria-label': 'How to change ' + cat.label,
     },
     cat.allowed.map((t) =>
@@ -179,16 +196,81 @@ function renderTreatmentSeg(type, entry) {
         'button',
         {
           type: 'button',
+          role: 'radio',
+          'aria-checked': t === current ? 'true' : 'false',
           'data-testid': 'treatment-opt',
           'data-value': t,
-          'aria-pressed': t === current ? 'true' : 'false',
-          class: 'btn btn-sm',
+          class: 'treatment-opt',
           onclick: () => changeTreatment(type, t, entry),
         },
-        [TREATMENT_LABELS[t] || t]
+        [
+          h('span', {
+            'data-testid': 'treatment-name',
+            class: 'treatment-name',
+            text: TREATMENT_LABELS[t] || t,
+          }),
+          h('code', {
+            'data-testid': 'treatment-preview',
+            class: 'treatment-preview',
+            text: previewFor(type, t, first),
+          }),
+          h('span', {
+            'data-testid': 'treatment-effect',
+            class: 'treatment-effect',
+            text: TREATMENT_EFFECT[t] || '',
+          }),
+        ]
       )
     )
   );
+  const warning = renderMergeWarning(type, entry, current);
+  return h('div', { 'data-testid': 'treatment-panel', class: 'treatment-panel' }, [
+    seg,
+    warning,
+  ]);
+}
+
+function renderMergeWarning(type, entry, treatment) {
+  if (treatment !== 'mask' && treatment !== 'remove') return null;
+  const applied = entry.detections.filter(
+    (d) => d.type === type && d.status === 'applied'
+  );
+  const originals = new Set(applied.map((d) => normalizeValue(type, d.value, R)));
+  let text = null;
+  if (treatment === 'mask') {
+    const byMasked = new Map();
+    for (const d of applied) {
+      const masked = maskValue(type, d.value);
+      if (!byMasked.has(masked)) byMasked.set(masked, new Set());
+      byMasked.get(masked).add(normalizeValue(type, d.value, R));
+    }
+    const m = Math.max(0, originals.size - byMasked.size);
+    if (m === 0) return null;
+    let worstMasked = null;
+    let worstSize = 0;
+    for (const [masked, set] of byMasked) {
+      if (set.size > worstSize) {
+        worstSize = set.size;
+        worstMasked = masked;
+      }
+    }
+    text =
+      m +
+      ' different values now look the same as another one, like ' +
+      worstMasked +
+      ' (' +
+      worstSize +
+      ' values). The AI will count them as one. Use Placeholder to keep them apart.';
+  } else {
+    const n = originals.size;
+    if (n <= 1) return null;
+    const marker = removeText(type, R);
+    text = 'All ' + n + ' values now read ' + marker + ". The AI can't tell them apart.";
+  }
+  return h('div', { 'data-testid': 'merge-warning', class: 'merge-warning' }, [
+    railIcon('warning'),
+    h('span', { text }),
+  ]);
 }
 
 async function changeTreatment(type, choice, entry) {
@@ -197,20 +279,29 @@ async function changeTreatment(type, choice, entry) {
   if (choice === previous) return;
   void previous;
   const count = entry.detections.filter((d) => d.type === type).length;
+  const files = state.datasets.length;
+  const total = state.datasets.reduce(
+    (sum, item) => sum + item.detections.filter((d) => d.type === type).length,
+    0
+  );
   const result = await withUpdate(entry.ds.name, ({ onProgress }) =>
     setTreatment(type, choice, { onProgress })
   );
   refreshHook();
   if (result && result.cancelled) return;
-  showToast(
-    count +
-      ' ' +
-      cat.label.toLowerCase() +
-      ' items will now use ' +
-      (TREATMENT_LABELS[choice] || choice) +
-      '.',
-    { duration: 8000, undo: true }
-  );
+  const label = TREATMENT_LABELS[choice] || choice;
+  const message =
+    files >= 2
+      ? cat.label +
+        ' now uses ' +
+        label +
+        ' in all ' +
+        files +
+        ' files (' +
+        total +
+        ' values).'
+      : count + ' ' + cat.label.toLowerCase() + ' items will now use ' + label + '.';
+  showToast(message, { duration: 8000, undo: true });
 }
 
 function railCountNode(dets, treatment) {
@@ -299,14 +390,7 @@ function renderRailPeople(entry, groups) {
             'data-testid': 'rail-type-body',
             id: 'rail-type-body-' + cat.type,
           },
-          [
-            renderTreatmentSeg(cat.type, entry),
-            h('p', {
-              'data-testid': 'treatment-note',
-              class: 'treatment-note',
-              text: TREATMENT_NOTE[treatment],
-            }),
-          ]
+          [renderTreatmentPanel(cat.type, entry)]
         )
       );
     }
@@ -331,6 +415,7 @@ function renderRailNumbers(entry, groups) {
   );
   if (items.length === 0) return null;
   const section = h('section', {
+    id: 'rail-numbers',
     'data-testid': 'rail-numbers',
     class: 'rail-group',
   });
@@ -338,7 +423,7 @@ function renderRailNumbers(entry, groups) {
   section.appendChild(
     h('p', {
       class: 'rail-caption',
-      text: 'These are never swapped for placeholders.',
+      text: 'Card, bank, password, Social Security and National Insurance numbers never get placeholders, so they can never come back into an AI answer. Masked numbers keep the last 4 digits.',
     })
   );
   const list = h('div', { class: 'rail-number-list' });
@@ -380,7 +465,7 @@ function renderRailNumbers(entry, groups) {
     );
     const children = [chip];
     if (selected && cat.allowed.length > 1) {
-      children.push(renderTreatmentSeg(cat.type, entry));
+      children.push(renderTreatmentPanel(cat.type, entry));
     }
     list.appendChild(h('div', { class: 'rail-number-item' }, children));
   }

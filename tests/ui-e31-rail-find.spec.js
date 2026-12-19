@@ -194,7 +194,7 @@ test.describe('UI-E31 find what you click in the rail', () => {
     await expect(secret).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('type-filter')).toHaveText('Showing 2 rows with Card number');
     const cardSeg = page.locator('#rail [data-testid="treatment-seg"][data-type="CARD_NUMBER"]');
-    await expect(cardSeg.locator('[data-testid="treatment-opt"]')).toHaveText(['Mask', 'Remove']);
+    await expect(cardSeg.locator('[data-testid="treatment-name"]')).toHaveText(['Mask', 'Remove']);
     expect(await collectRows(page)).toEqual(await distinctRows(page, 'CARD_NUMBER'));
 
     await page.getByTestId('type-filter-clear').click();

@@ -1703,9 +1703,17 @@ button.rail-type-head[aria-pressed="true"], button.rail-chip[aria-pressed="true"
 .rail-show-rows { position: sticky; bottom: 0; z-index: 2; margin: 12px -16px -16px; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--line); }
 .rail-show-rows-btn { width: 100%; }
 @media (max-width: 759.98px) { .rail-show-rows { margin-bottom: -32px; padding-bottom: 32px; } }
-.treatment-seg { display: inline-flex; margin: 8px 0 0; }
-.treatment-seg > button { height: 32px; padding: 0 10px; font-size: 13px; }
-.treatment-note { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.treatment-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.treatment-panel { margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.treatment-opt { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; height: auto; padding: 8px; white-space: normal; text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.treatment-opt:hover { border-color: var(--edge); }
+.treatment-opt[aria-checked="true"] { border-color: var(--tok); background: var(--tok-bg); }
+.treatment-opt:focus-visible { outline: 2px solid var(--tok); outline-offset: 2px; }
+.treatment-name { font-size: 13px; font-weight: 600; }
+.treatment-preview { font-family: var(--font-mono); font-size: 12px; color: var(--tok); overflow-wrap: anywhere; }
+.treatment-effect { font-size: 12px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+.merge-warning { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px; border-radius: 6px; background: var(--attn-bg); color: var(--attn); font-size: 12px; line-height: 1.4; }
+.merge-warning .rail-kept-icon { flex: none; margin-top: 1px; }
 .rail-number-list { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .rail-number-item { display: flex; flex-direction: column; min-width: 0; }
 .rail-chip { font-size: 13px; }

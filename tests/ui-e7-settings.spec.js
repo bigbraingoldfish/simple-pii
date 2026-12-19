@@ -121,7 +121,7 @@ test('treatments and column modes survive a reload without storing any values', 
   await page.locator('[data-testid="rail-type-head"][data-type="EMAIL"]').click();
   await expect(
     page.locator(
-      '[data-testid="treatment-seg"][data-type="EMAIL"] [data-testid="treatment-opt"][data-value="mask"][aria-pressed="true"]'
+      '[data-testid="treatment-seg"][data-type="EMAIL"] [data-testid="treatment-opt"][data-value="mask"][aria-checked="true"]'
     )
   ).toHaveCount(1);
   await clearTypeFilter(page);

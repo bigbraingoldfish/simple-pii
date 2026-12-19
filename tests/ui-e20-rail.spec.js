@@ -169,18 +169,21 @@ test.describe('UI-E20 findings rail', () => {
       .locator('[data-testid="rail-type"][data-type="NAME"] [data-testid="rail-type-head"]')
       .click();
     const seg = page.locator('[data-testid="treatment-seg"][data-type="NAME"]');
-    await expect(seg.locator('[data-testid="treatment-opt"]')).toHaveText([
+    await expect(seg.locator('[data-testid="treatment-name"]')).toHaveText([
       'Placeholder',
       'Mask',
       'Remove',
       'Keep',
     ]);
     await expect(
-      seg.locator('[data-testid="treatment-opt"][data-value="placeholder"][aria-pressed="true"]')
+      seg.locator('[data-testid="treatment-opt"][data-value="placeholder"][aria-checked="true"]')
     ).toHaveCount(1);
-    const nameRow = page.locator('[data-testid="rail-type"][data-type="NAME"]');
-    await expect(nameRow.getByTestId('treatment-note')).toHaveText(
-      'The same value gets the same placeholder everywhere, so the AI can still tell them apart.'
+    await expect(
+      seg
+        .locator('[data-testid="treatment-opt"][data-value="placeholder"]')
+        .locator('[data-testid="treatment-effect"]')
+    ).toHaveText(
+      'Each different value gets its own label, the same in every file you clean in this tab. The AI can count and compare them, and you can put them back.'
     );
 
     await seg.locator('[data-testid="treatment-opt"][data-value="mask"]').click();
@@ -188,10 +191,14 @@ test.describe('UI-E20 findings rail', () => {
 
     const seg2 = page.locator('[data-testid="treatment-seg"][data-type="NAME"]');
     await expect(
-      seg2.locator('[data-testid="treatment-opt"][data-value="mask"][aria-pressed="true"]')
+      seg2.locator('[data-testid="treatment-opt"][data-value="mask"][aria-checked="true"]')
     ).toHaveCount(1);
-    await expect(page.locator('[data-testid="rail-type"][data-type="NAME"]').getByTestId('treatment-note')).toHaveText(
-      'Most of it is hidden; the last few characters stay.'
+    await expect(
+      seg2
+        .locator('[data-testid="treatment-opt"][data-value="mask"]')
+        .locator('[data-testid="treatment-effect"]')
+    ).toHaveText(
+      'Hides most of it, as shown. Different values can end up looking the same. Can\'t be put back.'
     );
     await expect(
       page.locator('[data-testid="rail-type"][data-type="NAME"] [data-testid="rail-example"]')
@@ -278,7 +285,7 @@ test.describe('UI-E20 findings rail', () => {
     await card.click();
     await expect(card).toHaveAttribute('aria-pressed', 'true');
     const cardSeg = page.locator('#rail [data-testid="treatment-seg"][data-type="CARD_NUMBER"]');
-    await expect(cardSeg.locator('[data-testid="treatment-opt"]')).toHaveText([
+    await expect(cardSeg.locator('[data-testid="treatment-name"]')).toHaveText([
       'Mask',
       'Remove',
     ]);
@@ -365,7 +372,7 @@ test.describe('UI-E20 findings rail', () => {
       .locator('[data-testid="rail-type"][data-type="NAME"] [data-testid="rail-type-head"]')
       .click();
     await expect(
-      page.locator('[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-opt"]')
+      page.locator('[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-name"]')
     ).toHaveText(['Placeholder', 'Mask', 'Remove', 'Keep']);
     problems();
     await context.close();
