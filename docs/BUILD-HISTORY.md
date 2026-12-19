@@ -2,7 +2,7 @@
 
 Simple PII is one offline web page. It finds personal details in a file, swaps them for placeholders so the file is safe to give to AI, and puts the real values back afterward.
 
-I wrote none of its code. I designed the product, built the system that wrote it, and ran the reviews between rounds. That system is [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), my open-source pipeline of AI agents. For every phase a planner agent writes the plan, an executor writes the code and its tests, and a reviewer checks the work. A phase merges only when its tests pass and the reviewer approves it. All three agents ran on DeepSeek V4.1 Flash, a low-cost model.
+I wrote none of its code. I designed the product, built the system that wrote it, and ran the reviews between rounds. That system is [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), my open-source pipeline of AI agents. For every phase a planner agent writes the plan, an executor writes the code and its tests, and a reviewer checks the work. A phase merges only when its tests pass and the reviewer approves it. All three agents ran on DeepSeek V4.1 Flash, a low-cost model. V4.1 Flash has had three releases, each a separate fine-tune of the same base model, and this build used two of them: 1017 and 1214.
 
 | At a glance | |
 |---|---|
@@ -38,7 +38,7 @@ An independent UI audit and a code review of the first build found rough edges. 
 
 *Round 3: 18 phases, 10.1 hours active plus 7.4 hours on hold, $5.66*
 
-Three more audits, from a first-time user, an expert checking accessibility, and everyday workflows, showed that the tool worked but wasn't easy enough for the people it was for. I redesigned the interface around their findings, and Lullabeast rebuilt most of it: a new restore engine, start screen, workspace, findings rail, decision cards, Saved panel and phone layout. This was the hardest round. 12 of its 18 phases needed more than one attempt, and one, the Saved panel, used up its retries and escalated overnight. It waited 7.4 hours for an operator, and one reset command got it through. It was also the first round on a newer DeepSeek release (V4.1 Flash 1214, after 1017).
+Three more audits, from a first-time user, an expert checking accessibility, and everyday workflows, showed that the tool worked but wasn't easy enough for the people it was for. I redesigned the interface around their findings, and Lullabeast rebuilt most of it: a new restore engine, start screen, workspace, findings rail, decision cards, Saved panel and phone layout. This was the hardest round. 12 of its 18 phases needed more than one attempt, and one, the Saved panel, used up its retries and escalated overnight. It waited 7.4 hours for an operator, and one reset command got it through. It was also the first round on the 1214 release; the builds before it used 1017.
 
 ### Polish: 17 to 18 December
 
@@ -69,7 +69,7 @@ Three usability reviews, from an operations user, an analyst and a layout pass, 
 
 ## Where the baseline can improve
 
-This was Lullabeast's first complete project, so these numbers are the baseline the next one is measured against.
+Simple PII is the first project Lullabeast has taken from initial concept through polish to an open-source release, so these numbers are the baseline the next one is measured against.
 
 - **Catch design problems before building.** The redesign took 44% of the spend, and it came from audits run after the first build. Auditing the design while it's still a spec is the next thing to try.
 - **Send less context.** 903 million of the 963 million tokens (94%) were cache reads: agents re-reading the same project context at each step. Caching kept the bill at $12.98, and trimming what each agent reads would cut it further.
