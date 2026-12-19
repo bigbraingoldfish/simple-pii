@@ -93,7 +93,7 @@ The source is in `src/`: `engine/` finds and treats details, `ui/` draws the pag
 
 ## How it was built
 
-Simple PII was built phase by phase by [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), an open-source multi-agent pipeline that plans, builds and reviews each phase against written tests, running on DeepSeek V4.1 Flash. It took 83 phases over one initial build and eight improvement rounds: 44 hours of pipeline time, 963 million tokens (94% read from cache) and $12.98 in model costs. [docs/BUILD-HISTORY.md](docs/BUILD-HISTORY.md) shows what started each round, what it built and what it cost. The spec, roadmap and reviews are in this repository (`prd.md`, `roadmap.md`, `docs/audits/`).
+Simple PII was built phase by phase by [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), an open-source multi-agent pipeline that plans, builds and reviews each phase against written tests, running on DeepSeek V4.1 Flash. It took 83 phases over one initial build and eight improvement rounds: 37 hours of active build time, 963 million tokens (94% read from cache) and $12.98 in model costs. [docs/BUILD-HISTORY.md](docs/BUILD-HISTORY.md) shows what started each round, what it built and what it cost. The spec, roadmap and reviews are in this repository (`prd.md`, `roadmap.md`, `docs/audits/`).
 
 ## License
 

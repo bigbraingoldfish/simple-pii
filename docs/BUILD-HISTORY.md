@@ -7,11 +7,11 @@ I wrote none of its code. I designed the product, built the system that wrote it
 | At a glance | |
 |---|---|
 | What shipped | One HTML file, built from about 16,600 lines of source and checked by 432 automated tests |
-| Time | 10 days, 9 to 19 December 2026, with 44 hours of pipeline time |
+| Time | 10 days, 9 to 19 December 2026, with 37 hours of active build time |
 | Model cost | $12.98 as billed by OpenRouter, across about 13,000 model calls |
 | Phases | 83, each merged only after its tests passed and a reviewer approved it |
 | First try | 57 of 83 phases passed on the first attempt |
-| Escalations | 1 of 83 phases, and that phase still passed |
+| Escalations | 1 of 83 phases. It waited 7.4 hours overnight for an operator, then passed after one reset |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/cost-by-stage-dark.svg">
@@ -36,9 +36,9 @@ An independent UI audit and a code review of the first build found rough edges. 
 
 ### Redesign: 17 December
 
-*Round 3: 18 phases, 17.6 hours, $5.66*
+*Round 3: 18 phases, 10.1 hours active plus 7.4 hours on hold, $5.66*
 
-Three more audits, from a first-time user, an expert checking accessibility, and everyday workflows, showed that the tool worked but wasn't easy enough for the people it was for. I redesigned the interface around their findings, and Lullabeast rebuilt most of it: a new restore engine, start screen, workspace, findings rail, decision cards, Saved panel and phone layout. This was the hardest round. 12 of its 18 phases needed more than one attempt. It was also the first round on a newer DeepSeek release (V4.1 Flash 1214, after 1017).
+Three more audits, from a first-time user, an expert checking accessibility, and everyday workflows, showed that the tool worked but wasn't easy enough for the people it was for. I redesigned the interface around their findings, and Lullabeast rebuilt most of it: a new restore engine, start screen, workspace, findings rail, decision cards, Saved panel and phone layout. This was the hardest round. 12 of its 18 phases needed more than one attempt, and one, the Saved panel, used up its retries and escalated overnight. It waited 7.4 hours for an operator, and one reset command got it through. It was also the first round on a newer DeepSeek release (V4.1 Flash 1214, after 1017).
 
 ### Polish: 17 to 18 December
 
@@ -54,18 +54,18 @@ Three usability reviews, from an operations user, an analyst and a layout pass, 
 
 ## Every build
 
-| Build | Dates | Phases | First try | Time | Tokens | Cost |
+| Build | Dates | Phases | First try | Active time | Tokens | Cost |
 |---|---|--:|--:|--:|--:|--:|
 | Initial build | 9–10 Dec | 18 | 13 | 3.8 h | 102 M | $1.01 |
 | Round 1 | 10 Dec | 8 | 6 | 3.0 h | 67 M | $1.16 |
 | Round 2 | 10 Dec | 6 | 6 | 2.5 h | 54 M | $0.56 |
-| Round 3 | 17 Dec | 18 | 6 | 17.6 h | 326 M | $5.66 |
+| Round 3 | 17 Dec | 18 | 6 | 10.1 h, plus 7.4 h on hold | 326 M | $5.66 |
 | Round 4 | 17–18 Dec | 10 | 8 | 4.7 h | 130 M | $1.35 |
 | Round 5 | 18 Dec | 3 | 2 | 1.8 h | 25 M | $0.29 |
 | Round 6 | 18 Dec | 4 | 3 | 2.3 h | 69 M | $0.78 |
 | Round 7 | 18 Dec | 3 | 3 | 1.5 h | 27 M | $0.28 |
 | Round 8 | 19 Dec | 13 | 10 | 7.1 h | 162 M | $1.89 |
-| **Total** | **9–19 Dec** | **83** | **57** | **44.4 h** | **963 M** | **$12.98** |
+| **Total** | **9–19 Dec** | **83** | **57** | **36.9 h, plus 7.4 h on hold** | **963 M** | **$12.98** |
 
 ## Where the baseline can improve
 
@@ -73,10 +73,11 @@ This was Lullabeast's first complete project, so these numbers are the baseline 
 
 - **Catch design problems before building.** The redesign took 44% of the spend, and it came from audits run after the first build. Auditing the design while it's still a spec is the next thing to try.
 - **Send less context.** 903 million of the 963 million tokens (94%) were cache reads: agents re-reading the same project context at each step. Caching kept the bill at $12.98, and trimming what each agent reads would cut it further.
+- **Don't let escalations wait.** The one escalation sat for 7.4 hours, a sixth of all pipeline time, and a single reset was all it needed. Trying that reset automatically before calling for a person would have saved most of a night.
 - **Smaller UI phases.** Retries clustered in the redesign, where 12 of 18 phases needed another attempt. Outside it, 51 of 65 phases passed first time.
 
 ## About the numbers
 
 - **Source.** The numbers come from Lullabeast's own records for this project: metrics for each phase, and the amount OpenRouter billed for each model call. 527 calls in Round 1 have no billed amount on record, so they're counted at DeepSeek's list price, $0.81 in all.
-- **Time.** Time runs from the start of each build's first phase to the end of its last. The pipeline sat idle between builds, including 11 to 16 December.
+- **Time.** Each build ran its phases back to back, from the start of its first phase to the end of its last. Active time leaves out the 7.4 hours the escalated phase spent waiting for an operator. The pipeline sat idle between builds, including 11 to 16 December.
 - **Not counted.** My own time isn't counted, and neither is the work done outside the pipeline: the specs (`prd.md`, `roadmap.md`, `verification.md`), designs (`docs/design-reference/`), audits and reviews (`docs/audits/`), detection rules (`fixtures/`), the README and this page, which I wrote with Claude. All application code and tests came from the pipeline.
