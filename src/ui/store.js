@@ -294,8 +294,86 @@ export function placeholderReminder(entry) {
   };
 }
 
+export function cleanedFileSources() {
+  return state.restoreSources.filter((s) => s.kind === 'file');
+}
+
+export function tabFileEntries() {
+  const out = [];
+  const seen = new Set();
+  for (const source of cleanedFileSources()) {
+    for (const pair of source.entries || []) {
+      const token = String(pair[0]);
+      const value = String(pair[1]);
+      const key = token + '\u0000' + value;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push([token, value]);
+    }
+  }
+  return out;
+}
+
+function distinctFileTokenCount() {
+  return new Set(tabFileEntries().map((pair) => pair[0])).size;
+}
+
+export const JOIN_NOTE =
+  'Joining files? Clean them together in one tab. Files cleaned in another tab or on another day get different numbers.';
+
+export function savedPanelReminder(entry) {
+  const files = cleanedFileSources();
+  if (files.length >= 2 && tabFileEntries().length > 0) {
+    const entries = tabFileEntries();
+    const count = distinctFileTokenCount();
+    const token = String(entries[0][0]);
+    return {
+      token,
+      count,
+      sentence:
+        count === 1
+          ? 'This tab remembers what ' + token + ' stands for, until you close it.'
+          : 'This tab remembers what ' +
+            token +
+            ' stands for, and ' +
+            (count - 1) +
+            ' more across ' +
+            files.length +
+            ' files, until you close it.',
+    };
+  }
+  return placeholderReminder(entry);
+}
+
+export function keyCoverageText() {
+  const files = cleanedFileSources();
+  if (files.length < 2) return null;
+  const n = distinctFileTokenCount();
+  const names = files.map((s) => s.sourceName).join(', ');
+  return {
+    f: files.length,
+    n,
+    text:
+      'This key holds the real values for all ' +
+      files.length +
+      ' files cleaned in this tab: ' +
+      names +
+      ' (' +
+      n +
+      ' ' +
+      (n === 1 ? 'placeholder' : 'placeholders') +
+      ').',
+  };
+}
+
 export function saveKeyNameFor(name) {
   return baseName(name).base + '-restore-key-' + formatSourceDate(NOW) + '.json';
+}
+
+export function saveKeyNameForFiles(f) {
+  return (
+    'simple-pii-restore-key-' + f + '-files-' + formatSourceDate(NOW) + '.json'
+  );
 }
 
 export function captureFileSource(entry) {
