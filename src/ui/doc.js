@@ -165,7 +165,10 @@ function shiftSpans(parsedLit, rawText, dets, treatments, R, clean) {
 
 // JSON Cleaned-view model: rendered text plus spans that point into it.
 export function jsonCleanModel(entry) {
-  const text = renderDataset(entry.ds, entry.detections, state.treatments, R);
+  const omit = (entry.columns || [])
+    .filter((c) => c.mode === 'OMIT' && typeof c.index === 'number')
+    .map((c) => c.index);
+  const text = renderDataset(entry.ds, entry.detections, state.treatments, R, omit);
   const parsed = parseJsonLiterals(text, 'json', { keys: true });
   if (parsed.error) return { text: text.slice(0, MAX_DOC_CHARS), spans: [] };
 
@@ -318,7 +321,15 @@ export function jsonlBlocks(entry, clean) {
     .filter((o) => o.line.replace(/[\r \t]/g, '').length > 0);
 
   const sourceText = clean
-    ? renderDataset(entry.ds, entry.detections, state.treatments, R)
+    ? renderDataset(
+        entry.ds,
+        entry.detections,
+        state.treatments,
+        R,
+        (entry.columns || [])
+          .filter((c) => c.mode === 'OMIT' && typeof c.index === 'number')
+          .map((c) => c.index)
+      )
     : String(entry.ds.text || '');
   const outLines = sourceText.split('\n');
   const outNonBlank = outLines

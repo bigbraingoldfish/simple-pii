@@ -64,7 +64,7 @@ function isPlainObject(value) {
 }
 
 function validColumnMode(mode) {
-  return mode === 'TEXT' || mode === 'SKIP' || R.byType.has(mode);
+  return mode === 'TEXT' || mode === 'SKIP' || mode === 'OMIT' || R.byType.has(mode);
 }
 
 function readStoredChoices() {
@@ -831,6 +831,15 @@ export function setColumnMode(entry, key, mode, opts = {}) {
   if (!entry) return Promise.resolve(null);
   const ds = entry.ds;
   const isTable = ds.kind === 'csv' || ds.kind === 'tsv';
+  if (mode === 'OMIT' && !isTable) {
+    return Promise.resolve({
+      ok: false,
+      error: {
+        code: 'OMIT_UNSUPPORTED',
+        message: 'Leave out of the download is only available for CSV and TSV files.',
+      },
+    });
+  }
   const modeKey = isTable && /^\d+$/.test(String(key)) ? Number(key) : key;
   return runMutation(() => {
     if (!state.modes[ds.id]) state.modes[ds.id] = {};
@@ -871,7 +880,10 @@ function assignSavedModes(entry) {
     if (columnNameIsPersonal(source, R)) continue;
     const key = choiceKeyForColumn(entry, column);
     if (Object.prototype.hasOwnProperty.call(state.savedColumns, key)) {
-      matches.push({ column, mode: state.savedColumns[key] });
+      const savedMode = state.savedColumns[key];
+      const isJson = entry.ds.kind === 'json' || entry.ds.kind === 'jsonl';
+      if (isJson && savedMode === 'OMIT') continue;
+      matches.push({ column, mode: savedMode });
     }
   }
   if (!matches.length) return 0;
@@ -1240,7 +1252,10 @@ async function exportEntry(entry) {
     err.code = 'EXPORT_BLOCKED';
     throw err;
   }
-  const text = renderDataset(entry.ds, entry.detections, state.treatments, R);
+  const omit = (entry.columns || [])
+    .filter((c) => c.mode === 'OMIT' && typeof c.index === 'number')
+    .map((c) => c.index);
+  const text = renderDataset(entry.ds, entry.detections, state.treatments, R, omit);
   return {
     name: cleanName(entry.ds.name),
     text,

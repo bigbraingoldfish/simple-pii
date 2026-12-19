@@ -306,12 +306,16 @@ export function renderString(original, dets, treatments, R) {
   return out;
 }
 
-export function renderDataset(ds, detections, treatments, R) {
+export function renderDataset(ds, detections, treatments, R, omit) {
   if (ds.kind === 'csv' || ds.kind === 'tsv') {
-    const rows = (ds.rows || []).map((r) => r.slice());
+    const omitSet = new Set(
+      Array.isArray(omit) ? omit : omit instanceof Set ? Array.from(omit) : []
+    );
+    let rows = (ds.rows || []).map((r) => r.slice());
     const offset = ds.header ? 1 : 0;
     const groups = new Map();
     for (const d of detections) {
+      if (omitSet.size > 0 && omitSet.has(d.col)) continue;
       if (!Number.isInteger(d.row)) continue;
       const key = d.row + ':' + d.col;
       if (!groups.has(key)) groups.set(key, []);
@@ -327,6 +331,11 @@ export function renderDataset(ds, detections, treatments, R) {
       const cell = row[d0.col];
       if (cell == null) continue;
       row[d0.col] = renderString(String(cell), groupDets, treatments, R);
+    }
+    // Omitted columns are filtered only after detections are applied, so
+    // detection column indices stay aligned with the unfiltered row positions.
+    if (omitSet.size > 0) {
+      rows = rows.map((row) => row.filter((_, i) => !omitSet.has(i)));
     }
     return serializeCsv(rows, {
       delimiter: ds.delimiter,

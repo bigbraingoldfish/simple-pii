@@ -441,7 +441,10 @@ Object.assign(window.__pii, {
         bytes: 0,
       };
     }
-    const text = renderDataset(ds, entry.detections, state.treatments, R);
+    const omit = (entry.columns || [])
+      .filter((c) => c.mode === 'OMIT' && typeof c.index === 'number')
+      .map((c) => c.index);
+    const text = renderDataset(ds, entry.detections, state.treatments, R, omit);
     return {
       ok: true,
       code: null,
