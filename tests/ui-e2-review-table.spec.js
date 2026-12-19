@@ -120,8 +120,9 @@ test('the Review step lists findings, shows highlights, and follows treatments',
   const cardChip = page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]');
   await cardChip.click();
   await expect(
-    page
-      .locator('[data-testid="treatment-seg"][data-type="CARD_NUMBER"] [data-testid="treatment-opt"]')
+    page.locator(
+      '[data-testid="treatment-seg"][data-type="CARD_NUMBER"] [data-testid="treatment-name"]'
+    )
   ).toHaveText(['Mask', 'Remove']);
   const secretInfo = await page
     .locator('[data-testid="rail-chip"][data-type="SECRET"]')

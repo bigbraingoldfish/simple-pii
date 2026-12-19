@@ -1938,7 +1938,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e46-rail-rows.spec.js`, expect exit code 0. The test checks label widths and treatment words at three widths and the drawer's controls.
   - **If this fails, the user sees:** "Street ad…" and a drawer they can't get out of.
 
-- [ ] `UI-E47` | CRITICAL | Clear choices: treatment cards with live previews and plain effects, merge warnings for Mask and Remove, and a cross-file toast (branch: `phase/ui-e47`)
+- [x] `UI-E47` | CRITICAL | Clear choices: treatment cards with live previews and plain effects, merge warnings for Mask and Remove, and a cross-file toast (branch: `phase/ui-e47`)
 
   > Test: Load the tickets sample, open Email address in the rail, and confirm four cards show what the first email becomes under each choice, and that choosing Mask warns that 5 different values now look the same.
 

@@ -114,7 +114,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   await openRailEntry(page, 'NAME');
   await page.locator('[data-testid="rail-type-head"][data-type="NAME"]').click();
   await expect(
-    page.locator('[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-opt"][data-value="placeholder"][aria-pressed="true"]')
+    page.locator('[data-testid="treatment-seg"][data-type="NAME"] [data-testid="treatment-opt"][data-value="placeholder"][aria-checked="true"]')
   ).toHaveCount(1);
   await clearTypeFilter(page);
 

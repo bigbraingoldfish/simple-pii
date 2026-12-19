@@ -150,7 +150,7 @@ test('the kept line and summary labels read as sentences', async ({ browser }) =
         await head.click();
       }
       effective[row.type] = await seg
-        .locator('[data-testid="treatment-opt"][aria-pressed="true"]')
+        .locator('[data-testid="treatment-opt"][aria-checked="true"]')
         .getAttribute('data-value');
       await clearTypeFilter(page);
     }
