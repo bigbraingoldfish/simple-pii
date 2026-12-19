@@ -93,7 +93,10 @@ test('column options are grouped and explained', async ({ browser }) => {
     expect(groups[1].label).toBe('Treat the whole column as');
     expect(groups[1].options.map((o) => o.value)).toEqual(rules.catalog.map((c) => c.type));
     expect(groups[2].label).toBe("Don't change this column");
-    expect(groups[2].options).toEqual([{ value: 'SKIP', label: 'Send as written (not checked)' }]);
+    expect(groups[2].options).toEqual([
+      { value: 'SKIP', label: 'Send as written (not checked)' },
+      { value: 'OMIT', label: 'Leave out of the download' },
+    ]);
 
     expect(await chipText(page, 7)).toBe('Scanned as text');
     expect(await chipText(page, 3)).toBe('Found: Person name');

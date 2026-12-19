@@ -140,7 +140,9 @@ export function buildReport({
   const reportColumns =
     isTable || isJson
       ? redactedColumns(
-          (Array.isArray(columns) ? columns : []).map((c) => ({
+          (Array.isArray(columns) ? columns : [])
+            .filter((c) => c.mode !== 'OMIT')
+            .map((c) => ({
             name: c.name,
             path: c.path,
             mode: c.mode,

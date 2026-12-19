@@ -2032,7 +2032,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e48-unchecked-confirm.spec.js`, expect exit code 0. The test sets a column to Send as written and checks the header, summary, dialog text, repeated confirmation and the output after switching back.
   - **If this fails, the user sees:** A whole column of real values downloaded without a warning.
 
-- [ ] `UI-E49` | HIGH | Leave a column out: a Leave out of the download option for CSV and TSV that drops the column from every export (branch: `phase/ui-e49`)
+- [x] `UI-E49` | HIGH | Leave a column out: a Leave out of the download option for CSV and TSV that drops the column from every export (branch: `phase/ui-e49`)
 
   > Test: Load the tickets sample, decide the card, set the Agent column to Leave out of the download, and confirm the downloaded file has no Agent column while the rest is unchanged.
 

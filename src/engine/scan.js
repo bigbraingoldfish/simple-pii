@@ -314,7 +314,7 @@ function widthOf(rows) {
 function makeLabelMap(columns, R) {
   const map = new Map();
   for (const col of columns) {
-    if (col.mode === 'TEXT' || col.mode === 'SKIP') continue;
+    if (col.mode === 'TEXT' || col.mode === 'SKIP' || col.mode === 'OMIT') continue;
     const key = col.index !== undefined ? col.index : col.path;
     map.set(
       key,
@@ -381,7 +381,7 @@ function scanRowInto(hits, byIndex, labels, width, row, rowNo, R, ctx) {
     if (!col) continue;
     const cell = row[c];
     if (cell == null) continue;
-    if (col.mode === 'SKIP') continue;
+    if (col.mode === 'SKIP' || col.mode === 'OMIT') continue;
     if (isEmptyValue(cell, R)) continue;
     if (col.mode === 'TEXT') {
       pushAll(hits, scanCellText(col, cell, rowNo, c, R, ctx));
@@ -428,7 +428,7 @@ function scanLiteralsRange(ds, columns, knownNames, knownSets, terms, literals, 
 function scanLiteralInto(hits, byPath, labels, lit, i, R, ctx) {
   const col = byPath.get(lit.path);
   if (!col) return;
-  if (col.mode === 'SKIP') return;
+  if (col.mode === 'SKIP' || col.mode === 'OMIT') return;
   if (col.mode === 'TEXT') {
     if (lit.kind !== 'string') return;
     for (const d of detectText(String(lit.value), {

@@ -121,11 +121,24 @@ export const COLUMN_GROUPS = [
         label: 'Send as written (not checked)',
         title: 'Send this column as written, unchecked; you will be asked to confirm on each export',
       },
+      {
+        value: 'OMIT',
+        label: 'Leave out of the download',
+        title: 'Drop this column from the download, Copy text and the report',
+      },
     ],
   },
 ];
 
 export const COLUMN_OPTIONS = COLUMN_GROUPS.flatMap((group) => group.options);
+
+function columnGroups(isTable) {
+  return COLUMN_GROUPS.map((group, i) =>
+    i === 2 && !isTable
+      ? { ...group, options: group.options.filter((opt) => opt.value !== 'OMIT') }
+      : group
+  );
+}
 
 function confidenceLabel(confidence) {
   return CONFIDENCE_LABELS[confidence] || String(confidence || '');
@@ -148,6 +161,7 @@ function groupByType(detections) {
 
 function chipText(mode) {
   if (mode === 'SKIP') return 'Not checked';
+  if (mode === 'OMIT') return 'Left out';
   if (mode === 'TEXT') return 'Scanned as text';
   return 'Found: ' + typeLabel(mode);
 }
@@ -639,6 +653,9 @@ function renderColumnsSheet(entry) {
     })
   );
 
+  const isTable = entry.ds.kind === 'csv' || entry.ds.kind === 'tsv';
+  const groups = columnGroups(isTable);
+  const options = groups.flatMap((group) => group.options);
   for (const c of entry.columns) {
     const key = columnKey(c);
     const stored = state.modes[entry.ds.id] || {};
@@ -665,7 +682,7 @@ function renderColumnsSheet(entry) {
           void previousMode;
         },
       },
-      COLUMN_GROUPS.map((group) =>
+      groups.map((group) =>
         h(
           'optgroup',
           { label: group.label },
@@ -681,10 +698,10 @@ function renderColumnsSheet(entry) {
       )
     );
     select.value = selected;
-    const selectedOpt = COLUMN_OPTIONS.find((opt) => opt.value === selected);
+    const selectedOpt = options.find((opt) => opt.value === selected);
     if (selectedOpt) select.title = selectedOpt.title;
     select.addEventListener('change', () => {
-      const next = COLUMN_OPTIONS.find((opt) => opt.value === select.value);
+      const next = options.find((opt) => opt.value === select.value);
       if (next) select.title = next.title;
     });
 
@@ -973,6 +990,9 @@ function tableColumnInfo(entry) {
   const skipCols = (entry.columns || [])
     .filter((c) => c.mode === 'SKIP' && typeof c.index === 'number')
     .map((c) => c.index);
+  const omitCols = (entry.columns || [])
+    .filter((c) => c.mode === 'OMIT' && typeof c.index === 'number')
+    .map((c) => c.index);
   const baseVisible = Array.from(
     new Set([0, ...findingCols, ...skipCols].filter((c) => c < width))
   ).sort((a, b) => a - b);
@@ -991,7 +1011,7 @@ function tableColumnInfo(entry) {
     if (n > 0 && total / n > 40) freeCols.push(col);
   }
   const hasHidden = baseVisible.length < width;
-  return { width, findingCols, visible, freeCols, hasHidden };
+  return { width, findingCols, visible, freeCols, omitCols, hasHidden };
 }
 
 function rowChips(table, rowNo) {
@@ -1474,6 +1494,7 @@ function renderTable(entry, onOpen) {
   const headCells = visibleCols.map((col) => {
     const name = shape.names[col];
     const skipped = modeFor(col) === 'SKIP';
+    const omitted = modeFor(col) === 'OMIT';
     const children = [];
     const segments = headerSegments(name);
     for (let i = 0; i < segments.length; i += 1) {
@@ -1489,12 +1510,25 @@ function renderTable(entry, onOpen) {
         })
       );
     }
+    if (omitted) {
+      children.push(
+        h('span', {
+          class: 'col-mode-note',
+          'data-testid': 'col-left-out',
+          text: 'Left out',
+        })
+      );
+    }
     return h(
       'th',
       {
         scope: 'col',
         'data-col': String(col),
-        class: 'grid-head' + (col === 0 ? ' grid-first' : '') + (skipped ? ' is-skipped' : ''),
+        class:
+          'grid-head' +
+          (col === 0 ? ' grid-first' : '') +
+          (skipped ? ' is-skipped' : '') +
+          (omitted ? ' is-omitted' : ''),
         style: { 'min-width': mins.get(col) + 'px' },
       },
       children
@@ -1512,7 +1546,12 @@ function renderTable(entry, onOpen) {
     }
     for (const col of visibleCols) {
       const mode = modeFor(col);
-      const cls = [col === 0 ? 'grid-first' : '', mode === 'SKIP' ? 'is-skipped' : '', freeSet.has(col) ? 'is-free' : '']
+      const cls = [
+        col === 0 ? 'grid-first' : '',
+        mode === 'SKIP' ? 'is-skipped' : '',
+        mode === 'OMIT' ? 'is-omitted' : '',
+        freeSet.has(col) ? 'is-free' : '',
+      ]
         .filter(Boolean)
         .join(' ');
       const td = h('td', {
@@ -2263,9 +2302,15 @@ export function renderReviewStep(entry, refresh) {
   return fragment;
 }
 
+function omitColumnsOf(entry) {
+  return (entry.columns || [])
+    .filter((c) => c.mode === 'OMIT' && typeof c.index === 'number')
+    .map((c) => c.index);
+}
+
 export function cleanedText(entry) {
   if (!entry) return '';
-  return renderDataset(entry.ds, entry.detections, state.treatments, R);
+  return renderDataset(entry.ds, entry.detections, state.treatments, R, omitColumnsOf(entry));
 }
 
 export function refreshReview() {
