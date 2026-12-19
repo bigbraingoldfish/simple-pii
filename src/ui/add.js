@@ -307,7 +307,7 @@ function renderDemoCard() {
       'aria-label': 'What Simple PII does',
     },
     [
-      h('div', { class: 'start-demo-title', text: 'What you get back' }),
+      h('div', { class: 'start-demo-title', text: 'What the AI sees' }),
       h('div', { class: 'start-demo-card' }, [
         block('Your file', [
           'Hi, this is ',

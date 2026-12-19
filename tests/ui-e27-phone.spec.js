@@ -358,7 +358,16 @@ test('About uses the reading column, keeps the sections, and shows the not-check
     const ids = await page.evaluate(() =>
       Array.from(document.querySelectorAll('#screen-about .about-section')).map((el) => el.id)
     );
-    expect(ids).toEqual(['how', 'checks', 'not-checked', 'work', 'security', 'privacy', 'version']);
+    expect(ids).toEqual([
+      'how',
+      'choices',
+      'checks',
+      'not-checked',
+      'work',
+      'storage',
+      'security',
+      'version',
+    ]);
 
     await expect(page.locator('#not-checked-list')).toHaveCount(1);
     const items = await page.locator('#not-checked-list li').allTextContents();
@@ -374,8 +383,16 @@ test('About uses the reading column, keeps the sections, and shows the not-check
 
     const styles = await page.evaluate(() => {
       const cs = (sel) => getComputedStyle(document.querySelector(sel));
+      const body = document.querySelector('.about-body');
+      const probe = document.createElement('span');
+      probe.style.cssText = 'width: 68ch; position: absolute; visibility: hidden;';
+      body.appendChild(probe);
+      const bodyWidth = body.getBoundingClientRect().width;
+      const probeWidth = probe.getBoundingClientRect().width;
+      probe.remove();
       return {
-        aboutMaxWidth: cs('.about').maxWidth,
+        bodyWidth,
+        probeWidth,
         aboutFontSize: cs('.about').fontSize,
         h1FontSize: cs('.about h1').fontSize,
         h2FontSize: cs('.about-section h2').fontSize,
@@ -383,8 +400,8 @@ test('About uses the reading column, keeps the sections, and shows the not-check
         noteFontSize: cs('.about-note').fontSize,
       };
     });
-    expect(styles.aboutMaxWidth).toBe('760px');
-    expect(styles.aboutFontSize).toBe('15px');
+    expect(styles.bodyWidth).toBeLessThanOrEqual(styles.probeWidth + 1);
+    expect(styles.aboutFontSize).toBe('16px');
     expect(styles.h1FontSize).toBe('34px');
     expect(styles.h2FontSize).toBe('18px');
     expect(styles.h3FontSize).toBe('15px');

@@ -39,30 +39,67 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
     location.hash = '#/about';
   });
 
-  for (const id of ['how', 'checks', 'not-checked', 'work', 'security', 'privacy', 'version']) {
+  for (const id of [
+    'privacy',
+    'how',
+    'choices',
+    'checks',
+    'not-checked',
+    'work',
+    'storage',
+    'security',
+    'version',
+  ]) {
     await expect(page.locator(`#${id}`)).toBeVisible();
   }
 
   const order = await page.evaluate(async () =>
     Array.from(document.querySelectorAll('#screen-about .about-section')).map((el) => el.id)
   );
-  expect(order).toEqual(['how', 'checks', 'not-checked', 'work', 'security', 'privacy', 'version']);
+  expect(order).toEqual([
+    'how',
+    'choices',
+    'checks',
+    'not-checked',
+    'work',
+    'storage',
+    'security',
+    'version',
+  ]);
+
+  const promiseCards = await page.getByTestId('promise-card').count();
+  expect(promiseCards).toBe(3);
+  expect(await page.locator('#privacy').getAttribute('data-testid')).toBe('promise-card');
+  const cardsBeforeHow = await page.evaluate(() => {
+    const how = document.getElementById('how');
+    return Array.from(document.querySelectorAll('[data-testid="promise-card"]')).every((card) =>
+      card.compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+  expect(cardsBeforeHow).toBe(true);
 
   const notChecked = await page.locator('#not-checked-list li').allTextContents();
   expect(notChecked).toEqual(rules.notices.notChecked);
   await expect(page.locator('#not-checked')).toContainText(rules.notices.noFindingsWarning);
 
   const workText = await page.locator('#work').textContent();
-  for (const paragraph of rules.notices.notice.paragraphs) {
-    expect(workText).toContain(paragraph);
-  }
+  expect(workText).toContain(rules.notices.notice.paragraphs[1]);
+  expect(workText).not.toContain(rules.notices.notice.paragraphs[0]);
+  expect(workText).not.toContain(rules.notices.notice.paragraphs[2]);
+  expect(workText).not.toContain(rules.notices.workReminder);
   const checklist = await page.locator('#work-checklist li').allTextContents();
   expect(checklist).toEqual(rules.notices.workChecklist);
 
-  const checks = await page.locator('#checks-list li').allTextContents();
+  const checks = await page
+    .locator('#checks tbody tr')
+    .evaluateAll((rows) => rows.map((row) => row.querySelector('td').textContent));
   expect(checks).toHaveLength(rules.catalog.length);
-  rules.catalog.forEach((entry, i) => {
-    expect(checks[i]).toContain(entry.label);
+  const grouped = [
+    ...rules.catalog.filter((c) => c.prefix != null),
+    ...rules.catalog.filter((c) => c.prefix == null),
+  ];
+  grouped.forEach((entry, i) => {
+    expect(checks[i]).toBe(entry.label);
   });
 
   const csp = await page.evaluate(
@@ -71,15 +108,15 @@ test('about page lists the notices, catalog, checklist, security facts, and vers
   );
   const securityText = await page.locator('#security').textContent();
   expect(securityText).toContain(csp);
+  expect(securityText).toContain('AES-GCM');
+  expect(securityText).toContain('PBKDF2');
   for (const key of [
     'simple-pii:notice:v1',
     'simple-pii:theme',
     'simple-pii:choices:v1',
   ]) {
-    expect(securityText).toContain(key);
+    expect(await page.locator('#storage').textContent()).toContain(key);
   }
-  expect(securityText).toContain('AES-GCM');
-  expect(securityText).toContain('PBKDF2');
 
   const versionText = await page.locator('#version').textContent();
   expect(versionText).toContain('1.0.0');

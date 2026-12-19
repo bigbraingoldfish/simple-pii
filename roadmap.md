@@ -2338,7 +2338,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e55-phone-finish.spec.js`, expect exit code 0. The test checks the phone layout for three file types and a long name, the dialog buttons, focus rings and spacing.
   - **If this fails, the user sees:** An empty file switcher on a phone.
 
-- [ ] `UI-E56` | MEDIUM | About and safety rebuilt: promise cards with the proof first, what each choice does, grouped findings, what stays on this computer, security details folded away, and a help link from the choices (branch: `phase/ui-e56`)
+- [x] `UI-E56` | MEDIUM | About and safety rebuilt: promise cards with the proof first, what each choice does, grouped findings, what stays on this computer, security details folded away, and a help link from the choices (branch: `phase/ui-e56`)
 
   > Test: Open About and safety and confirm the first thing is three cards with the Try to send a test request button inside the first, followed by a table of what each choice does.
 

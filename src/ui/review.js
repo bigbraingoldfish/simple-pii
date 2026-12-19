@@ -253,9 +253,21 @@ function renderTreatmentPanel(type, entry) {
     )
   );
   const warning = renderMergeWarning(type, entry, current);
+  const help = h('a', {
+    id: 'treatment-help',
+    'data-testid': 'treatment-help',
+    class: 'treatment-help',
+    href: '#/about',
+    text: 'Which should I use?',
+    onclick: (e) => {
+      e.preventDefault();
+      openAboutSection('choices');
+    },
+  });
   return h('div', { 'data-testid': 'treatment-panel', class: 'treatment-panel' }, [
     seg,
     warning,
+    help,
   ]);
 }
 
