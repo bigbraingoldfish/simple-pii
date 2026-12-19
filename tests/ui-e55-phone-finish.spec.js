@@ -177,7 +177,7 @@ test.describe('UI-E55 phones and finishing touches', () => {
     }
   });
 
-  test('Saved panel truncates a long name and done-back reads Back to file', async ({
+  test('Saved panel wraps a long name and done-back reads Back to file', async ({
     browser,
   }) => {
     const longName =
@@ -195,19 +195,24 @@ test.describe('UI-E55 phones and finishing touches', () => {
         'title',
         'Saved annual-customer-support-ticket-export-for-the-north-america-region-2026-final-clean.csv'
       );
+      await expect(page.getByTestId('done-title')).toHaveText(
+        'Saved annual-customer-support-ticket-export-for-the-north-america-region-2026-final-clean.csv'
+      );
       const info = await page.evaluate(() => {
         const title = document.getElementById('done-title');
         const cs = getComputedStyle(title);
         return {
           overflow: cs.textOverflow,
+          whiteSpace: cs.whiteSpace,
           scrollWidth: title.scrollWidth,
           clientWidth: title.clientWidth,
           sw: document.documentElement.scrollWidth,
           iw: window.innerWidth,
         };
       });
-      expect(info.overflow).toBe('ellipsis');
-      expect(info.scrollWidth).toBeGreaterThan(info.clientWidth);
+      expect(info.overflow).toBe('clip');
+      expect(info.whiteSpace).toBe('normal');
+      expect(info.scrollWidth).toBeLessThanOrEqual(info.clientWidth + 1);
       expect(info.sw).toBe(info.iw);
       problems();
     } finally {

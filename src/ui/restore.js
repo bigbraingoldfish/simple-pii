@@ -77,6 +77,7 @@ function openKeyPanel() {
   const keyFileName = h('span', {
     id: 'key-file-name',
     'data-testid': 'key-file-name',
+    title: 'No file chosen',
     text: 'No file chosen',
   });
   const keyChoose = h(
@@ -168,6 +169,7 @@ function openKeyPanel() {
   keyFile.addEventListener('change', () => {
     const file = keyFile.files && keyFile.files[0];
     keyFileName.textContent = file ? file.name : 'No file chosen';
+    keyFileName.title = keyFileName.textContent;
     refreshKeyUnlock(panel);
   });
   keyPass.addEventListener('input', () => refreshKeyUnlock(panel));
@@ -615,10 +617,14 @@ export function mountRestoreScreen(root) {
       sourceSelect.appendChild(option);
     }
     if (state.selectedSourceId) sourceSelect.value = state.selectedSourceId;
+    const chosenSource = sourceSelect.options[sourceSelect.selectedIndex];
+    sourceSelect.title = chosenSource ? chosenSource.text : '';
     sourceSelect.hidden = sources.length <= 1;
   };
 
   sourceSelect.addEventListener('change', () => {
+    const chosenSource = sourceSelect.options[sourceSelect.selectedIndex];
+    sourceSelect.title = chosenSource ? chosenSource.text : '';
     selectSource(sourceSelect.value);
     refreshRestore();
   });
