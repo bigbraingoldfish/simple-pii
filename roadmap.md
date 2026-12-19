@@ -2295,7 +2295,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e54-room.spec.js`, expect exit code 0. The test measures widths and left edges, long names, toast contrast and position, and the footer.
   - **If this fails, the user sees:** Empty margins beside a squeezed table.
 
-- [ ] `UI-E55` | HIGH | Phones and finishing touches: a wrapping action bar, a readable file switcher, a menu and Saved panel that fit, stacked dialog buttons, unclipped focus rings, and even spacing (branch: `phase/ui-e55`)
+- [x] `UI-E55` | HIGH | Phones and finishing touches: a wrapping action bar, a readable file switcher, a menu and Saved panel that fit, stacked dialog buttons, unclipped focus rings, and even spacing (branch: `phase/ui-e55`)
 
   > Test: Open the email sample on a 390-wide phone and confirm the file name is readable, the plus button doesn't cover it, and nothing scrolls sideways.
 

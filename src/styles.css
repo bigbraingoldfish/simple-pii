@@ -2059,3 +2059,19 @@ html, body { max-width: 100%; }
 #app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 #app > main { flex: 1 0 auto; min-width: 0; }
 h1, h2, h3 { text-wrap: balance; }
+
+/* ---------- UI-E55: phones and finishing touches ---------- */
+.seg > button:focus-visible { outline: 2px solid var(--tok); outline-offset: -2px; }
+.done-panel { margin-top: 16px; }
+input + .key-hint { margin-top: 6px; }
+#done-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 759.98px) {
+  #action-bar { flex-wrap: wrap; }
+  #action-bar .file-switcher-wrap { flex: 1 1 120px; min-width: 120px; }
+  .file-switcher { min-width: 120px; max-width: 100%; }
+  #action-bar .view-switch { flex: 1 1 100%; width: 100%; margin-left: 0; }
+  #file-menu { left: 0; right: auto; min-width: 0; width: min(360px, calc(100vw - 2 * var(--gutter))); max-width: calc(100vw - 2 * var(--gutter)); }
+  .kept-confirm-item { flex-direction: column; gap: 2px; }
+  #kept-confirm .dialog-actions { flex-direction: column; align-items: stretch; }
+  #kept-confirm .dialog-actions .btn { width: 100%; }
+}

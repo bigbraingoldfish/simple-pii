@@ -65,7 +65,7 @@ test('the Saved panel reports what was saved and what to check', async ({ browse
 
   await downloadTo(page, 'download-clean');
   await expect(page.getByTestId('done-panel')).toBeVisible();
-  await expect(page.getByTestId('done-back')).toHaveText('Back to support-tickets.csv');
+  await expect(page.getByTestId('done-back')).toHaveText('Back to file');
   await expect(page.getByTestId('done-title')).toHaveText('Saved support-tickets-clean.csv');
   const summary = await page.getByTestId('done-summary').textContent();
   expect(summary).toContain('117 personal details were changed and 2 were left as they were.');

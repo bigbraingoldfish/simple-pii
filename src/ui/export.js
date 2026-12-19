@@ -517,17 +517,20 @@ export function renderActionBar(
   installDocListeners();
 
   // ----- File switcher + menu -----
+  const metaText = shapeText(entry.ds, entry);
   const switcherName = h('span', {
     id: 'file-switcher-name',
     class: 'file-switcher-name',
     'data-testid': 'file-switcher-name',
+    title: entry.ds.name,
     text: entry.ds.name,
   });
   const switcherMeta = h('span', {
     id: 'file-switcher-meta',
     class: 'file-switcher-meta',
     'data-testid': 'file-switcher-meta',
-    text: shapeText(entry.ds, entry),
+    title: metaText,
+    text: metaText,
   });
   const chevron = h('span', { class: 'file-switcher-chevron', 'aria-hidden': 'true', text: '\u25be' });
   const switcher = h(
@@ -1103,7 +1106,7 @@ export function renderDonePanel(entry, { onBack } = {}) {
         if (onBack) onBack();
       },
     },
-    ['Back to ' + entry.ds.name]
+    ['Back to file']
   );
 
   const status = h('span', {
@@ -1289,6 +1292,7 @@ export function renderDonePanel(entry, { onBack } = {}) {
       h('h1', {
         id: 'done-title',
         'data-testid': 'done-title',
+        title: 'Saved ' + cleanName(entry.ds.name),
         text: 'Saved ' + cleanName(entry.ds.name),
       }),
       (() => {
