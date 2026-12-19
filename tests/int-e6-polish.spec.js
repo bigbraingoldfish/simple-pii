@@ -341,6 +341,10 @@ async function checkRailRow(page, key, unit, row, view) {
     '[data-testid="' + row.testid + '"][data-type="' + row.type + '"]';
   await page.locator(selector).click();
   await expect(page.locator(selector)).toHaveAttribute('aria-pressed', 'true');
+  const showRows = page.locator('[data-testid="rail-show-rows"]');
+  if (await showRows.first().isVisible().catch(() => false)) {
+    await showRows.first().click();
+  }
 
   const filter = page.getByTestId('type-filter');
   await expect(filter).toBeVisible();
@@ -565,6 +569,10 @@ for (const viewport of [
         );
         await phone.click();
         await expect(phone).toHaveAttribute('aria-pressed', 'true');
+        const phoneShowRows = page.locator('[data-testid="rail-show-rows"]');
+        if (await phoneShowRows.isVisible().catch(() => false)) {
+          await phoneShowRows.click();
+        }
         await expect(page.getByTestId('type-filter')).toBeVisible();
         await assertNoSideways(page, `${viewport.width} ${theme} rail selected`);
 

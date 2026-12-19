@@ -4,10 +4,29 @@
 export async function ensureRailOpen(page) {
   const summary = page.locator('[data-testid="rail-summary"]');
   const rail = page.locator('[data-testid="rail"]');
+  if ((await rail.count()) > 0) {
+    const visible = await rail.isVisible();
+    const ariaHidden = await rail.getAttribute('aria-hidden');
+    if (visible && ariaHidden !== 'true') return;
+  }
   if ((await summary.count()) > 0 && (await summary.isVisible())) {
-    if ((await rail.count()) === 0 || !(await rail.isVisible())) {
-      await summary.click();
-    }
+    await summary.click();
+  }
+}
+
+export async function closeRailSheet(page) {
+  const btn = page.locator('[data-testid="rail-show-rows"]');
+  if ((await btn.count()) > 0 && (await btn.first().isVisible())) {
+    await btn.first().click();
+    await page.evaluate(() => window.__pii.whenIdle());
+  }
+}
+
+export async function closeRailX(page) {
+  const btn = page.locator('[data-testid="rail-close"]');
+  if ((await btn.count()) > 0 && (await btn.first().isVisible())) {
+    await btn.first().click();
+    await page.evaluate(() => window.__pii.whenIdle());
   }
 }
 
@@ -16,6 +35,7 @@ export async function ensureRailOpen(page) {
 export async function clearTypeFilter(page) {
   const clear = page.locator('[data-testid="type-filter-clear"]');
   if ((await clear.count()) > 0 && (await clear.first().isVisible())) {
+    await closeRailX(page);
     await clear.first().click();
     await page.evaluate(() => window.__pii.whenIdle());
   }
@@ -27,7 +47,7 @@ async function segVisible(page, type) {
 }
 
 // Select a rail row so its treatment control shows. Selecting a row also
-// filters the table, and below 1180 px it closes the rail sheet.
+// filters the table; below 1180 px the drawer stays open until Show these rows.
 async function revealRow(page, type) {
   await ensureRailOpen(page);
   if (await segVisible(page, type)) return;
@@ -49,6 +69,7 @@ async function revealRow(page, type) {
 export async function openRailEntry(page, type) {
   await clearTypeFilter(page);
   await revealRow(page, type);
+  await closeRailSheet(page);
   await clearTypeFilter(page);
 }
 
@@ -65,6 +86,7 @@ export async function chooseTreatment(page, type, treatment) {
     )
     .click();
   await page.evaluate(() => window.__pii.whenIdle());
+  await closeRailSheet(page);
   await clearTypeFilter(page);
 }
 

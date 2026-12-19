@@ -44,11 +44,11 @@ const TREATMENT_NOTE = {
   keep: 'It stays as it is.',
 };
 
-const RAIL_WORD = {
-  placeholder: 'placeholder',
-  mask: 'masked',
-  remove: 'removed',
-  keep: 'kept',
+const TREATMENT_WORD = {
+  placeholder: 'Placeholder',
+  mask: 'Masked',
+  remove: 'Removed',
+  keep: 'Kept as written',
 };
 
 function catalogEntry(type) {
@@ -271,7 +271,7 @@ function renderRailPeople(entry, groups) {
       onclick: () => selectRailType(cat.type),
     };
     if (multi) headAttrs['aria-controls'] = 'rail-type-body-' + cat.type;
-    const head = h('button', headAttrs, [
+    const headChildren = [
       h('span', { class: 'rail-label', text: cat.label }),
       railCountNode(dets, treatment),
       treatment === 'keep'
@@ -287,7 +287,9 @@ function renderRailPeople(entry, groups) {
             'data-testid': 'rail-example',
             text: replacementFor(example, treatment, R),
           }),
-    ]);
+    ];
+    if (treatment !== 'keep') headChildren.push(railTreatmentNode(cat, treatment));
+    const head = h('button', headAttrs, headChildren);
     const row = [head];
     if (selected && multi) {
       row.push(
@@ -354,19 +356,27 @@ function renderRailNumbers(entry, groups) {
         'aria-pressed': selected ? 'true' : 'false',
         onclick: () => selectRailType(cat.type),
       },
-      [
-        h('span', { class: 'rail-label', text: cat.label }),
-        h('span', { class: 'rail-meta' }, [
-          ' ',
+      (() => {
+        const chipChildren = [
+          h('span', { class: 'rail-label', text: cat.label }),
           railCountNode(dets, treatment),
-          ', ',
-          h('span', {
-            class: 'rail-rule' + (treatment === 'keep' ? ' is-kept' : ''),
-            'data-testid': 'rail-rule',
-            text: RAIL_WORD[treatment] || treatment,
-          }),
-        ]),
-      ]
+        ];
+        if (treatment === 'keep') {
+          chipChildren.push(
+            h('span', { class: 'rail-kept', 'data-testid': 'rail-kept' }, [
+              railIcon('warning'),
+              h('span', {
+                class: 'rail-kept-text',
+                text:
+                  'kept as written' + (isSavedTreatment(cat.type) ? ' (saved setting)' : ''),
+              }),
+            ])
+          );
+        } else {
+          chipChildren.push(railTreatmentNode(cat, treatment));
+        }
+        return chipChildren;
+      })()
     );
     const children = [chip];
     if (selected && cat.allowed.length > 1) {
@@ -381,13 +391,21 @@ function renderRailNumbers(entry, groups) {
 function railIcon(kind) {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('width', kind === 'warning' ? '14' : '16');
-  svg.setAttribute('height', kind === 'warning' ? '14' : '16');
+  const smallIcon = kind === 'warning' || kind === 'chevron';
+  svg.setAttribute('width', smallIcon ? '14' : '16');
+  svg.setAttribute('height', smallIcon ? '14' : '16');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
   svg.setAttribute('stroke-width', '1.75');
   svg.setAttribute('aria-hidden', 'true');
+  if (kind === 'chevron') {
+    svg.setAttribute('class', 'rail-chevron');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M6 9l6 6 6-6');
+    svg.appendChild(path);
+    return svg;
+  }
   if (kind === 'warning') {
     svg.setAttribute('class', 'rail-kept-icon');
     for (const d of ['M12 3 22 20H2Z', 'M12 9v5', 'M12 17h.01']) {
@@ -416,6 +434,13 @@ function railIcon(kind) {
     svg.appendChild(path);
   }
   return svg;
+}
+
+function railTreatmentNode(cat, treatment) {
+  return h('span', { class: 'rail-treatment', 'data-testid': 'rail-treatment' }, [
+    TREATMENT_WORD[treatment] || treatment,
+    cat.allowed.length > 1 ? railIcon('chevron') : null,
+  ]);
 }
 
 function renderRailTools(entry) {
@@ -1541,7 +1566,6 @@ function detIdNumber(det) {
 
 let railOpen = false;
 let pendingScrollToType = false;
-let closeRailIfSheet = null;
 let columnsSheetOpen = false;
 let lastRailFileId = null;
 let railEscapeHandler = null;
@@ -1557,7 +1581,6 @@ function selectRailType(type) {
     state.page = 1;
     pendingScrollToType = true;
   }
-  if (closeRailIfSheet) closeRailIfSheet();
   refreshHook();
 }
 
@@ -1634,13 +1657,45 @@ export function renderReviewStep(entry, refresh) {
   );
 
   const groups = groupByType(entry.detections);
-  const railChildren = [renderRailIntro(entry)];
+  const narrow =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 1179.98px)').matches;
+  const railChildren = [];
+  if (narrow) {
+    railChildren.push(
+      h('div', { class: 'rail-head', 'data-testid': 'rail-head' }, [
+        h('h2', { text: 'What we found' }),
+        h('button', {
+          type: 'button',
+          class: 'btn btn-quiet rail-close',
+          'data-testid': 'rail-close',
+          'aria-label': 'Close findings',
+          onclick: () => closeRail({ focusSummary: true }),
+          text: '\u00D7',
+        }),
+      ])
+    );
+  }
+  railChildren.push(renderRailIntro(entry));
   const people = renderRailPeople(entry, groups);
   if (people) railChildren.push(people);
   const numbers = renderRailNumbers(entry, groups);
   if (numbers) railChildren.push(numbers);
   railChildren.push(renderRailTools(entry));
   if (columnsSheetOpen && !isText) railChildren.push(renderColumnsSheet(entry));
+  if (narrow && state.typeFilter) {
+    railChildren.push(
+      h('div', { class: 'rail-show-rows' }, [
+        h('button', {
+          type: 'button',
+          class: 'btn btn-secondary rail-show-rows-btn',
+          'data-testid': 'rail-show-rows',
+          onclick: () => closeRail({ focusSummary: true }),
+          text: 'Show these rows',
+        }),
+      ])
+    );
+  }
   const rail = h(
     'aside',
     {
@@ -1686,9 +1741,6 @@ export function renderReviewStep(entry, refresh) {
     else openRail();
   });
   railBackdrop.addEventListener('click', () => closeRail({ focusSummary: true }));
-  closeRailIfSheet = () => {
-    if (railOpen && railMedia && railMedia.matches) closeRail();
-  };
 
   if (railEscapeHandler) document.removeEventListener('keydown', railEscapeHandler);
   railEscapeHandler = (event) => {
@@ -1737,6 +1789,7 @@ export function renderReviewStep(entry, refresh) {
         rail.classList.remove('is-open');
         railBackdrop.hidden = true;
         railSummary.setAttribute('aria-expanded', 'false');
+        if (typeof refreshHook === 'function') refreshHook();
       }
     };
     railMedia.addEventListener('change', railMediaHandler);

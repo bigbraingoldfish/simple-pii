@@ -307,8 +307,10 @@ test('kept means risk in dark', async ({ browser }) => {
       keptColor: kept ? getComputedStyle(kept).color : null,
       countColor: keptCount ? getComputedStyle(keptCount).color : null,
       count: row.querySelector('[data-testid="rail-count"]').textContent,
+      treatmentCount: row.querySelectorAll('[data-testid="rail-treatment"]').length,
     };
   });
+  expect(rail.treatmentCount).toBe(0);
   expect(rail.keptText).toBe('kept as written');
   expect(rail.keptColor).toBe(attn);
   expect(rail.countColor).toBe(attn);
@@ -345,15 +347,19 @@ test('kept rail rows fit at 1440, 1280 and 1024', async ({ browser }) => {
       const label = rail.querySelector('.rail-label');
       const count = rail.querySelector('[data-testid="rail-count"]');
       const kept = rail.querySelector('[data-testid="rail-kept"]');
+      const addressRow = rail.querySelector('[data-testid="rail-type"][data-type="ADDRESS"]');
       return {
         outside,
         textOverflow: label ? getComputedStyle(label).textOverflow : null,
         countRects: count ? count.getClientRects().length : null,
         keptRects: kept ? kept.getClientRects().length : null,
+        addressTreatment:
+          addressRow ? addressRow.querySelectorAll('[data-testid="rail-treatment"]').length : -1,
       };
     });
     expect(report.outside, 'outside at ' + width).toEqual([]);
-    expect(report.textOverflow, 'label ellipsis at ' + width).toBe('ellipsis');
+    expect(report.addressTreatment, 'address treatment absent at ' + width).toBe(0);
+    expect(report.textOverflow, 'label clip at ' + width).toBe('clip');
     expect(report.countRects, 'count one rect at ' + width).toBe(1);
     expect(report.keptRects, 'kept one rect at ' + width).toBe(1);
     problems();
@@ -418,18 +424,20 @@ test('numbers and secrets row under Keep', async ({ browser }) => {
   const attn = await attnColor(page);
   const report = await page.evaluate(() => {
     const chip = document.querySelector('[data-testid="rail-chip"][data-type="CARD_EXPIRY"]');
-    const rule = chip.querySelector('[data-testid="rail-rule"]');
+    const kept = chip.querySelector('[data-testid="rail-kept"]');
     const keptCount = chip.querySelector('.rail-count-kept');
     return {
-      ruleText: rule ? rule.textContent : null,
-      ruleColor: rule ? getComputedStyle(rule).color : null,
+      keptText: kept ? kept.textContent.trim() : null,
+      keptColor: kept ? getComputedStyle(kept).color : null,
       countColor: keptCount ? getComputedStyle(keptCount).color : null,
+      treatmentCount: chip.querySelectorAll('[data-testid="rail-treatment"]').length,
       chipText: chip.textContent,
     };
   });
-  expect(report.ruleText).toBe('kept');
-  expect(report.ruleColor).toBe(attn);
+  expect(report.keptText).toBe('kept as written');
+  expect(report.keptColor).toBe(attn);
   expect(report.countColor).toBe(attn);
+  expect(report.treatmentCount).toBe(0);
   expect(report.chipText).toContain('1 found, 1 kept');
 
   problems();

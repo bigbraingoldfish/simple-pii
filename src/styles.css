@@ -1685,16 +1685,24 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--ink); }
 .rail-group h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; color: var(--ink); }
 .rail-caption, .rail-hint { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 .rail-type { margin: 0 0 4px; min-width: 0; }
-button.rail-type-head, button.rail-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; height: auto; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-button.rail-chip { grid-template-columns: minmax(0, 1fr) auto; }
+button.rail-type-head, button.rail-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label count" "sub treatment"; align-items: start; column-gap: 8px; row-gap: 2px; width: 100%; height: auto; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 button.rail-type-head:hover, button.rail-chip:hover { background: var(--raised); }
 button.rail-type-head[aria-pressed="true"], button.rail-chip[aria-pressed="true"] { background: var(--raised); border-color: var(--edge); }
-.rail-label { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-count { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.rail-label { grid-area: label; font-weight: 500; min-width: 0; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+.rail-count { grid-area: count; justify-self: end; align-self: start; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .rail-count-kept { color: var(--attn); }
-.rail-example { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--tok-bg); color: var(--tok); white-space: nowrap; }
-.rail-kept { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--attn); border-radius: 6px; background: var(--attn-bg); color: var(--attn); font-size: 12px; white-space: nowrap; }
+.rail-example { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--tok-bg); color: var(--tok); }
+.rail-kept { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--attn); border-radius: 6px; background: var(--attn-bg); color: var(--attn); font-size: 12px; }
 .rail-kept-icon { flex: none; }
+.rail-example, .rail-kept { grid-area: sub; justify-self: start; align-self: center; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.rail-treatment { grid-area: treatment; justify-self: end; align-self: center; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.rail-chevron { flex: none; }
+.rail-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -16px -16px 8px; padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.rail-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.rail-close { flex: none; width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; }
+.rail-show-rows { position: sticky; bottom: 0; z-index: 2; margin: 12px -16px -16px; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--line); }
+.rail-show-rows-btn { width: 100%; }
+@media (max-width: 759.98px) { .rail-show-rows { margin-bottom: -32px; padding-bottom: 32px; } }
 .treatment-seg { display: inline-flex; margin: 8px 0 0; }
 .treatment-seg > button { height: 32px; padding: 0 10px; font-size: 13px; }
 .treatment-note { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
@@ -1914,11 +1922,6 @@ html, body { max-width: 100%; }
 #app-name, #app-name:link, #app-name:visited, #app-name:hover, #app-name:active { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; text-decoration: none; }
 #app-name svg { flex: 0 0 auto; color: var(--tok); }
 #app-name:focus-visible { outline: 2px solid var(--tok); outline-offset: 2px; }
-button.rail-chip { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
-.rail-chip .rail-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rail-chip .rail-meta, .rail-meta { white-space: nowrap; color: var(--muted); text-align: right; }
-.rail-rule { white-space: nowrap; }
-.rail-rule.is-kept { color: var(--attn); }
 
 /* ---------- UI-E40: key picker inside the source card ---------- */
 .restore-source-card { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; min-width: 0; }
