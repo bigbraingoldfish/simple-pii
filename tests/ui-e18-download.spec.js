@@ -123,7 +123,7 @@ test('the action bar gates, downloads, and the Saved panel returns to the worksp
   // Saved panel replaces the preview.
   await expect(page.getByTestId('done-panel')).toBeVisible();
   await expect(page.getByTestId('done-title')).toHaveText('Saved support-tickets-clean.csv');
-  await expect(page.getByTestId('done-back')).toHaveText('Back to support-tickets.csv');
+  await expect(page.getByTestId('done-back')).toHaveText('Back to file');
   await expect(page.getByTestId('download-report-md')).toHaveText('Download report');
   await expect(page.getByTestId('download-report-json')).toHaveText('JSON');
   await expect(page.getByTestId('save-key-open')).toHaveText('Save a restore key');
