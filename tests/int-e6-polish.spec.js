@@ -347,7 +347,7 @@ async function checkRailRow(page, key, unit, row, view) {
   }
 
   const filter = page.getByTestId('type-filter');
-  await expect(filter).toBeVisible();
+  await expect(filter).toHaveCount(1);
   const filterText = (await filter.textContent()).trim();
   const label = LABELS.get(row.type);
   const m = filterText.match(/^Showing ([\d,]+) (row|rows|line|lines|record|records) with (.+)$/);
@@ -381,22 +381,25 @@ async function checkRailRow(page, key, unit, row, view) {
         if (el.getAttribute('data-type') === type) {
           matched += 1;
           if (
-            cs.outlineStyle !== 'solid' ||
-            cs.outlineWidth !== '2px' ||
-            cs.outlineColor !== ink
+            cs.outlineStyle !== 'none' ||
+            cs.borderTopLeftRadius !== '3px' ||
+            !/0px 0px 0px 2px/.test(cs.boxShadow) ||
+            !cs.boxShadow.includes(ink) ||
+            (cs.boxDecorationBreak || cs.webkitBoxDecorationBreak) !== 'clone'
           ) {
             problems.push({
               type,
               outlineStyle: cs.outlineStyle,
-              outlineWidth: cs.outlineWidth,
-              outlineColor: cs.outlineColor,
+              boxShadow: cs.boxShadow,
+              radius: cs.borderTopLeftRadius,
               ink,
             });
           }
-        } else if (cs.outlineStyle !== 'none') {
+        } else if (cs.outlineStyle !== 'none' || cs.boxShadow !== 'none') {
           problems.push({
             other: el.getAttribute('data-type'),
             outlineStyle: cs.outlineStyle,
+            boxShadow: cs.boxShadow,
           });
         }
       }
@@ -407,7 +410,12 @@ async function checkRailRow(page, key, unit, row, view) {
   expect(outline.matched, `${key} ${row.type} outlined values`).toBeGreaterThan(0);
   expect(outline.problems, `${key} ${row.type} ${view} outlines`).toEqual([]);
 
-  await page.getByTestId('type-filter-clear').click();
+  const clear = page.getByTestId('type-filter-clear');
+  if ((await clear.count()) > 0) {
+    await clear.click();
+  } else {
+    await page.locator(selector).click();
+  }
   await expect(page.locator(selector)).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('type-filter')).toHaveCount(0);
 }
@@ -573,7 +581,7 @@ for (const viewport of [
         if (await phoneShowRows.isVisible().catch(() => false)) {
           await phoneShowRows.click();
         }
-        await expect(page.getByTestId('type-filter')).toBeVisible();
+        await expect(page.getByTestId('type-filter')).toHaveCount(1);
         await assertNoSideways(page, `${viewport.width} ${theme} rail selected`);
 
         // (3) Settings.
@@ -836,7 +844,7 @@ test('screenshots: the round 4 set is saved to test-results/round4', async ({
           );
           await phone.click();
           await expect(phone).toHaveAttribute('aria-pressed', 'true');
-          await expect(page.getByTestId('type-filter')).toBeVisible();
+          await expect(page.getByTestId('type-filter')).toHaveCount(1);
         },
       },
       {

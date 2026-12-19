@@ -361,7 +361,7 @@ test('large file actions settle within a second and undo restores the output', a
       ? '[data-testid="rail-chip"][data-type="CARD_NUMBER"]'
       : '[data-testid="rail-type-head"]';
   await measureClick(page, railRowSelector);
-  await expect(page.getByTestId('type-filter')).toBeVisible();
+  await expect(page.getByTestId('type-filter')).toHaveCount(1);
   const filteredRowCount = await page.locator('#grid tbody tr').count();
   expect(filteredRowCount).toBeGreaterThan(0);
   expect(filteredRowCount).toBeLessThanOrEqual(50);

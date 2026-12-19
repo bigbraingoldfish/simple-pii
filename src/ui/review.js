@@ -355,16 +355,20 @@ function railCountNode(dets, treatment) {
 function renderColorLegend() {
   return h('div', { id: 'color-legend', 'data-testid': 'color-legend', class: 'color-legend' }, [
     h('span', { class: 'legend-item' }, [
-      h('span', { class: 'legend-swatch legend-changed', 'aria-hidden': 'true' }),
-      'Changed',
+      h('span', { class: 'out legend-chip', 'aria-hidden': 'true', text: '[NAME_1]' }),
+      h('span', { class: 'legend-word', text: 'Changed' }),
     ]),
     h('span', { class: 'legend-item' }, [
-      h('span', { class: 'legend-swatch legend-attn', 'aria-hidden': 'true' }),
-      'Needs a look',
+      h('span', {
+        class: 'hl legend-mark',
+        'data-status': 'pending',
+        'aria-hidden': 'true',
+        text: 'Dallas',
+      }),
+      h('span', { class: 'legend-word', text: 'Needs a look' }),
     ]),
     h('span', { class: 'legend-item' }, [
-      h('span', { class: 'legend-swatch legend-kept', 'aria-hidden': 'true' }),
-      'Kept as written',
+      h('span', { class: 'legend-word legend-kept', text: 'Kept as written' }),
     ]),
   ]);
 }
@@ -1422,6 +1426,45 @@ function columnMinimums(entry, shape, visibleCols) {
   return mins;
 }
 
+let gridCueObserver = null;
+
+function updateGridScrollCue(wrap) {
+  if (!wrap.isConnected) return;
+  const table = wrap.querySelector('#grid');
+  if (!table) return;
+  const maxScroll = wrap.scrollWidth - wrap.clientWidth;
+  const canRight = maxScroll > 1 && wrap.scrollLeft < maxScroll - 1;
+  const canLeft = wrap.scrollLeft > 1;
+  wrap.classList.toggle('is-scroll-right', canRight);
+  wrap.classList.toggle('is-scroll-left', canLeft);
+  const n = Array.from(table.querySelectorAll('thead th[data-col]')).filter(
+    (th) => th.getBoundingClientRect().left >= wrap.getBoundingClientRect().right - 1
+  ).length;
+  const el = wrap.parentElement
+    ? wrap.parentElement.querySelector('[data-testid="more-columns"]')
+    : null;
+  if (el) {
+    el.textContent = n + ' more columns \u2192';
+    el.hidden = !(canRight && n > 0);
+  }
+}
+
+function scheduleGridScrollCue(wrap) {
+  if (gridCueObserver) {
+    gridCueObserver.disconnect();
+    gridCueObserver = null;
+  }
+  if (wrap.isConnected) updateGridScrollCue(wrap);
+  requestAnimationFrame(() => updateGridScrollCue(wrap));
+  wrap.addEventListener('scroll', () => updateGridScrollCue(wrap), { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    gridCueObserver = new ResizeObserver(() => updateGridScrollCue(wrap));
+    const table = wrap.querySelector('#grid');
+    gridCueObserver.observe(wrap);
+    if (table) gridCueObserver.observe(table);
+  }
+}
+
 function renderTable(entry, onOpen) {
   const shape = tableShape(entry.ds);
   const clean = state.view === 'clean';
@@ -1657,8 +1700,11 @@ function renderTable(entry, onOpen) {
   table.appendChild(thead);
   table.appendChild(tbody);
 
+  const wrap = h('div', { class: 'grid-wrap grid-wrap--table' }, [table]);
+  scheduleGridScrollCue(wrap);
   return h('div', { class: 'grid-block' }, [
-    h('div', { class: 'grid-wrap grid-wrap--table' }, [table]),
+    wrap,
+    h('div', { class: 'more-columns', 'data-testid': 'more-columns', hidden: true }),
     pager.element,
   ]);
 }
@@ -2119,10 +2165,12 @@ export function renderReviewStep(entry, refresh) {
             'data-testid': 'rows-all',
             type: 'button',
             class: 'btn btn-sm',
-            'aria-pressed': state.filterChanged ? 'false' : 'true',
+            'aria-pressed': !state.typeFilter && !state.filterChanged ? 'true' : 'false',
             onclick: () => {
+              state.typeFilter = null;
               state.filterChanged = false;
               state.page = 1;
+              pendingFocus = 'rows-all';
               refreshHook();
             },
           },
@@ -2135,8 +2183,9 @@ export function renderReviewStep(entry, refresh) {
             'data-testid': 'rows-changed',
             type: 'button',
             class: 'btn btn-sm',
-            'aria-pressed': state.filterChanged ? 'true' : 'false',
+            'aria-pressed': !state.typeFilter && state.filterChanged ? 'true' : 'false',
             onclick: () => {
+              state.typeFilter = null;
               state.filterChanged = true;
               state.page = 1;
               refreshHook();
@@ -2144,6 +2193,27 @@ export function renderReviewStep(entry, refresh) {
           },
           ['Rows with personal details']
         ),
+        ...(state.typeFilter
+          ? [
+              h(
+                'button',
+                {
+                  id: 'type-filter-clear',
+                  'data-testid': 'type-filter-clear',
+                  type: 'button',
+                  class: 'btn btn-sm',
+                  'aria-pressed': 'true',
+                  onclick: () => {
+                    state.typeFilter = null;
+                    state.page = 1;
+                    pendingFocus = 'rows-all';
+                    refreshHook();
+                  },
+                },
+                [typeLabel(state.typeFilter) + ' \u00d7']
+              ),
+            ]
+          : []),
       ]
     );
   }
@@ -2175,6 +2245,7 @@ export function renderReviewStep(entry, refresh) {
         class: 'seg',
         role: 'group',
         'aria-label': 'Columns',
+        title: 'View only. Downloads include every column that isn\'t left out.',
       },
       [
         h(
@@ -2224,21 +2295,9 @@ export function renderReviewStep(entry, refresh) {
       h('span', {
         id: 'type-filter',
         'data-testid': 'type-filter',
+        class: 'visually-hidden',
+        role: 'status',
         text: typeFilterText(entry, state.typeFilter),
-      })
-    );
-    leftGroup.appendChild(
-      h('button', {
-        id: 'type-filter-clear',
-        'data-testid': 'type-filter-clear',
-        type: 'button',
-        class: 'btn btn-quiet',
-        text: 'Show all rows',
-        onclick: () => {
-          state.typeFilter = null;
-          state.page = 1;
-          refreshHook();
-        },
       })
     );
   }

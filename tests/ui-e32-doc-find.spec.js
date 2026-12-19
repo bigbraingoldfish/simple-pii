@@ -75,9 +75,11 @@ async function outlineStyles(page, scope) {
       const s = getComputedStyle(el);
       return {
         type: el.dataset.type,
+        typeHit: el.classList.contains('type-hit'),
         style: s.outlineStyle,
-        width: s.outlineWidth,
-        color: s.outlineColor,
+        boxShadow: s.boxShadow,
+        radius: s.borderTopLeftRadius,
+        break: s.boxDecorationBreak || s.webkitBoxDecorationBreak,
       };
     })
   );
@@ -86,12 +88,16 @@ async function outlineStyles(page, scope) {
 function checkOutline(hits, type, ink) {
   const mine = hits.filter((h) => h.type === type);
   for (const hit of mine) {
-    expect(hit.style, 'outline style for ' + type).toBe('solid');
-    expect(hit.width, 'outline width for ' + type).toBe('2px');
-    expect(hit.color, 'outline color for ' + type).toBe(ink);
+    expect(hit.typeHit, 'type-hit class for ' + type).toBe(true);
+    expect(hit.style, 'outline style for ' + type).toBe('none');
+    expect(hit.radius, 'radius for ' + type).toBe('3px');
+    expect(hit.boxShadow, 'box shadow for ' + type).toMatch(/0px 0px 0px 2px/);
+    expect(hit.boxShadow, 'box shadow ink for ' + type).toContain(ink);
+    expect(hit.break, 'decoration break for ' + type).toBe('clone');
   }
   for (const hit of hits.filter((h) => h.type !== type)) {
     expect(hit.style, 'no outline for ' + hit.type).toBe('none');
+    expect(hit.boxShadow, 'no box shadow for ' + hit.type).toBe('none');
   }
 }
 
@@ -140,7 +146,7 @@ test.describe('UI-E32 find what you click in documents', () => {
       checkOutline(await outlineStyles(page, '[data-testid="' + pane + '"]'), 'PHONE', ink);
     }
 
-    await page.locator('[data-testid="type-filter-clear"]').click();
+    await page.locator(railSelector('PHONE')).first().click();
     await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.locator('[data-testid="type-filter"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="doc-line"]')).toHaveCount(0);
@@ -174,7 +180,7 @@ test.describe('UI-E32 find what you click in documents', () => {
     await expect(blocks.nth(1).locator('[data-type="PHONE"]')).toHaveCount(1);
     checkOutline(await outlineStyles(page, '#doc'), 'PHONE', ink);
 
-    await page.locator('[data-testid="type-filter-clear"]').click();
+    await page.locator(railSelector('PHONE')).first().click();
     await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.locator('[data-testid="doc-block"]')).toHaveCount(3);
     await expect(page.locator('[data-testid="type-filter"]')).toHaveCount(0);
@@ -227,7 +233,7 @@ test.describe('UI-E32 find what you click in documents', () => {
     const expected = best === 1 ? '1 value of ' + label + ' outlined' : fmt(best) + ' values of ' + label + ' outlined';
     await expect(page.locator('[data-testid="type-filter"]')).toHaveText(expected);
 
-    await page.locator('[data-testid="type-filter-clear"]').click();
+    await page.locator(railSelector(chosen)).first().click();
     await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.locator('[data-testid="type-filter"]')).toHaveCount(0);
     expect(await page.locator('#doc').textContent()).toBe(JSON_TEXT);

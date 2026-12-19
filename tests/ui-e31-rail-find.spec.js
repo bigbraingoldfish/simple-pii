@@ -91,9 +91,11 @@ async function highlightStyles(page) {
       const s = getComputedStyle(el);
       return {
         type: el.dataset.type,
+        typeHit: el.classList.contains('type-hit'),
         style: s.outlineStyle,
-        width: s.outlineWidth,
-        color: s.outlineColor,
+        boxShadow: s.boxShadow,
+        radius: s.borderTopLeftRadius,
+        break: s.boxDecorationBreak || s.webkitBoxDecorationBreak,
       };
     })
   );
@@ -103,12 +105,16 @@ function checkOutline(hits, type, ink, { expectHits = true } = {}) {
   const mine = hits.filter((h) => h.type === type);
   if (expectHits) expect(mine.length).toBeGreaterThan(0);
   for (const hit of mine) {
-    expect(hit.style, 'outline style for ' + type).toBe('solid');
-    expect(hit.width, 'outline width for ' + type).toBe('2px');
-    expect(hit.color, 'outline color for ' + type).toBe(ink);
+    expect(hit.typeHit, 'type-hit class for ' + type).toBe(true);
+    expect(hit.style, 'outline style for ' + type).toBe('none');
+    expect(hit.radius, 'radius for ' + type).toBe('3px');
+    expect(hit.boxShadow, 'box shadow for ' + type).toMatch(/0px 0px 0px 2px/);
+    expect(hit.boxShadow, 'box shadow ink for ' + type).toContain(ink);
+    expect(hit.break, 'box decoration break for ' + type).toBe('clone');
   }
   for (const hit of hits.filter((h) => h.type !== type)) {
     expect(hit.style, 'no outline for ' + hit.type).toBe('none');
+    expect(hit.boxShadow, 'no box shadow for ' + hit.type).toBe('none');
   }
 }
 
@@ -274,39 +280,40 @@ test.describe('UI-E31 find what you click in the rail', () => {
     await context.close();
   });
 
-  test('the row filter and the type filter apply together and the pager follows', async ({
-    browser,
-  }) => {
+  test('the row switch clears the type and the pager follows', async ({ browser }) => {
     const { context, page, problems } = await openPage(browser);
     await loadSample(page, 'tickets');
     await page.locator('[data-testid="rail-type-head"][data-type="PHONE"]').click();
     await expect(page.getByTestId('type-filter')).toHaveText('Showing 8 rows with Phone number');
 
-    const phoneIntersection = await page.evaluate(() => {
+    const changedRows = await page.evaluate(() => {
       const T = window.__pii.treatments();
       const dets = window.__pii.detections();
-      const phone = new Set();
       const changed = new Set();
       for (const d of dets) {
         if (typeof d.row !== 'number') continue;
-        if (d.type === 'PHONE') phone.add(d.row);
         if (d.status === 'applied' && T[d.type] !== 'keep') changed.add(d.row);
       }
-      return Array.from(phone)
-        .filter((r) => changed.has(r))
-        .sort((a, b) => a - b);
+      return Array.from(changed).sort((a, b) => a - b);
     });
-    expect(phoneIntersection.length).toBeGreaterThan(0);
+    expect(changedRows.length).toBeGreaterThan(0);
+
+    // Rows with personal details clears the type and shows the changed rows.
     await page.getByTestId('rows-changed').click();
     await page.evaluate(() => window.__pii.whenIdle());
-    expect(await collectRows(page)).toEqual(phoneIntersection);
-    expect((await page.getByTestId('page-info').textContent()).endsWith('of ' + fmt(phoneIntersection.length))).toBe(true);
+    await expect(page.getByTestId('type-filter')).toHaveCount(0);
+    await expect(page.locator('[data-testid="type-filter-clear"]')).toHaveCount(0);
+    await expect(page.getByTestId('rows-changed')).toHaveAttribute('aria-pressed', 'true');
+    expect(await collectRows(page)).toEqual(changedRows);
+    expect((await page.getByTestId('page-info').textContent()).endsWith('of ' + fmt(changedRows.length))).toBe(true);
+
     await page.getByTestId('rows-all').click();
     await page.evaluate(() => window.__pii.whenIdle());
-    expect(await collectRows(page)).toEqual(await distinctRows(page, 'PHONE'));
+    expect(await collectRows(page)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+    await expect(page.getByTestId('rows-all')).toHaveAttribute('aria-pressed', 'true');
 
-    // A file with one undecided and one decided card number: the row filter
-    // trims the type-filtered rows to the one that is actually changed.
+    // A file with one undecided and one decided card number: the changed-rows
+    // filter clears the type and leaves the one row that is actually changed.
     await page.evaluate(async (text) => {
       await window.__pii.loadText('find.csv', text);
       await window.__pii.whenIdle();
@@ -314,32 +321,22 @@ test.describe('UI-E31 find what you click in the rail', () => {
     await expect(page.getByTestId('type-filter')).toHaveCount(0);
     await page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]').click();
     await expect(page.getByTestId('type-filter')).toHaveText('Showing 2 rows with Card number');
-    const intersection = await page.evaluate(() => {
-      const T = window.__pii.treatments();
-      const dets = window.__pii.detections();
-      const cardRows = new Set();
-      const changed = new Set();
-      for (const d of dets) {
-        if (typeof d.row !== 'number') continue;
-        if (d.type === 'CARD_NUMBER') cardRows.add(d.row);
-        if (d.status === 'applied' && T[d.type] !== 'keep') changed.add(d.row);
-      }
-      return Array.from(cardRows)
-        .filter((r) => changed.has(r))
-        .sort((a, b) => a - b);
-    });
-    expect(intersection).toEqual([2]);
     await page.getByTestId('rows-changed').click();
     await page.evaluate(() => window.__pii.whenIdle());
-    expect(await collectRows(page)).toEqual(intersection);
+    await expect(page.getByTestId('type-filter')).toHaveCount(0);
+    expect(await collectRows(page)).toEqual([2]);
     expect((await page.getByTestId('page-info').textContent()).endsWith('of 1')).toBe(true);
     await page.getByTestId('rows-all').click();
     await page.evaluate(() => window.__pii.whenIdle());
     expect(await collectRows(page)).toEqual([1, 2]);
 
-    await page.getByTestId('type-filter-clear').click();
+    // Selecting a type again and clearing it from the row switch shows all rows.
+    await page.locator('[data-testid="rail-chip"][data-type="CARD_NUMBER"]').click();
+    await expect(page.getByTestId('type-filter')).toHaveText('Showing 2 rows with Card number');
+    await page.locator('#filter-changed [data-testid="type-filter-clear"]').click();
     await page.evaluate(() => window.__pii.whenIdle());
     await expect(page.getByTestId('type-filter')).toHaveCount(0);
+    expect(await collectRows(page)).toEqual([1, 2]);
 
     problems();
     await context.close();

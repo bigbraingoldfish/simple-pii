@@ -14,6 +14,7 @@
   --safe: #17734F;
   --attn: #B4361A;
   --attn-bg: #FDF1EC;
+  --scroll-shadow: rgba(23, 32, 51, 0.35);
 }
 
 :root[data-theme="dark"] {
@@ -32,6 +33,7 @@
   --safe: #5ED39E;
   --attn: #FF8A65;
   --attn-bg: #2A1A14;
+  --scroll-shadow: rgba(0, 0, 0, 0.7);
 }
 
 :root {
@@ -838,8 +840,12 @@ body {
 
 #grid .hl.type-hit, #grid .out.type-hit, #row-cards .hl.type-hit, #row-cards .out.type-hit,
 #doc .hl.type-hit, #doc .out.type-hit, .doc .hl.type-hit, .doc .out.type-hit {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: none;
+  outline-style: none;
+  box-shadow: 0 0 0 2px var(--ink);
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .doc--filtered .doc-line {
@@ -1666,16 +1672,38 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--ink); }
 #file-warnings, #header-only-note, #language-warning, #saved-choices-note { font-size: 13px; line-height: 1.35; margin: 0 0 4px; }
 #preview-note { display: flex; align-items: center; gap: 12px; min-height: 32px; margin: 0 0 8px; }
 #color-legend { display: inline-flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
-.legend-item { display: inline-flex; align-items: center; gap: 4px; }
-.legend-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; box-sizing: border-box; }
-.legend-changed { background: var(--tok-bg); color: var(--tok); border-bottom: none; }
-.legend-attn { background: var(--mark); border-bottom: 2px dashed var(--attn); }
-.legend-kept { background: transparent; border-bottom: 2px dotted var(--attn); }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; }
+#color-legend .legend-chip { font-size: 11px; line-height: 1.5; padding: 0 4px; border-radius: 3px; }
+#color-legend .legend-mark { font-size: 12px; }
+.legend-kept { background: transparent; border-bottom: 2px dotted var(--attn); padding-bottom: 1px; }
+.legend-word { color: var(--muted); }
 .preview .grid-wrap--table { max-height: none; overflow-x: auto; overflow-y: visible; }
 .preview .doc { max-height: none; }
 #grid th, #grid td { padding: 5px 8px; }
 .grid-wrap, .grid-block { max-width: 100%; min-width: 0; }
-.grid-block { min-width: 0; }
+.grid-block { min-width: 0; position: relative; }
+.more-columns {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  /* Above the sticky header (th.grid-head z-index 3, th.grid-first z-index 4). */
+  z-index: 5;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  /* Hit-testable so the cue is provably on top of the sticky header. */
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.grid-wrap.is-scroll-right { box-shadow: inset -16px 0 14px -14px var(--scroll-shadow); }
+.grid-wrap.is-scroll-left { box-shadow: inset 16px 0 14px -14px var(--scroll-shadow); }
+.grid-wrap.is-scroll-left.is-scroll-right {
+  box-shadow: inset 16px 0 14px -14px var(--scroll-shadow), inset -16px 0 14px -14px var(--scroll-shadow);
+}
 
 @media (max-width: 1179.98px) {
   .rail {
