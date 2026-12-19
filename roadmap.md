@@ -2385,7 +2385,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e56-about.spec.js`, expect exit code 0. The test checks the page order, the proof, the tables, the notices, the folded details, the column width, the help link and the phone layout.
   - **If this fails, the user sees:** A long wall of text with the proof at the bottom.
 
-- [ ] `UI-E57` | HIGH | Truncation sweep: no cut-off label on any screen, width or theme, with the fixes it finds (branch: `phase/ui-e57`)
+- [x] `UI-E57` | HIGH | Truncation sweep: no cut-off label on any screen, width or theme, with the fixes it finds (branch: `phase/ui-e57`)
 
   > Test: Run the truncation sweep and confirm no label is cut off on Home, the workspace, Put values back, the Saved panel, About or any dialog, at five widths in both themes.
 
