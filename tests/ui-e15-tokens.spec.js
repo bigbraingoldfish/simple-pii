@@ -204,13 +204,7 @@ test('build inlines the five fonts, stays deterministic and keeps the CSP', () =
   expect(fs.existsSync(ofl)).toBe(true);
   for (const file of FONT_FILES) {
     const srcPath = path.join(projectRoot, 'src', 'fonts', file);
-    const designPath = path.join(projectRoot, 'design', 'fonts', file);
     expect(fs.existsSync(srcPath), `src/fonts/${file}`).toBe(true);
-    expect(fs.existsSync(designPath), `design/fonts/${file}`).toBe(true);
-    expect(
-      Buffer.compare(fs.readFileSync(srcPath), fs.readFileSync(designPath)),
-      `${file} matches design copy`
-    ).toBe(0);
   }
 });
 

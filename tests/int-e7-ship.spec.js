@@ -121,7 +121,7 @@ test('README paths and quoted labels match what ships', () => {
     expect(existsSync(path.join(root, target)), 'README target ' + target).toBe(true);
   }
 
-  for (const rel of ['LICENSE', 'src/fonts/OFL.txt', 'prd.md', 'roadmap.md', 'audits']) {
+  for (const rel of ['LICENSE', 'src/fonts/OFL.txt', 'prd.md', 'roadmap.md', 'docs/audits']) {
     expect(existsSync(path.join(root, rel)), rel + ' exists').toBe(true);
   }
 

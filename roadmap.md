@@ -2423,7 +2423,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e57-truncation.spec.js`, expect exit code 0. The test walks every screen and dialog at five widths in both themes and measures each label.
   - **If this fails, the user sees:** A label cut off on the first screen they open.
 
-- [ ] `INT-E8` | CRITICAL | Ready to share: a tidy repository, a README that matches the tool, fresh screenshots, and the release file (branch: `phase/int-e8`)
+- [x] `INT-E8` | CRITICAL | Ready to share: a tidy repository, a README that matches the tool, fresh screenshots, and the release file (branch: `phase/int-e8`)
 
   > Test: Run the ship check and confirm the repository root holds only the expected files, the README's labels and paths match the build, and release/simple-pii.html is built with its checksum.
 

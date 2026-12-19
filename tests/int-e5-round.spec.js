@@ -32,7 +32,7 @@ const SAMPLES = [
   ['chats', 'chat-transcripts.jsonl'],
 ];
 
-const REF_DIR = path.join(root, 'design/ref');
+const REF_DIR = path.join(root, 'docs/design-reference');
 const OUT_DIR = path.join(root, 'test-results/round3');
 
 // The reference text, with the last placeholder written as an unknown token so

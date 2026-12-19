@@ -1,7 +1,9 @@
 {
   "name": "simple-pii",
   "version": "1.0.0",
+  "description": "Make a file safe to give to AI: find and swap personal details in your browser, then put the real values back.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
