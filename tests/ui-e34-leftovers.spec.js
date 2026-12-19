@@ -179,7 +179,8 @@ test('toasts sit clear of controls', async ({ browser }) => {
     const toastBox = await page.getByTestId('toast').boundingBox();
     const barBox = await page.getByTestId('action-bar').boundingBox();
     expect(intersects(toastBox, barBox)).toBe(false);
-    expect(Math.abs(toastBox.x - 16)).toBeLessThanOrEqual(1);
+    const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(Math.abs(toastBox.x + toastBox.width - (clientWidth - 32))).toBeLessThanOrEqual(1);
     expect(toastBox.width).toBeLessThanOrEqual(360);
 
     await page.waitForTimeout(4500);

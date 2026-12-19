@@ -2251,7 +2251,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e53-filters-table.spec.js`, expect exit code 0. The test selects a type, checks the switch state, highlight style and clearing, and the scroll cue and legend.
   - **If this fails, the user sees:** "All rows" lit up while only 8 rows show.
 
-- [ ] `UI-E54` | HIGH | Room to work: shared gutters, a full-width workspace, left-aligned screens, toasts at the bottom right that are easy to read, and a footer that sits at the bottom (branch: `phase/ui-e54`)
+- [x] `UI-E54` | HIGH | Room to work: shared gutters, a full-width workspace, left-aligned screens, toasts at the bottom right that are easy to read, and a footer that sits at the bottom (branch: `phase/ui-e54`)
 
   > Test: Open the customer list at 1920 wide and confirm the table uses the width with no empty side margins, and that Put values back and About start at the same left edge as the logo.
 
