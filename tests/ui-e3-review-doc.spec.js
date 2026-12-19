@@ -141,7 +141,7 @@ test('the details popover explains a finding and decisions update the statuses',
     'Not changed unless you choose Change it'
   );
   await expect(page.getByTestId('det-apply')).toBeVisible();
-  await expect(page.getByTestId('det-ignore')).toHaveText('Not sensitive');
+  await expect(page.getByTestId('det-ignore')).toHaveText('Leave just this one');
 
   await page.getByTestId('det-ignore').click();
   await expect(popover).toHaveCount(0);

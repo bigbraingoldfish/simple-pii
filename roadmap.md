@@ -2070,7 +2070,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e49-leave-out.spec.js`, expect exit code 0. The test leaves a column out, parses the download, checks the copy and the view, switches back to Auto, and checks JSON files can't use it.
   - **If this fails, the user sees:** A column they chose to leave out still in the downloaded file.
 
-- [ ] `UI-E50` | HIGH | Honest review: an optional review that looks optional and asks yes or no, no false kept warnings, a popover that shows the value, and a cleaned context quote (branch: `phase/ui-e50`)
+- [x] `UI-E50` | HIGH | Honest review: an optional review that looks optional and asks yes or no, no false kept warnings, a popover that shows the value, and a cleaned context quote (branch: `phase/ui-e50`)
 
   > Test: Load the tickets sample, decide the card number, press Review these 2, answer No for Dallas and Austin, and confirm the card is neutral, says Optional, and nothing is counted as kept as written.
 

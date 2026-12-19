@@ -96,7 +96,7 @@ test('the needs-you card decides required and optional items and gates Download'
     "2 more could be personal details, like Dallas. They're left as they are unless you check them."
   );
   await expect(page.getByTestId('check-optional')).toBeVisible();
-  await expect(page.getByTestId('check-optional')).toHaveText('Check 2 like this');
+  await expect(page.getByTestId('check-optional')).toHaveText('Review these 2');
 
   // Walk the two optional names in the same card.
   await page.getByTestId('check-optional').click();

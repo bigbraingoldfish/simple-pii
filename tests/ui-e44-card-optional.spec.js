@@ -93,7 +93,7 @@ test('after deciding: full note, bordered button and Undo in both themes', async
     );
     expect(await cardNote.getAttribute('class')).toContain('optional-note--full');
     const checkBtn = page.getByTestId('check-optional');
-    await expect(checkBtn).toHaveText('Check 2 like this');
+    await expect(checkBtn).toHaveText('Review these 2');
     await expect(checkBtn).toHaveClass(/btn-secondary/);
     await expect(checkBtn).toHaveClass(/btn-sm/);
 
@@ -170,7 +170,7 @@ test('a file with only optional items still shows the card', async ({ browser })
     await expect(cardNote).toContainText(
       "1 more could be personal details, like Dallas. They're left as they are unless you check them."
     );
-    await expect(page.getByTestId('check-optional')).toHaveText('Check 1 like this');
+    await expect(page.getByTestId('check-optional')).toHaveText('Review these 1');
     await expect(
       page.locator('[data-testid="preview-note"] [data-testid="optional-note"]')
     ).toHaveCount(0);
