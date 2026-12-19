@@ -1980,7 +1980,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e47-choices.spec.js`, expect exit code 0. The test opens the choices and checks the previews, effects, merge warnings and cross-file toast against the engine's data.
   - **If this fails, the user sees:** A choice of four words, with no idea that Mask makes three customers look like one.
 
-- [ ] `UI-E48` | CRITICAL | Nothing sent by surprise: grouped column options, unchecked columns shown, counted and confirmed, and the confirm dialog on every export (branch: `phase/ui-e48`)
+- [x] `UI-E48` | CRITICAL | Nothing sent by surprise: grouped column options, unchecked columns shown, counted and confirmed, and the confirm dialog on every export (branch: `phase/ui-e48`)
 
   > Test: Load the tickets sample, decide the card, set the Description column to Send as written, and confirm its header says Not checked and every Download asks first and lists the column.
 

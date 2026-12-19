@@ -609,7 +609,7 @@ body {
   display: block;
   font-size: 11px;
   font-weight: 400;
-  color: var(--muted);
+  color: var(--attn);
 }
 
 #grid.doc {
@@ -1721,6 +1721,7 @@ button.rail-type-head[aria-pressed="true"], button.rail-chip[aria-pressed="true"
 #columns-sheet.overlay { align-items: stretch; justify-content: flex-end; z-index: 70; }
 .sheet { position: relative; width: min(420px, 92vw); height: 100%; overflow: auto; background: var(--surface); border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .sheet h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.column-help { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .sheet .column-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .sheet .column-name { font-weight: 500; }
 .sheet .column-chip { font-size: 13px; color: var(--muted); }

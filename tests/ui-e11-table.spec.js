@@ -243,12 +243,9 @@ test('a skipped column looks skipped and changes nothing on disk', async ({ brow
   await closeColumnsSheet(page);
 
   await expect(page.getByTestId('column-filter')).toBeVisible();
-  if ((await page.locator('#grid th[data-col="' + target.col + '"]').count()) === 0) {
-    await page.getByTestId('show-all-columns').click();
-  }
-  await expect(page.getByTestId('show-all-columns')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('cols-personal')).toHaveAttribute('aria-pressed', 'true');
   const header = page.locator('#grid th[data-col="' + target.col + '"]');
-  await expect(header).toContainText('Not changed');
+  await expect(header).toContainText('Not checked');
   const skippedCells = page.locator('#grid td[data-col="' + target.col + '"]');
   expect(await skippedCells.count()).toBeGreaterThan(0);
   const classes = await skippedCells.evaluateAll((els) => els.map((el) => el.className));
