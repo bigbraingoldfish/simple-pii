@@ -9,7 +9,12 @@ import {
   buildReportFor,
   NOW,
   markRestoreKeySaved,
-  sourceEntriesForTab,
+  cleanedFileSources,
+  JOIN_NOTE,
+  keyCoverageText,
+  savedPanelReminder,
+  saveKeyNameForFiles,
+  tabFileEntries,
   ENCODING_LABEL,
   kindLabel,
   shapeText,
@@ -1070,7 +1075,17 @@ export function renderDonePanel(entry, { onBack } = {}) {
     (kept > 0 ? ' and ' + kept + (kept === 1 ? ' was kept by you' : ' were kept by you') : '') +
     suffixText;
 
-  const reminder = placeholderReminder(entry);
+  const reminder = savedPanelReminder(entry);
+  const fileCount = cleanedFileSources().length;
+  const joinNote =
+    fileCount >= 2
+      ? h('p', {
+          id: 'join-note',
+          'data-testid': 'join-note',
+          class: 'done-join-note',
+          text: JOIN_NOTE,
+        })
+      : null;
 
   const back = h(
     'button',
@@ -1163,6 +1178,7 @@ export function renderDonePanel(entry, { onBack } = {}) {
   );
 
   const keyCopy = h('div', { class: 'done-key-copy' }, [
+    ...(joinNote ? [joinNote] : []),
     h('h2', { text: "Want the real names back in the AI's answer?" }),
     h('p', {}, [
       reminder ? reminder.sentence.split(reminder.token)[0] : '',
@@ -1347,6 +1363,13 @@ function buildKeyDialog() {
     ['Save key']
   );
 
+  const coverage = h('p', {
+    id: 'key-coverage',
+    'data-testid': 'key-coverage',
+    class: 'key-hint',
+    hidden: true,
+  });
+
   const dialog = h(
     'div',
     {
@@ -1361,6 +1384,7 @@ function buildKeyDialog() {
     [
       h('div', { class: 'dialog' }, [
         h('h2', { id: 'key-title', text: 'Save a restore key' }),
+        coverage,
         h('p', {
           class: 'key-hint key-sensitivity',
           text: 'A restore key holds the real values. Keep it as safe as the original file.',
@@ -1385,7 +1409,7 @@ function buildKeyDialog() {
     ]
   );
 
-  const refs = { dialog, pass1, pass2, error, cancel, save };
+  const refs = { dialog, pass1, pass2, error, cancel, save, coverage };
   const validate = () => {
     const p1 = pass1.value;
     const p2 = pass2.value;
@@ -1405,15 +1429,15 @@ function buildKeyDialog() {
     if (!(p1.length >= 12 && pass2.value === p1)) return;
     save.disabled = true;
     try {
-      const text = await encryptKey(sourceEntriesForTab(), p1, {
+      const text = await encryptKey(tabFileEntries(), p1, {
         iterations: 600000,
         now: NOW,
       });
-      downloadBytes(
-        saveKeyNameFor(keyFileName),
-        new TextEncoder().encode(text),
-        'application/json'
-      );
+      const keyName =
+        cleanedFileSources().length >= 2
+          ? saveKeyNameForFiles(cleanedFileSources().length)
+          : saveKeyNameFor(keyFileName);
+      downloadBytes(keyName, new TextEncoder().encode(text), 'application/json');
       markRestoreKeySaved();
       closeKeyDialog();
       showToast('Restore key saved.');
@@ -1443,6 +1467,9 @@ export function openKeyDialog(fileName) {
     keyDialog = keyRefs.dialog;
     document.body.appendChild(keyDialog);
   }
+  const cov = keyCoverageText();
+  keyRefs.coverage.textContent = cov ? cov.text : '';
+  keyRefs.coverage.hidden = !cov;
   keyRefs.pass1.value = '';
   keyRefs.pass2.value = '';
   keyRefs.error.textContent = '';

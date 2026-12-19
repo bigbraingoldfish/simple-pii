@@ -2115,7 +2115,7 @@
   - **How we'll check:** run `npx playwright test tests/ui-e50-review-honest.spec.js`, expect exit code 0. The test walks the optional review with No answers and checks the card style, counts, dialog, popover and context quote.
   - **If this fails, the user sees:** Cities listed as leaked person names in the confirm dialog.
 
-- [ ] `UI-E51` | HIGH | Placeholders across files and keys: a join note, counts across files, and a restore key that says which files it holds (branch: `phase/ui-e51`)
+- [x] `UI-E51` | HIGH | Placeholders across files and keys: a join note, counts across files, and a restore key that says which files it holds (branch: `phase/ui-e51`)
 
   > Test: Load the customer list and the support tickets, download tickets, and confirm the Saved panel says to clean files together and counts placeholders across 2 files, and the restore key's name and dialog say it holds both files.
 

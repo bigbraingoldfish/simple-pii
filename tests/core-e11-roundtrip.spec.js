@@ -363,7 +363,7 @@ test('a saved and reopened restore key restores the same bytes', async ({
     page.getByTestId('key-save').click(),
   ]);
   const keyName = keyDownload.suggestedFilename();
-  expect(keyName).toMatch(/-restore-key-2026-03-02\.json$/);
+  expect(keyName).toMatch(/^simple-pii-restore-key-10-files-2026-03-02\.json$/);
   await keyDownload.saveAs(keyPath);
   expectClean(first.consoleErrors, first.pageErrors, first.requests);
   await first.context.close();
