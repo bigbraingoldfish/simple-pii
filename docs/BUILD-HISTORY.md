@@ -1,37 +1,82 @@
 # How Simple PII was built
 
-The application code and its tests were planned, written and reviewed by [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), an open-source multi-agent pipeline. Each phase has a planner, an executor and a reviewer, all running DeepSeek V4.1 Flash. A phase only merges when its written tests pass and the reviewer approves it.
+Simple PII is one offline web page. It finds personal details in a file, swaps them for placeholders so the file is safe to give to AI, and puts the real values back afterward.
 
-The tool was built once, then improved in eight more rounds. Each round started from something found by using or reviewing the previous build.
+I wrote none of its code. I designed the product, built the system that wrote it, and ran the reviews between rounds. That system is [Lullabeast](https://github.com/bigbraingoldfish/lullabeast), my open-source pipeline of AI agents. For every phase a planner agent writes the plan, an executor writes the code and its tests, and a reviewer checks the work. A phase merges only when its tests pass and the reviewer approves it. All three agents ran on DeepSeek V4.1 Flash, a low-cost model.
 
-| | |
+| At a glance | |
 |---|---|
-| Phases | 83, in 9 builds |
-| Passed on the first try | 57 of 83 |
-| Escalations | 1, which recovered on its own |
-| Pipeline time | 44 hours, across 9 to 19 December 2026 |
-| Tokens | 963 million: 53 million input, 6.5 million output, 903 million read from cache |
-| Cost | **$12.98** |
+| What shipped | One HTML file, built from about 16,600 lines of source and checked by 432 automated tests |
+| Time | 10 days, 9 to 19 December 2026, with 44 hours of pipeline time |
+| Model cost | $12.98 as billed by OpenRouter, across about 13,000 model calls |
+| Phases | 83, each merged only after its tests passed and a reviewer approved it |
+| First try | 57 of 83 phases passed on the first attempt |
+| Escalations | 1 of 83 phases, and that phase still passed |
 
-## Each build
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/cost-by-stage-dark.svg">
+  <img alt="Bar chart of model cost by stage: Build $1.01, Fix $1.72, Redesign $5.66, Polish $2.70, Ship $1.89." src="images/cost-by-stage-light.svg" width="800">
+</picture>
 
-| Build | Date | What started it | What it built | Phases | First try | Time | Tokens | Cost |
-|---|---|---|---|---|---|---|---|---|
-| Initial build | 9–10 Dec | The spec. A first draft as a desktop app was reworked into one offline page the pipeline could build and test end to end. | Detection engine, placeholders, the review screens, export, encrypted restore keys, About | 18 | 13 | 3.8 h | 102 M | $1.01 |
-| Round 1 | 10 Dec | An independent UI audit | Clearer flow, feedback while working, large files | 8 | 6 | 3.0 h | 67 M | $1.16 |
-| Round 2 | 10 Dec | An independent code review | Faster large files, placeholders already in the input, JSON field names, exact restore | 6 | 6 | 2.5 h | 54 M | $0.56 |
-| Round 3 | 17 Dec | Three audits (first-time user, expert and accessibility, workflows) and a new design | The redesign: new restore engine, start screen, workspace, rail, decisions, Saved panel, phone layout | 18 | 6 | 17.6 h | 326 M | $5.66 |
-| Round 4 | 17–18 Dec | Using the redesign | Home and Your files, settings, one meaning per colour, find a type in the data, readable tables | 10 | 8 | 4.7 h | 130 M | $1.35 |
-| Round 5 | 18 Dec | A check of Round 4 | Wordmark, one-line rows, fills instead of underlines, no mid-word breaks | 3 | 2 | 1.8 h | 25 M | $0.29 |
-| Round 6 | 18 Dec | Using Put values back, and getting ready to publish | Key picker in place, restore status, kept values flagged, licence, release file, screenshots | 4 | 3 | 2.3 h | 69 M | $0.78 |
-| Round 7 | 18 Dec | Using Round 6 | Confirm before sending real values, one place for what needs a look, matching switches | 3 | 3 | 1.5 h | 27 M | $0.28 |
-| Round 8 | 19 Dec | Three usability reviews (operations user, analyst, layout) | Clear choices with previews and merge warnings, nothing sent unconfirmed, restore across files, full-width layout, About rebuilt, tidy repository | 13 | 10 | 7.1 h | 162 M | $1.89 |
+The first working version took one build and $1.01. The other $11.97, 92% of the total, went into making it good. Every round after the first started from an audit, a review, or from using the last build.
 
-Round 3 was the hardest. Its 18 phases replaced most of the interface, 12 of them needed more than one attempt, and one escalated before recovering. It also ran on a newer DeepSeek release: the first three builds used V4.1 Flash 1017, and everything from Round 3 on used 1214.
+## The five stages
+
+### Build: 9 to 10 December
+
+*18 phases, 3.8 hours, $1.01*
+
+I first planned Simple PII as a desktop app, then reworked the spec into a single offline page the pipeline could build and test end to end. From that spec, Lullabeast built the whole working tool: the detection engine, placeholders, review screens, export, and encrypted keys for putting values back.
+
+### Fix: 10 December
+
+*Rounds 1 and 2: 14 phases, 5.5 hours, $1.72*
+
+An independent UI audit and a code review of the first build found rough edges. Lullabeast fixed them: a clearer flow with feedback while it works, faster large files, exact restores, and correct handling of JSON field names and of placeholders already in the input.
+
+### Redesign: 17 December
+
+*Round 3: 18 phases, 17.6 hours, $5.66*
+
+Three more audits, from a first-time user, an expert checking accessibility, and everyday workflows, showed that the tool worked but wasn't easy enough for the people it was for. I redesigned the interface around their findings, and Lullabeast rebuilt most of it: a new restore engine, start screen, workspace, findings rail, decision cards, Saved panel and phone layout. This was the hardest round. 12 of its 18 phases needed more than one attempt. It was also the first round on a newer DeepSeek release (V4.1 Flash 1214, after 1017).
+
+### Polish: 17 to 18 December
+
+*Rounds 4 to 7: 20 phases, 10.3 hours, $2.70*
+
+Using the redesign turned up the small things that make a tool feel finished: a home screen and clear navigation, settings in one place, one meaning per colour, clicking a type to find it in the data, readable tables, no words broken mid-line, and a check before a download includes real values you chose to keep. This stage also added the licence, the release file and the screenshots.
+
+### Ship: 19 December
+
+*Round 8: 13 phases, 7.1 hours, $1.89*
+
+Three usability reviews, from an operations user, an analyst and a layout pass, drove the last round. It added clear choices with live previews, a warning when masking would make different values look the same, a confirmation before any unchecked column is downloaded, putting values back across several files, a full-width layout, a rebuilt About page and a tidy repository.
+
+## Every build
+
+| Build | Dates | Phases | First try | Time | Tokens | Cost |
+|---|---|--:|--:|--:|--:|--:|
+| Initial build | 9–10 Dec | 18 | 13 | 3.8 h | 102 M | $1.01 |
+| Round 1 | 10 Dec | 8 | 6 | 3.0 h | 67 M | $1.16 |
+| Round 2 | 10 Dec | 6 | 6 | 2.5 h | 54 M | $0.56 |
+| Round 3 | 17 Dec | 18 | 6 | 17.6 h | 326 M | $5.66 |
+| Round 4 | 17–18 Dec | 10 | 8 | 4.7 h | 130 M | $1.35 |
+| Round 5 | 18 Dec | 3 | 2 | 1.8 h | 25 M | $0.29 |
+| Round 6 | 18 Dec | 4 | 3 | 2.3 h | 69 M | $0.78 |
+| Round 7 | 18 Dec | 3 | 3 | 1.5 h | 27 M | $0.28 |
+| Round 8 | 19 Dec | 13 | 10 | 7.1 h | 162 M | $1.89 |
+| **Total** | **9–19 Dec** | **83** | **57** | **44.4 h** | **963 M** | **$12.98** |
+
+## Where the baseline can improve
+
+This was Lullabeast's first complete project, so these numbers are the baseline the next one is measured against.
+
+- **Catch design problems before building.** The redesign took 44% of the spend, and it came from audits run after the first build. Auditing the design while it's still a spec is the next thing to try.
+- **Send less context.** 903 million of the 963 million tokens (94%) were cache reads: agents re-reading the same project context at each step. Caching kept the bill at $12.98, and trimming what each agent reads would cut it further.
+- **Smaller UI phases.** Retries clustered in the redesign, where 12 of 18 phases needed another attempt. Outside it, 51 of 65 phases passed first time.
 
 ## About the numbers
 
-- **Source.** The numbers come from Lullabeast's own records for this project: per-phase metrics and the cost OpenRouter billed for each model call.
-- **Cost.** Cost is what OpenRouter billed. The one exception is 527 calls in Round 1 whose billed amount wasn't recorded. Those are counted at DeepSeek's list price, which adds up to $0.81.
-- **Time.** Time runs from the start of each build's first phase to the end of its last.
-- **What isn't counted.** The figures cover the build pipeline only. Each round's spec (`prd.md`, `roadmap.md`, `verification.md`), the audits and reviews (`docs/audits/`), the detection rules and name list (`fixtures/`) and the README were written outside the pipeline by the owner with Claude. Their cost isn't included.
+- **Source.** The numbers come from Lullabeast's own records for this project: metrics for each phase, and the amount OpenRouter billed for each model call. 527 calls in Round 1 have no billed amount on record, so they're counted at DeepSeek's list price, $0.81 in all.
+- **Time.** Time runs from the start of each build's first phase to the end of its last. The pipeline sat idle between builds, including 11 to 16 December.
+- **Not counted.** My own time isn't counted, and neither is the work done outside the pipeline: the specs (`prd.md`, `roadmap.md`, `verification.md`), designs (`docs/design-reference/`), audits and reviews (`docs/audits/`), detection rules (`fixtures/`), the README and this page, which I wrote with Claude. All application code and tests came from the pipeline.
