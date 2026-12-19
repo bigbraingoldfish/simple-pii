@@ -211,10 +211,10 @@ test('the Review step lists findings, shows highlights, and follows treatments',
       ])
     )
   );
-  expect(chips['3']).toBe('Person name');
-  expect(chips['4']).toBe('Email address');
-  expect(chips['5']).toBe('Phone number');
-  expect(chips['8']).toBe('Person name');
+  expect(chips['3']).toBe('Found: Person name');
+  expect(chips['4']).toBe('Found: Email address');
+  expect(chips['5']).toBe('Found: Phone number');
+  expect(chips['8']).toBe('Found: Person name');
   const scannedAsText = ['0', '1', '2', '6', '7', '9', '10'];
   for (const col of scannedAsText) expect(chips[col]).toBe('Scanned as text');
 

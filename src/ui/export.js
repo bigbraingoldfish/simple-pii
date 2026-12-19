@@ -33,6 +33,7 @@ import {
 } from '../engine/report.js';
 import { mimeFor, downloadBytes } from './download.js';
 import { treatmentOf } from '../engine/treat.js';
+import { tableShape } from '../engine/scan.js';
 import { mountToast, showToast, hideToast } from './toast.js';
 
 export { mimeFor, downloadBytes };
@@ -87,7 +88,6 @@ let keptKeyHandler = null;
 let keptOpener = null;
 let keptAction = null;
 let keptEntryRef = null;
-let keptSigAtOpen = '';
 let keptRun = null;
 
 function isKeptDetection(d) {
@@ -124,19 +124,20 @@ function keptByType(entry) {
   return out;
 }
 
-function keptSignature(entry) {
-  const parts = [];
-  for (const d of entry.detections || []) {
-    if (!isKeptDetection(d)) continue;
-    parts.push(
-      d.type +
-        '\u0000' +
-        String(d.norm == null ? d.value : d.norm) +
-        '\u0000' +
-        String(d.value)
-    );
-  }
-  return parts.join('\u0001');
+function uncheckedColumns(entry) {
+  const kind = entry.ds && entry.ds.kind;
+  if (kind !== 'csv' && kind !== 'tsv' && kind !== 'json' && kind !== 'jsonl') return [];
+  const table = kind === 'csv' || kind === 'tsv';
+  const count = table ? tableShape(entry.ds).rows.length : entry.ds.records || 0;
+  const unit = table ? 'rows' : 'records';
+  return (entry.columns || [])
+    .filter((c) => c.mode === 'SKIP')
+    .map((c) => ({
+      key: c.index != null ? c.index : c.path,
+      name: c.name,
+      count,
+      unit,
+    }));
 }
 
 let menuOpen = false;
@@ -344,26 +345,44 @@ function ensureKeptDialog() {
       );
       return;
     }
-    const sig = keptSignature(entry);
-    if (sig !== keptSigAtOpen) {
-      keptSigAtOpen = sig;
-      keptEntryRef = entry;
-      fillKeptDialog(entry);
-      return;
-    }
-    entry.keptConfirmedSig = keptSigAtOpen;
     const run = keptRun;
     closeKeptConfirm();
     if (typeof run === 'function') withGate(entry, () => run());
   });
 }
 
-function fillKeptDialog(entry) {
+function fillKeptDialog(entry, action) {
+  const act = action == null ? keptAction : action;
   const k = summarize(entry.detections, state.treatments, R).keptByYou || 0;
-  keptRefs.title.textContent =
-    'Send ' + fmt(k) + ' ' + (k === 1 ? 'detail' : 'details') + ' as written?';
+  const kept = keptByType(entry);
+  const unchecked = uncheckedColumns(entry);
+  const c = unchecked.length;
+  let title;
+  if (k > 0 && c > 0) {
+    title =
+      'Send ' +
+      fmt(k) +
+      ' ' +
+      (k === 1 ? 'detail' : 'details') +
+      ' and ' +
+      fmt(c) +
+      ' ' +
+      (c === 1 ? 'unchecked column' : 'unchecked columns') +
+      ' as written?';
+  } else if (c > 0) {
+    title =
+      'Send ' +
+      fmt(c) +
+      ' ' +
+      (c === 1 ? 'unchecked column' : 'unchecked columns') +
+      ' as written?';
+  } else {
+    title =
+      'Send ' + fmt(k) + ' ' + (k === 1 ? 'detail' : 'details') + ' as written?';
+  }
+  keptRefs.title.textContent = title;
   clear(keptRefs.list);
-  for (const item of keptByType(entry)) {
+  for (const item of kept) {
     const typeSpan = h('span', {
       class: 'kept-confirm-type',
       text: item.label + ' (' + fmt(item.count) + ')',
@@ -386,7 +405,31 @@ function fillKeptDialog(entry) {
       )
     );
   }
-  keptRefs.go.textContent = keptAction === 'download' ? 'Download anyway' : 'Copy anyway';
+  const isField = entry.ds && (entry.ds.kind === 'json' || entry.ds.kind === 'jsonl');
+  for (const col of unchecked) {
+    const typeSpan = h('span', {
+      class: 'kept-confirm-type',
+      text: col.name + (isField ? ' field' : ' column'),
+    });
+    const valuesSpan = h('span', {
+      class: 'kept-confirm-values',
+      text: ' (' + fmt(col.count) + ' ' + col.unit + ', not checked)',
+    });
+    keptRefs.list.appendChild(
+      h(
+        'li',
+        {
+          'data-testid': 'kept-confirm-item',
+          'data-kind': 'column',
+          'data-col': String(col.key),
+          class: 'kept-confirm-item',
+        },
+        [typeSpan, valuesSpan]
+      )
+    );
+  }
+  keptRefs.review.hidden = kept.length === 0;
+  keptRefs.go.textContent = act === 'download' ? 'Download anyway' : 'Copy anyway';
 }
 
 function closeKeptConfirm({ focusBack = true } = {}) {
@@ -412,40 +455,11 @@ function closeKeptConfirm({ focusBack = true } = {}) {
 
 function openKeptConfirm(entry, action, opener, run) {
   ensureKeptDialog();
-  const summary = summarize(entry.detections, state.treatments, R);
-  const k = summary.keptByYou || 0;
-  keptRefs.title.textContent =
-    'Send ' + fmt(k) + ' ' + (k === 1 ? 'detail' : 'details') + ' as written?';
-  clear(keptRefs.list);
-  for (const item of keptByType(entry)) {
-    const typeSpan = h('span', {
-      class: 'kept-confirm-type',
-      text: item.label + ' (' + fmt(item.count) + ')',
-    });
-    let valuesText = ' ' + item.values.slice(0, 3).join(', ');
-    if (item.count > 3) valuesText += ' and ' + fmt(item.count - 3) + ' more';
-    const valuesSpan = h('span', {
-      class: 'kept-confirm-values',
-      text: valuesText,
-    });
-    keptRefs.list.appendChild(
-      h(
-        'li',
-        {
-          'data-testid': 'kept-confirm-item',
-          'data-type': item.type,
-          class: 'kept-confirm-item',
-        },
-        [typeSpan, valuesSpan]
-      )
-    );
-  }
-  keptRefs.go.textContent = action === 'download' ? 'Download anyway' : 'Copy anyway';
   keptEntryRef = entry;
   keptAction = action;
   keptOpener = opener;
   keptRun = run;
-  keptSigAtOpen = keptSignature(entry);
+  fillKeptDialog(entry, action);
   hideToast();
   keptDialog.hidden = false;
   keptKeyHandler = (event) => {
@@ -474,10 +488,6 @@ export function renderActionBar(
 ) {
   const gate = canExport(entry.detections, R);
   const summary = summarize(entry.detections, state.treatments, R);
-  const currentKeptSig = keptSignature(entry);
-  if (entry.keptConfirmedSig && entry.keptConfirmedSig !== currentKeptSig) {
-    delete entry.keptConfirmedSig;
-  }
   const n = gate.mustDecide;
   keptListOpen = false;
   if (typeof refresh === 'function') currentBarRefresh = refresh;
@@ -798,7 +808,9 @@ export function renderActionBar(
         text: 'Ready. ' + String(summary.changed) + ' details changed.',
       })
     );
-    if (summary.keptByYou > 0) {
+    const unchecked = uncheckedColumns(entry);
+    const k = summary.keptByYou > 0 ? summary.keptByYou : 0;
+    if (k > 0 || unchecked.length > 0) {
       const keptEntries = keptTypeCounts(entry);
       const toggleKeptList = () => {
         keptListOpen = !keptListOpen;
@@ -807,27 +819,46 @@ export function renderActionBar(
         const btn = document.getElementById('kept-summary');
         if (btn) btn.setAttribute('aria-expanded', String(keptListOpen));
       };
-      const keptSummaryAttrs = {
-        id: 'kept-summary',
-        'data-testid': 'kept-summary',
-        type: 'button',
-        class: 'btn btn-quiet kept-summary',
-        text: fmt(summary.keptByYou) + ' kept as written',
-        onclick: () => {
-          if (keptEntries.length === 1) {
-            selectType(keptEntries[0].type);
-            if (typeof currentBarRefresh === 'function') currentBarRefresh();
-          } else {
-            toggleKeptList();
-          }
-        },
-      };
-      if (keptEntries.length > 1) {
-        keptSummaryAttrs['aria-haspopup'] = 'menu';
-        keptSummaryAttrs['aria-expanded'] = 'false';
-        keptSummaryAttrs['aria-controls'] = 'kept-list';
+      const parts = [];
+      if (k > 0) parts.push(fmt(k) + ' kept as written');
+      if (unchecked.length > 0) {
+        parts.push(
+          fmt(unchecked.length) + ' ' + (unchecked.length === 1 ? 'column' : 'columns') + ' not checked'
+        );
       }
-      statusLine.appendChild(h('button', keptSummaryAttrs));
+      const keptText = parts.join(', ');
+      if (keptEntries.length >= 1) {
+        const keptSummaryAttrs = {
+          id: 'kept-summary',
+          'data-testid': 'kept-summary',
+          type: 'button',
+          class: 'btn btn-quiet kept-summary',
+          text: keptText,
+          onclick: () => {
+            if (keptEntries.length === 1) {
+              selectType(keptEntries[0].type);
+              if (typeof currentBarRefresh === 'function') currentBarRefresh();
+            } else {
+              toggleKeptList();
+            }
+          },
+        };
+        if (keptEntries.length > 1) {
+          keptSummaryAttrs['aria-haspopup'] = 'menu';
+          keptSummaryAttrs['aria-expanded'] = 'false';
+          keptSummaryAttrs['aria-controls'] = 'kept-list';
+        }
+        statusLine.appendChild(h('button', keptSummaryAttrs));
+      } else {
+        statusLine.appendChild(
+          h('span', {
+            id: 'kept-summary',
+            'data-testid': 'kept-summary',
+            class: 'kept-summary',
+            text: keptText,
+          })
+        );
+      }
       if (keptEntries.length > 1) {
         statusLine.appendChild(
           h(
@@ -897,7 +928,7 @@ export function renderActionBar(
         return;
       }
       const kept = summarize(entry.detections, state.treatments, R).keptByYou || 0;
-      if (kept > 0 && entry.keptConfirmedSig !== keptSignature(entry)) {
+      if (kept > 0 || uncheckedColumns(entry).length > 0) {
         openKeptConfirm(entry, action, opener, action === 'download' ? runDownload : runCopy);
         return;
       }

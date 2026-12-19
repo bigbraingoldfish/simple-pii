@@ -129,7 +129,7 @@ test('feedback: confirm before clearing, undo, match counts, prefill, and the le
   ).toHaveValue('auto');
   await expect(
     page.locator('[data-testid="column-row"]').first().locator('[data-testid="column-chip"]')
-  ).not.toHaveText('Skipped');
+  ).toHaveText('Scanned as text');
   await closeColumnsSheet(page);
 
   // ---------- (e) Term match counts and the prefilled Mark as personal ----------

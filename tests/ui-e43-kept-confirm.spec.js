@@ -1,6 +1,6 @@
 // UI-E43 — confirm before sending real values: kept-as-written values open a
-// dialog that names them before Download or Copy goes ahead, asked once per
-// kept set.
+// dialog that names them before Download or Copy goes ahead, asked on every
+// export.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { setTheme } from './helpers/ui.js';
@@ -50,7 +50,7 @@ async function expectNoDownload(page, action, timeout = 1000) {
   expect(result.ok, 'no download should have started').toBe(false);
 }
 
-test('kept values are confirmed before download and copy, once per kept set', async ({
+test('kept values are confirmed before download and copy, on every export', async ({
   browser,
 }) => {
   const { context, page, problems } = await openPage(browser);
@@ -120,12 +120,20 @@ test('kept values are confirmed before download and copy, once per kept set', as
     const outText = await page.evaluate(() => window.__pii.output().text);
     expect(fileText).toBe(outText);
 
-    // 5. Asked once per kept set: third press downloads with no dialog.
-    const downloadPromise3 = page.waitForEvent('download');
+    // 5. Asked again on the next download: a third press opens the dialog
+    // again, and confirming delivers the file.
     await page.getByTestId('download-clean').click();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('kept-confirm-title')).toHaveText(
+      'Send 12 details as written?'
+    );
+    const downloadPromise3 = page.waitForEvent('download');
+    await page.getByTestId('kept-confirm-go').click();
     const dl3 = await downloadPromise3;
     expect(dl3.suggestedFilename()).toBe('customer-list-clean.csv');
     await expect(dialog).toBeHidden();
+    await page.getByTestId('done-back').click();
+    await expect(page.getByTestId('review-step')).toBeVisible();
 
     // 6. Mark one Person name not sensitive, copy opens the dialog again.
     await page.evaluate(async () => {

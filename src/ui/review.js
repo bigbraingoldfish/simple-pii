@@ -98,19 +98,34 @@ const COLUMN_LABELS = {
   TERM: 'Term',
 };
 
-export const COLUMN_OPTIONS = [
-  { value: 'auto', label: 'Auto', title: 'Automatic \u2014 use the column name and its values' },
-  { value: 'TEXT', label: 'Scan text', title: 'Scan every value in this column as free text' },
+export const COLUMN_GROUPS = [
   {
-    value: 'SKIP',
-    label: 'Skip',
-    title: 'Skip this column \u2014 nothing in it is checked or changed',
+    label: 'Find details automatically',
+    options: [
+      { value: 'auto', label: 'Auto (recommended)', title: 'Automatic \u2014 use the column name and its values' },
+      { value: 'TEXT', label: 'Scan as free text', title: 'Scan every value in this column as free text' },
+    ],
   },
-  ...R.catalog.map((cat) => {
-    const short = COLUMN_LABELS[cat.type] || cat.label;
-    return { value: cat.type, label: short, title: short + ' \u2014 ' + cat.label };
-  }),
+  {
+    label: 'Treat the whole column as',
+    options: R.catalog.map((cat) => {
+      const short = COLUMN_LABELS[cat.type] || cat.label;
+      return { value: cat.type, label: short, title: short + ' \u2014 ' + cat.label };
+    }),
+  },
+  {
+    label: "Don't change this column",
+    options: [
+      {
+        value: 'SKIP',
+        label: 'Send as written (not checked)',
+        title: 'Send this column as written, unchecked; you will be asked to confirm on each export',
+      },
+    ],
+  },
 ];
+
+export const COLUMN_OPTIONS = COLUMN_GROUPS.flatMap((group) => group.options);
 
 function confidenceLabel(confidence) {
   return CONFIDENCE_LABELS[confidence] || String(confidence || '');
@@ -132,9 +147,9 @@ function groupByType(detections) {
 // ---------- Findings rail ----------
 
 function chipText(mode) {
-  if (mode === 'SKIP') return 'Skipped';
+  if (mode === 'SKIP') return 'Not checked';
   if (mode === 'TEXT') return 'Scanned as text';
-  return typeLabel(mode);
+  return 'Found: ' + typeLabel(mode);
 }
 
 function railUnit(ds) {
@@ -615,6 +630,14 @@ function renderColumnsSheet(entry) {
   });
   const inner = h('div', { class: 'sheet' });
   inner.appendChild(h('h2', { id: 'columns-sheet-title', text: 'Column settings' }));
+  inner.appendChild(
+    h('p', {
+      id: 'column-help',
+      'data-testid': 'column-help',
+      class: 'column-help',
+      text: 'Auto finds details for you. Send as written skips the column and asks you to confirm each export. Leave out drops it from the download.',
+    })
+  );
 
   for (const c of entry.columns) {
     const key = columnKey(c);
@@ -642,13 +665,19 @@ function renderColumnsSheet(entry) {
           void previousMode;
         },
       },
-      COLUMN_OPTIONS.map((opt) =>
-        h('option', {
-          value: opt.value,
-          text: opt.label,
-          title: opt.title,
-          selected: opt.value === selected,
-        })
+      COLUMN_GROUPS.map((group) =>
+        h(
+          'optgroup',
+          { label: group.label },
+          group.options.map((opt) =>
+            h('option', {
+              value: opt.value,
+              text: opt.label,
+              title: opt.title,
+              selected: opt.value === selected,
+            })
+          )
+        )
       )
     );
     select.value = selected;
@@ -941,9 +970,12 @@ function tableColumnInfo(entry) {
     .sort((a, b) => a - b);
   const all = [];
   for (let i = 0; i < width; i += 1) all.push(i);
-  const baseVisible = Array.from(new Set([0, ...findingCols].filter((c) => c < width))).sort(
-    (a, b) => a - b
-  );
+  const skipCols = (entry.columns || [])
+    .filter((c) => c.mode === 'SKIP' && typeof c.index === 'number')
+    .map((c) => c.index);
+  const baseVisible = Array.from(
+    new Set([0, ...findingCols, ...skipCols].filter((c) => c < width))
+  ).sort((a, b) => a - b);
   const visible = showAllColumns ? all : baseVisible;
   const freeCols = [];
   for (let col = 0; col < width; col += 1) {
@@ -1453,7 +1485,7 @@ function renderTable(entry, onOpen) {
         h('span', {
           class: 'col-mode-note',
           'data-testid': 'col-not-changed',
-          text: 'Not changed',
+          text: 'Not checked',
         })
       );
     }
