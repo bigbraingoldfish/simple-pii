@@ -256,6 +256,11 @@ function build() {
         ]),
         h('section', { class: 'settings-section', 'data-testid': 'settings-section-rules' }, [
           h('h3', { text: 'Team rules' }),
+          h('p', {
+            class: 'dialog-note',
+            'data-testid': 'rules-intro',
+            text: 'Share how your team treats each type: export a rules file and send it to colleagues, who import it here.',
+          }),
           h('div', { class: 'settings-field' }, [
             h('label', { class: 'field-label', for: 'rules-name', text: 'Rules file name' }),
             rulesName,
