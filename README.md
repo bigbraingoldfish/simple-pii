@@ -8,6 +8,10 @@ It is one HTML file. There's nothing to install, no account, and it cannot conne
 
 ## Use it
 
+**Try it now** at [bigbraingoldfish.github.io/simple-pii](https://bigbraingoldfish.github.io/simple-pii/). It's the same page as the download, and nothing you open in it leaves your browser.
+
+To use it offline:
+
 1. Download `simple-pii.html` from the latest release.
 2. Double-click it. It opens in your browser (Chrome, Edge, Firefox or Safari) and works offline.
 3. Drop in a file, or try one of the four samples.
